@@ -1,0 +1,550 @@
+# Threat model
+
+This page says what an OpenTodo People server protects, from whom, and how we know. It follows
+[OpenTodo's threat model](https://github.com/OpenTodoApp/OpenTodo/blob/main/docs/security/threat-model.md) in shape.
+Each attacker profile lists:
+
+- **Defended:** what the attacker cannot do.
+- **Mechanism:** the code that stops them.
+- **Verified by:** the tests that fail if the mechanism breaks.
+- **Not defended:** what remains possible, said plainly.
+
+Where a control has no automated test, the page says so. It describes the code on `main` at the time of writing and is
+reviewed by the project's maintainer; an independent review is welcome. [SECURITY.md](../../SECURITY.md) is the summary
+for people who run Read and the disclosure policy.
+
+## Assets
+
+| Asset | Where it lives | Why it matters |
+| --- | --- | --- |
+| What a person follows and reads: sources, folders, read and later states, rules, watchers, the five of today | `<data>/read.db` | Reveals interests, politics, health, work |
+| The memory: kept articles with their full text, highlights, notes, categories | `<data>/read.db` (`memory`, `marks`) | A person's long-term notes |
+| The galaxy: where each article is on the map and the words that name its themes, taken from titles | `<data>/index/galaxy.json` | What a person follows |
+| The statistics: how many articles arrived, were opened or searched for, by the hour and the source; no titles, no searches, no questions | `<data>/read.db` (`activity`) | When a person reads, and which sources |
+| Who the owner is to their provider: issuer, subject, and the address shown; the client secret is only in the server's variables | `settings` (`identity`) in `<data>/read.db` | Whoever changes it signs in as the owner |
+| Account credentials | `owner` (argon2id), `sessions`, `tokens` (SHA-256 of random secrets) | Account takeover |
+| The AI provider's keys | `<data>/secrets/ai.json` (0600); the address and model in the `ai` setting | Spending the owner's AI account; a pivot to their provider |
+| The keys of the services that write and speak | `<data>/secrets/ai.json` (0600), beside the AI's; its address and model in the `sound` setting | Spending the owner's account there |
+| Sounds made of articles | `<data>/sounds/` (0600 files in a 0700 folder), and the devices that played them | Say what the articles say; no more secret than the database |
+| Names and passwords of sources that ask for them | `<data>/secrets/sources.json` (0600), by the source's id, each with the one site it is for | Reads what the person pays for or what their company keeps to itself |
+| The owner's OpenTodo token | `<data>/secrets/opentodo.json` (0600); the address in `otd_link` | Reads and writes that person's tasks in their OpenTodo |
+| The image key, the hook key and the push key | `<data>/secrets/server.json` (0600) | Without the first the image route is an open proxy; with the second anyone can pass for Read to a watcher's address; the third signs notifications |
+| Images of articles opened | `<data>/cache/images` (0700, at most 256 MB, least recently used out first; not in backups) | Shows what was read, as the database does |
+| Backups | `<data>/backups/read-*.tar.gz` (0600, folder 0700): the database and every secrets file | Everything above at once |
+| A server that several people shared before it became one person's: the copy made at the update | `<data>/read-before-single-user.db` (0600), only when there were others; the operator deletes it | Everyone's reading and password hashes as they were; no keys |
+| The server's network position | The machine Read runs on | A reader fetches addresses people type: the classic SSRF target |
+| Availability | One process, one SQLite file | The owner's reading; on the demo, every visitor's |
+
+## Trust boundaries and entry points
+
+| Boundary | Entry point | Who is on the other side |
+| --- | --- | --- |
+| Internet → server | The app's files, `/api/v1/*`, `/mcp`, `/accounts/ClientLogin` and `/reader/api/0/*` (also under `/api/greader.php`), `/healthz`, `/readyz`, `/metrics` | Anyone; the owner signed in; tokens of scripts, the CLI and agents; other RSS apps with their own password |
+| Server → the internet | `internal/outbound`: feeds, sites, images, watcher hooks, push services, previews, article pages | Any server a source or a person names, and whoever controls its DNS |
+| Server → a person's OpenTodo | `internal/opentodo` through `outbound` | The OpenTodo the person linked, with their token |
+| Server → a person's mailbox | `internal/mail` through `outbound.Dial`, TLS only, read-only | The IMAP server the person named, with their app password |
+| Server → the owner's OpenID Connect provider | `internal/oidc` through `outbound.ForSignIn` | The provider in `OTPE_OIDC_ISSUER`, only when someone signs in with it or connects it |
+| Browser → the owner's OpenID Connect provider and back | `/api/v1/oidc/start`, `/api/v1/oidc/callback` | Anyone with an account there |
+| Server → trace collector | `internal/observe` through `outbound.ForCollector` | The collector in `OTPE_OTLP_URL`, only when the owner sets it |
+| Server → AI provider | `internal/ai`, `internal/embed` through `outbound.ForModel` | The provider the owner configured; the external search model, only when the owner chose one (the built-in model makes no request) |
+| Server → speech services | `internal/sound` through `outbound.ForSound` | The services the owner configured, only for an episode someone asked to have written or an article to have said |
+| Fetched text → browser | Article HTML, letters, titles, summaries | Whoever wrote the feed or the newsletter |
+| Fetched text → AI | Questions, summaries, passages, translations, tags, collections, the five, ordering the memory | Whoever wrote the feed, trying to steer the model |
+| Host → data | `/data` volume | The operator, a backup, a stolen disk |
+| Page → phone app | The bridge (`web/src/appShell.ts`): today's five, sign-out | The saved server's own page only: Android's web message listener and iOS's message handler accept the saved origin's main frame; an article's embedded page of another origin is not heard |
+| Phone app → a server that asks for a certificate | `ClientIdentity.swift`, `ClientCert.kt`: the certificate the person chose, offered to the host and port it was chosen for and to no other (`ClientIdentityTests.testOnlyForItsServerAndForgotten`) | The person's own server or its proxy |
+
+## Attacker profiles
+
+### Anonymous internet user
+
+- **Defended:** reading or changing anything without signing in; making the account without the setup code, or a
+  second one with it; guessing passwords quickly; making a signed-in browser change something from another
+  site (CSRF); framing the app (clickjacking).
+- **Mechanism:** every route registered with `s.handle(pattern, policy, handler)` (`internal/server/server.go`), public
+  only with a written reason; argon2id passwords and hashed session and token secrets
+  (`internal/store/owner.go`, `tokens.go`); an `owner` table of at most one row; 10 attempts a minute per address on setup, sign-in, the demo and fetching
+  routes (`internal/server/limit.go`); the `Origin` check for every non-GET request without a token; `/mcp` refuses
+  those with 401 whatever their `Origin`, before the cookie is looked at (`TestMCPNeedsAToken`); `SameSite=Lax`
+  cookies; `frame-ancestors 'none'`.
+- **Public by design:** `GET /api/v1/openapi.json`, the API's description: routes and shapes, no one's data; without a
+  session or token it says the API's version (1), not the server's (`TestOpenAPIServed`).
+- **Verified by:** `TestEveryRouteHasAPolicy`, `TestSignedOutAndUnknownRoutes`, `TestChangesFromAnotherSiteAreRefused`,
+  `TestHealthAndStatus` (`internal/server/server_test.go`), `TestOneOwner` (`internal/store/single_test.go`).
+- **Rate limit:** 10 attempts a minute per IPv4 address or IPv6 `/64` on signing in, setup and the demo;
+  spraying addresses cannot reset it, because a full table refuses new addresses instead of forgetting the old ones
+  (`TestLimiterIsNotResetBySprayingAddresses`, `TestLimitsCountAnIPv6NetworkAsOne`).
+- **Without `OTPE_PUBLIC_URL`** the `Origin` must be the request's own `Host` (`ownOrigin`,
+  `TestWithoutAPublicAddressTheOneInUseCounts`). A page whose name is made to resolve to the server (DNS rebinding) passes
+  that check, but holds no cookie, so it can only try the setup code or a password, 10 times a minute. A server the
+  internet reaches should set it. `X-Forwarded-Proto` is believed only from a private network, and decides only whether
+  the visitor's own cookie is `Secure`.
+- **A forgotten password** is replaced only by `opentodopeople reset-password`, run where the data folder is
+  (`cmd/opentodopeople/main.go`): no route, no link and no mail does it. It makes a password of 99 random bits, prints it
+  once and ends every sign-in. It takes none as an argument, so none is left in a shell's history; one chosen in
+  `OTPE_NEW_PASSWORD` is never printed. Verified by `TestResetPassword`.
+- **A new email address** (`internal/server/profile.go`) needs the password, 10 tries a minute, from a session and never a token, so
+  a browser left open does not give the server away. It ends no sign-in, and `reset-password` prints the address: one
+  written wrong locks nobody out. A photo must be a JPEG of 256 by 256 pixels, checked before it is decoded, and is encoded
+  again, so its metadata is not kept; it is served signed in, sandboxed. Verified by `TestNameAndEmail`, `TestFace`,
+  `TestDemoKeepsItsFace`, `TestResetPassword`.
+- **Not defended:** a new address is not checked with a message, because Read sends none; whoever reads the output of that command, such as a log that keeps it, has the password until the owner
+  changes it, and so does whoever reads the server's variables while `OTPE_NEW_PASSWORD` is there; many networks can still try many passwords; there is no per-account lockout, and no second factor or passkeys but those of the owner's provider. Behind a
+  proxy on a private network, the last `X-Forwarded-For` hop is believed from any private address, so a client that can
+  reach the server directly from a private network can choose its address for the limit.
+
+### Somebody else at the owner's provider, or whoever meddles with a sign-in there
+
+- **Defended:** coming in as anyone but the identity the owner connected, by being the first or by having the owner's email
+  address; connecting an identity from a browser left open, with a token, or by making the owner's browser do it; using an
+  answer of the provider twice, in another browser, or meant for another app; a forged identity token; sending the
+  provider's answer, or the client secret, elsewhere; locking the owner out.
+- **Mechanism:** the identity is an issuer and a subject, kept only when it comes back to the session that asked, after the
+  password, and in the place of no other (`oidcConnect`, `oidcBack` in `internal/server/oidc.go`); `humansOnly()` and the `Origin` check on connecting and
+  disconnecting; the authorization-code flow with PKCE (S256), a `state` and a `nonce` in an `HttpOnly`, `SameSite=Lax` cookie
+  signed with a key of the process, for ten minutes and once (`internal/oidc/state.go`); the token's signature checked with
+  the provider's published keys, RS, PS, ES256 and EdDSA only, then issuer, audience, `azp`, times and nonce
+  (`internal/oidc/jwt.go`); the way back made from `OTPE_PUBLIC_URL`, never from the request; no redirect followed and no
+  proxy used for the provider (`outbound.ForSignIn`), https alone; ten attempts a minute per address on every route, the two that a browser opens refusing to be anything but a page, and
+  ten seconds between two questions to a provider that fails or for a key it does not have. What went wrong is told as one of
+  a few codes, whose words the app has; the rest is in the log.
+  `OTPE_OIDC_SSO_ONLY` counts only while an identity of that issuer is connected, and `reset-password` disconnects it.
+- **Verified by:** `internal/server/oidc_test.go` (`TestTheOwnerSignsInWithTheirProvider`,
+  `TestASignInBelongsToWhoStartedIt`, `TestAProviderThatFails`, `TestOnlyTheProvider`, `TestProviderCookiesAndLimits`,
+  `TestNoProviderOnTheDemo`), `internal/oidc/oidc_test.go` and `FuzzVerifyIDToken`, `TestSignInFollowsNoRedirect`,
+  `TestSettingsProvider`, `TestResetPassword`.
+- **From the phone apps:** the system's browser signs in, not the web view, and does not get the session. The app's address,
+  `opentodopeople://sso`, is one any app can claim, so the code sent there needs the verifier of the app that started (S256),
+  counts once, right or wrong, and lasts two minutes; the app takes only an answer with its own state. A page asks the person
+  first, naming the server and the account, so another app cannot start a sign-in and get it without a word: its ticket is not
+  the code, its form is refused from another site (`Origin`) and it cannot be framed. Only the owner's identity gets that far; three wait at once, in memory
+  (`internal/oidc/handoff.go`, `internal/server/oidc_app.go`, `SystemSignIn` in `mobile/`). Verified by
+  `internal/server/oidc_app_test.go` and `SystemSignInTest(s)`. Not defended: an app that pretends to be Read, and is
+  confirmed by the person.
+- **Not defended:** whoever runs the provider, or takes the owner's account there, comes in: the provider's own second factor
+  is what protects it. A sign-in in Read outlives the one at the provider, until it is not used for 90 days: closing the account there
+  signs no device out; disconnecting does. Signing out of Read does not sign out of the provider: on a shared computer, sign out
+  there too, or the next person comes in with one press. Whoever learned the password may have connected an identity of their own,
+  and a new password leaves it: the settings show whose it is, and disconnecting removes it. With `OTPE_OIDC_SSO_ONLY` the password still confirms changes to the account. Whoever
+  can write the database can connect an identity, as they can change the password.
+
+### Whoever reads the metrics, traces or log
+
+- **Defended:** learning what a person reads, searches or follows from them; opening anything else with the metrics
+  token; reading them without a token.
+- **Mechanism:** `/metrics` answers the owner, or the bearer token `OTPE_METRICS_TOKEN` compared in constant time, which no
+  other route accepts (`policy.orSecret`); labels, spans and request lines carry the route's pattern, never the address,
+  the query or a source; a made-up tool name is counted as `unknown`; a span that failed has no error text.
+  `/healthz` and `/readyz` are public and say only which part is not working.
+- **Verified by:** `TestMetrics`, `TestReadyAndHealth`, `TestTheRequestLog` (`internal/server/observe_test.go`),
+  `TestSpansReachTheCollector` (`internal/observe/observe_test.go`).
+- **Not defended:** the counts themselves say when someone reads and how much. The log names the address of a source that
+  cannot be fetched, and `GET /api/v1/health`, for whoever is signed in, names failing sources. The collector's address is the
+  owner's choice and may be on the local network.
+
+### Backups
+
+- **Defended:** someone signed out or the demo reading a backup; a token downloading one; a crafted or damaged archive
+  writing outside the data folder or restoring a changed database.
+- **Mechanism:** `/api/v1/backups` routes are signed in and `demoDenied()`, the download also `humansOnly()`; the download
+  serves only names that match `read-YYYYMMDD-HHMMSS.tar.gz` in the backups folder (`backup.Path`); restore accepts
+  only the database and `secrets/<name>.json` that the manifest names, checks each size and SHA-256, refuses a newer
+  database and a database in use, and keeps what it replaces.
+- **Verified by:** `TestBackups`, `TestNoBackupsOnTheDemo` (`internal/server/backups_test.go`),
+  `TestMakeListPruneAndRestore`, `TestADamagedOrForeignArchiveIsRefused` (`internal/backup/backup_test.go`).
+- **Not defended:** backups are not encrypted: whoever can read the data folder or a copy of it reads every secret, as
+  with `secrets/` itself. The manifest's checksums catch damage, not an attacker who rewrites both archive and
+  manifest. Copies elsewhere are the owner's job.
+
+### Token holder (script, CLI, agent over MCP)
+
+- **Defended:** changing the account, the AI, or tokens, including making another token; signing out the person;
+  sending articles to an address of the token's choosing by making it the external search model.
+- **Mechanism:** `humansOnly()` on those routes; a request with a bearer token ignores cookies, so a page cannot ride a
+  token; MCP accepts the same tokens and calls the same store functions. `PUT /api/v1/search` lets a token choose only
+  the built-in model or words, which send nothing anywhere, or keep the external model as it is (`setSearchModel`);
+  trying an external model is `humansOnly()`.
+- **Verified by:** `TestTokens`, `TestTokensOnTheDemo`, `TestMCP` (`internal/server/agents_test.go`), `TestSearchModel`
+  (`internal/server/searchmodel_test.go`).
+- **Not defended:** a token has no scopes: it reads and orders everything its person can (sources, memory, rules,
+  watchers, the five). It does not expire; revoke it in Settings → Connected apps.
+
+### The browser extension
+
+- **Defended:** the extension reading pages the person did not save; the token or a page going anywhere but the person's Read; a page
+  taking the token.
+- **Mechanism:** `extension/manifest.json` asks for the page in front of the person, when they press the button, and for one server,
+  the one they name. It runs no script in pages otherwise. On the page of a YouTube video it opens the transcript and closes it again. The page is copied in the page's own context, and the token stays in the
+  extension's, in this browser's storage and not in the synced one. Its pages load no script but their own.
+- **Verified by:** `web/src/extension.test.ts`.
+- **Not defended:** whoever can read the browser's profile has the token, as they have its cookies; it can be removed in Settings ›
+  Tokens. With an `http://` address the token and the pages travel in clear.
+
+### The player of a video
+
+- **Defended:** YouTube learning what a person reads; the player, or a text that poses as one, reading or changing the app; a transcript
+  carrying a script.
+- **Mechanism:** the still picture comes through the image proxy, and the frame is made only by a press (`web/src/reader/Video.tsx`), at an
+  address the server builds from an identifier of eleven letters (`content.VideoID`). It is another site's frame, the only one the
+  policy allows (`frame-src https://www.youtube-nocookie.com`, `internal/server/server.go`); no script of YouTube's runs in the app, and
+  an article cannot bring a frame of its own (`content.Clean`). A transcript is read into plain paragraphs and escaped
+  (`internal/transcript`). A video added by its address asks YouTube for its title alone, from the server. To follow the video, the app
+  hears the messages of that frame alone, from YouTube's address alone, and takes from them a number of seconds and whether it plays; it
+  sends the frame one fixed message, that it listens.
+- **Verified by:** `TestSaveAVideo` (`internal/server/save_test.go`), `TestVideoID` (`internal/content/video_test.go`),
+  `web/src/reader/Video.test.tsx`.
+- **Not defended:** once pressed, YouTube sees the person's address, their browser, the video, and the address of this server, without
+  which it does not play. It may keep something in the browser from then on.
+
+### Another RSS app, or whoever finds its password
+
+- **Defended:** an app's password opening the account, the AI, tokens, `/api/v1` or `/mcp`; the account's password or a
+  token opening the apps' API; guessing a password; another site using the owner's cookie on these routes; keeping access
+  after the password is removed; use on the demo.
+- **Mechanism:** a policy of its own (`rssApp`, `internal/server/server.go`) whose visitor is read only from
+  `Authorization: GoogleLogin auth=` (`appVisitor`, `internal/server/apps.go`). These routes never look at a cookie, so
+  they need no `Origin`, and answer without CORS. A password is 100 random bits, stored as SHA-256, shown once; signing in
+  allows 10 attempts a minute per address. What signing in answers is the password itself, so removing it ends every
+  session of that app. The routes are `demoDenied()`. Bodies are at most 2 MB and lists 10,000 articles or 100,000 ids.
+- **Verified by:** `TestAppPasswordOpensOnlyTheReaderAPI`, `TestAppSignInIsSlowedDown`, `TestAppsOnTheDemo`
+  (`internal/server/apps_test.go`).
+- **Not defended:** the password has no expiry and lets its holder read everything, keep and forget articles, and follow
+  or unfollow sources. Some apps (FeedFlow) send it in the address when they sign in, which a proxy in front of Read may
+  write in its log; Read's own log has the route only. Apps load images from the sites, which then see the device.
+
+### Malicious or compromised source
+
+A feed, a site, or whoever controls its DNS.
+
+- **Defended:** making the server reach its own machine, the local network or cloud metadata (SSRF), including through
+  redirects or a name that answers differently later (DNS rebinding); filling the disk or memory with an endless
+  answer; running script in readers' browsers; learning who reads through images; steering the AI with text in an
+  article.
+- **Mechanism:** `internal/outbound` checks the address at connection time in the dialer's `Control` (private,
+  local and special ranges, including NAT64, 6to4, Teredo and IPv4-compatible addresses), refuses
+  non-http(s) schemes and user info, follows at most 5 redirects and checks each, ignores the environment's proxies, and limits time and
+  size, before and after unpacking gzip (`internal/outbound/gzip.go`: only data that passes its checksum is read, and a broken
+  answer is asked for once more, without compression); `internal/content` sanitises with bluemonday's user-content policy and rewrites images to the signed image
+  route (as is the picture a feed names beside an article); the image route serves only `image/*` and an SVG opened alone runs in a sandbox; the AI gets fetched text only
+  inside `<material>`, which it cannot close, each article written by `ai.Article` (every value escaped), with
+  `ai.Guard` in every system prompt; an Atom `xml:base` only ever resolves to an http(s) address, and the images it
+  points at still go through the signed image route; the Markdown of a summary is drawn without links, images or HTML
+  (`web/src/ui/Markdown.tsx`), so an article that steers it cannot send the reader anywhere or load anything.
+  An article's own page is read when its feed cuts it: when the person opens it, asks for it or for its summary, and in
+  the background for the five, what is put off or kept and the sources they chose (`internal/server/pages.go`). Its link goes
+  through the same client (`Client.Check` first, then the dialer's check), 20 seconds, 4 MB, HTML only, at most 60,000
+  elements, three tries, never on the demo. The article found in it (`content.Article`) passes through `content.Clean`
+  like a feed's HTML: same allow-list, images through the signed route; it reaches the AI as material like any article.
+  A page without a feed is followed by its links (`internal/feed/page.go`): fetched by the same client, parsed as HTML and
+  never run, at most 200,000 nodes, 5,000 links and 200 articles. Only http(s) links without user info become articles, their
+  titles and lines are text, escaped, then through `content.Clean`. The part of the page is a path of tags and classes of at
+  most 300 characters, without pseudo-classes, also when it comes from an OPML file (`feed.CheckPath`).
+  A page a browser or an agent sends to be read later (`internal/server/save.go`, at most 5 MB) goes through the same reading and
+  cleaning as one Read asks for, and nothing is asked of its site. It may be as only the person sees it, behind a sign-in, so it is
+  never in the feed of a shared collection.
+  A file a person brings (`internal/document`, `internal/server/documents.go`) is anyone's too: at most 50 MB, one at a time; of a
+  book at most 16 MB of text once unpacked and 10 MB a picture, read by name inside the archive and never written to the disk under
+  it. What is in it goes through `content.CleanFile`, with the rules of any page; its pictures come through the signed image route,
+  from the stored file. A link to a place in the same file stays, as `#` and a name Read makes; the names in the file never reach
+  the page, so it cannot take the name of something in the app, and the app looks for the place only inside that text. The contents of
+  a long text (`web/src/reader/contents.ts`) take only the words of its headings, shown as text: at most 120 characters each, 300 of
+  them, three levels; each leads to its own heading and never to an address (`web/src/reader/Contents.test.tsx`). A PDF is read by the server's own program started again (`opentodopeople read-pdf`), without the server's
+  settings, for at most two minutes and 1 GB, because its reader is a library and a file can be made to keep it busy. The original is
+  given back only to who is signed in, sandboxed and as a download, except a PDF, which the browser's own viewer opens. The pages of a
+  PDF are also drawn in the app (`web/src/reader/pdf.ts`) by PDF.js, served by Read, in a worker and under the app's own content
+  security policy, which it did not loosen: no `eval`, no WebAssembly, nothing asked of another server. Only pictures of the pages are
+  made: the scripts, forms and links of a PDF are not run or shown. Closed on the demo. Verified by `TestDocuments` (`internal/server/documents_test.go`),
+  `TestCleanFile` (`internal/content/file_test.go`), `TestEPUBTooLong`, `TestApart` and `FuzzPDF`
+  (`internal/document/document_test.go`). Not defended: a flaw in the library that runs code would have the rights of the server's
+  user; a flaw in the browser's PDF viewer; a flaw in PDF.js that runs code would act as the app, within its
+  content security policy.
+  A web page kept by its address (`internal/server/keep_page.go`) is read the same way, once each time the person or an
+  agent of theirs asks: only http(s), without the name and password an address may carry; one on a private network is
+  kept as a link and never asked for.
+  The links a person saved in Pocket or Omnivore (`internal/server/imports.go`, `internal/readlater`) come from a file that
+  is anyone's: at most 500 MB, on the disk without a name while it is read, 50,000 links, 4 MB unpacked for a page and 2 GB in
+  all; nothing in it is written under a name it gives; its pages are sanitised as fetched ones are, and its addresses are
+  asked for as a kept page's, one at a time and at most five of a site in a pass. Closed on the demo.
+  A Readwise Reader library (`internal/server/library.go`) is two files sent as one form, within the same 500 MB and the same
+  limits. The names in its zip only say which row of the list a file is for; its PDFs and EPUBs, 50 MB at most, are read as
+  those a person sends are, one at a time, and one that is locked or damaged is passed over. Verified by `TestImportLibrary`
+  (`internal/server/library_test.go`) and `TestReaderLibrary` (`internal/readlater/highlights_test.go`).
+  Highlights from a Kindle or Readwise (`internal/readlater/highlights.go`) come the same way, 100,000 at most, 64 MB of
+  text; they are words, escaped, never HTML. Verified by `TestImportHighlights` (`internal/server/highlights_import_test.go`).
+  Finding a feed asks a site for more than the address typed (`internal/fetch/find.go`): what its page names or links, the
+  usual addresses, its blog. Each request goes through the same client, so none reaches a private address whatever a page
+  says; at most 24 in 20 seconds, three at a time, 16 MB each, none after a 429. Only a person who is signed in starts it.
+  For a podcast on Apple Podcasts, Apple is asked for its feed; for `@name@server`, that server is asked where the account's page is, and only an https
+  address is believed. Verified by `TestAccountPage` and `TestFindIsPolite` (`internal/fetch/find_test.go`).
+  An episode's sound is passed on by `GET /api/v1/items/{id}/audio` (`internal/server/audio.go`), so that its host and the
+  counters in front of it see the server and never the listener. The route takes an article's id, not an address; the
+  same client checks the address and every redirect; only what says it is sound comes back, with `nosniff` and a policy of
+  its own that sandboxes it, without the host's cookies; nothing is kept. It has no limit of size or time, as an episode is
+  long, and ends when the listener goes. When a host gives only the whole episode, the server reads up to the part asked for
+  and drops what comes before (`audio_part.go`); a size the host does not say is counted by reading once, at most 15 seconds and
+  1 GB, and only the number is remembered. Closed on the demo. Verified by `TestAudio`, `TestAudioFromAHostWithoutParts`,
+  `TestNoAudioFromPrivateAddressesNorOnTheDemo` (`internal/server/audio_test.go`).
+  An episode's transcript (`internal/transcript`, `fetchTranscript` in `internal/server/pages.go`) is a file of anyone's that the
+  feed names: asked for as a page is, at most 16 MB, and none of its markup is kept, only its words, escaped, up to 600,000
+  bytes. Verified by `TestTranscript`, `TestTranscriptFromPrivateAddresses` (`internal/server/transcript_test.go`).
+  An article is said by the voice of the person's device (`web/src/player/speech.ts`): the server sends nothing to anyone, and a
+  voice that the browser says is remote (`localService` false), which would send the text to its maker, is never offered
+  nor used. Verified by "never uses a voice that sends the text away" (`speech.test.ts`). Not defended: a browser or a
+  system that calls local a voice that is not.
+- **Defended, too:** a list of feeds that would turn the server into a fetcher of thousands of addresses, or keep
+  private addresses as sources: an OPML import checks each address as the fetcher will (`Client.Check`) and skips the
+  refused ones, and the server follows at most `store.MaxSources` (2,000) sources, by hand or by import.
+- **A source's name and password** (HTTP Basic) go to the site they were given for and nowhere else: same host and port,
+  never from https to http; not to a subdomain, a redirect elsewhere, or a feed that moved to another site, which has to be
+  given them anew. `outbound.Login` decides it for the first request and every redirect (`signIn`), whatever the caller asks.
+  The feed, its articles' pages and sound use them, and an image only when its signed address names that source, so another
+  source's article cannot make Read ask for something with them. They are tried before they are kept, live in
+  `<data>/secrets/sources.json`, print as their site alone, and go when the source is unfollowed. No answer, log, error or OPML
+  export holds them: a source says only `kept`, `wanted` or `refused`. A token can set, replace or forget them, not read them.
+  Closed on the demo. Verified by `TestALoginIsForItsOwnSite`, `TestALoginNeverFollowsARedirectElsewhere`,
+  `TestALoginIsNeverPrinted` (`internal/outbound/login_test.go`), `TestASourceWithANameAndPassword`,
+  `TestTheNameAndPasswordStayInTheSecrets`, `TestSourceLoginsSignedOutAndOnTheDemo` (`internal/server/logins_test.go`).
+- **With a proxy** (`OTPE_PROXY`, off unless the owner sets it): the dialer sees only the proxy, so `internal/outbound/proxy.go`
+  resolves the name of every request and redirect first, and refuses it when any address is private, or when it has none.
+  Only the sources the owner chose, a new one or a page being kept that does not answer directly, and images that do not load directly go
+  through it; the AI's key, the mailbox, the OpenTodo token and hooks never do. The
+  proxy's password is in no log and no error. Verified by `TestSourcesGoThroughTheProxy`,
+  `TestTheProxyIsNeverAskedForAPrivateAddress`, `TestTheOwnersNetworkAndConnectionsDoNotUseTheProxy`,
+  `TestAProxyThatDoesNotWorkIsNamed`, `TestParseProxyKeepsThePasswordToItself` (`internal/outbound/proxy_test.go`),
+  `TestASourceThroughTheProxy` (`internal/server/proxy_test.go`).
+- **Verified by:** `TestPublic`, `TestRefusesLocalAddresses`, `TestLimitsAndConditionalRequests`, `TestCompressedAnswers`,
+  `TestRedirectIsChecked`, `TestRedirectsEndAndDialIsChecked` (`internal/outbound/outbound_test.go`),
+  `TestImportChecksAddressesAndStopsAtTheLimit` (`internal/server/sources_limits_test.go`), `TestPrivateAddressesAreRefused` (`internal/server/reader_test.go`),
+  `TestListsOfAPage`, `TestAPageWithoutArticles` (`internal/feed/page_test.go`),
+  `TestClean`, `TestArticle` (`internal/content`), `TestACutArticleIsReadFromItsPage`,
+  `TestTheDemoReadsNoPage` (`internal/server/pages_test.go`), `TestSummaryReadsThePageWhenTheFeedHasNoText`,
+  `TestSummaryPageKeepsToPublicAddresses` (`internal/server/summary_page_test.go`), `TestKeepAnyPage`, `TestSaveForLater` (`internal/server/save_test.go`),
+  `TestKeepPageKeepsToPublicAddresses`, `TestTheDemoKeepsNoPage` (`internal/server/keep_page_test.go`),
+  `TestImportOmnivore`, `TestImportOnTheDemoAndPrivateAddresses` (`internal/server/imports_test.go`), `TestLimits`
+  (`internal/readlater/readlater_test.go`), `TestReader` (images through the server, only with their
+  signature), `TestChat` (`internal/ai/ai_test.go`: the guard and a stray `</material>`), `TestArticleEscapesEverything`,
+  `markdown.test.tsx` (`web/src/ui`).
+- **Not defended:** a source's name and password for an address without https can be read by anyone on the way, and by the
+  owner's proxy when the source goes through it; the app says so where they are written. Given to an agent, they pass
+  through its AI provider. Behind `OTPE_PROXY`, a name that answers with a public address to Read and a private one to the proxy
+  reaches the proxy's network over plain http: the proxy should have none worth reaching. A feed, or a page followed as one, can lie (titles, dates, authors) and flood a person's list. Reading a page tells its site that
+  this server reads the article, and roughly when; "never" for the source stops it. Playing an episode tells its
+  host which parts the server asks for, and when. Bringing in saved links tells each of their sites the same, and a zip made to
+  have millions of entries, sent by the person or a token of theirs, can use up memory while its list is read. An agent with a token that follows
+  instructions hidden in what it reads could ask Read to keep or preview an address that carries what it knows: the page
+  shows in the memory, but the request has gone. Prompt injection is reduced, not
+  removed: a convincing article can still bias a summary, a tag, the collection it is put in (or the name of a new one: at most
+  two a day, 40 bytes, temporary, taken off with one button; `placeIn` in `internal/server/collect.go`, `TestPlaceIn`),
+  the five of today or where a kept article goes. Those
+  are all things the person sees and can change; no AI action reaches accounts, tokens, settings or the network.
+  An answer about words of a text (`internal/server/passages.go`) is shown as plain text. A translation goes back in the article's own
+  HTML: the model gets its runs of words with numbers in the place of attributes, and only what the original has comes back with an
+  address (`internal/content/segments.go`, `TestSegments`), so an article that steers it can change words and nothing else.
+  The person's own instructions for summaries (`internal/server/summaryprompt.go`, `TestSummaryPrompt`) replace Read's
+  wording only: the guard and the rule against links and images are added after them, and the app draws neither. An agent
+  the person connected over MCP can change them, as it can the prompt for the five: Settings › AI shows what they say.
+  The language of a summary is one of a closed list (`summaryLanguages`): what the caller wrote never reaches the prompt, and
+  anything else is refused before the model is asked (`TestAI`). Making one again spends the same 20 requests a minute.
+
+### Whoever makes a theme or a theme link
+
+- **Defended:** a theme that loads something, runs something or writes any style but its colours; a link that adds a theme
+  without the person; an address in a theme or a link that makes a request.
+- **Mechanism:** a theme is data. The server (`internal/themes`) and the app (OpenTodo's kit) accept a closed list of keys,
+  with colours, whole numbers and typeface names as values, at most 16 KB, and twenty themes. The app writes values it
+  formatted itself as single properties through the CSSOM, so a value cannot open a rule, and the policy keeps
+  `style-src 'self'`. A link's theme is in the address's fragment, which no browser sends; it is read on the device and
+  shown before anything is kept.
+- **Verified by:** `TestSharedExamples` (`internal/themes`), `web/src/theme/theme.test.ts`, `internal/server/appearance_test.go`.
+- **Not defended:** a theme can be ugly or hard to read; the app says how many of its colours have low contrast.
+
+### Whoever has, or looks for, the address of a shared page
+
+`GET /shared/{secret}` gives the highlights and notes of one kept thing without a sign-in (`internal/server/sharedpage.go`).
+
+- **Defended:** as for a shared collection below: reading what is not shared, or no longer; guessing an address; learning who the
+  person is; search engines listing it. Also the text of the article, which is not on the page, and a title, quote or note that tries
+  to run in the browser of who reads it.
+- **Mechanism:** the same secret, the same limit of requests and the same 404 as a shared collection, in a table of its own: the
+  secret of one opens nothing of the other. The page is written by `html/template` from the title, source, author, link, note and
+  highlights alone. Its policy is `default-src 'none'` with its own style: no script, image, form or request. A link that is not
+  http or https is left out.
+- **Verified by:** `TestShareAPage`, `TestTheDemoSharesNoPage`
+- **Not defended:** whoever has the address passes it on, and reads what the person adds until it is ended: the app says so beside the
+  switch. The address of the article is on the page as it was kept, with whatever is in it. A token can share a page, as it can
+  read it.
+
+### A file in the folder of `otpe export -into`
+
+- **Defended:** a title or category that would write outside the folder, by the names the server gives (`markdownPath`) and by
+  `os.Root` on the device, whatever the server says; losing what the person changed there, known by the sum of each file.
+- **Verified by:** `TestExportInto`, `TestMarkdownPathsStayInTheirFolder`
+
+### Whoever has, or looks for, the address of a shared collection
+
+`GET /feed/{secret}` is the one route that gives articles without a sign-in (`internal/server/share.go`).
+
+- **Defended:** reading a collection the person did not share, or shared no longer; guessing or finding an address;
+  learning from a feed who the person is, what they read, noted or named, their newsletters, or the keys in the
+  addresses of paid feeds and podcasts; search engines listing it.
+- **Mechanism:** nothing is shared until the person turns it on for one collection. The secret is 128 random bits and
+  128 of their HMAC-SHA256 with `share_key` in `<data>/secrets/server.json`, compared in constant time before the
+  database is asked; the database holds only the random half, so a copy of it alone opens nothing. A wrong address
+  and one that ended get the same 404; `Cache-Control: private, no-cache` keeps an ended one from being served from a cache;
+  60 requests a minute from one network. The log and traces have the route, never the address. The feed is built from its
+  own query (`SharedItems`), which reads the article's title, source, author, link, date and text, leaves out
+  mail sources, and has no enclosure and no feed address. `X-Robots-Tag: noindex`. `demoDenied()` throughout.
+- **Verified by:** `TestShareACollection`, `TestSharedFeedIsNotGuessed`, `TestTheDemoSharesNothing`
+  (`internal/server/share_test.go`), `TestShareNeedsTheKey` (`internal/store/share_test.go`).
+- **Not defended:** the address is the only lock: whoever gets it, from the person, a reader's export or a proxy's log, reads
+  the feed until it is renewed or ended, and keeps what they copied. A rule or the AI adds to a shared collection what it
+  adds to any other, so a source can try to get an article in. A token can share a collection, as it can read
+  everything. A link to an article is given as its feed gave it, with any key in it.
+
+### Watcher hooks
+
+- **Defended:** using a watcher to call the local network, or any address on the demo; someone who learns a hook's
+  address passing for Read.
+- **Mechanism:** `checkTells` (`internal/server/watchers.go`) and the same `outbound` rules when it is called; every call
+  is signed as Standard Webhooks sign (HMAC-SHA256 of id, timestamp and body) with `hook_key` in
+  `<data>/secrets/server.json`, shown and renewed only by a person signed in (`humansOnly`).
+- **Verified by:** `TestWatchers` (the signature checks with the shown key; a token cannot read it),
+  `TestWatcherHooksArePublic`.
+- **Not defended:** a hook can call any public address with a small JSON body when a watcher finds something.
+
+### Notifications on devices
+
+- **Defended:** a push service, or whoever stands between, reading what a notification says; someone else sending
+  notifications as this server; using a device's address to reach the local network; an agent or a stolen token sending
+  notifications to a device of its own; a device still notified after it signed out.
+- **Mechanism:** a message is encrypted for one browser (RFC 8291) and signed with `push_key` in
+  `<data>/secrets/server.json` (VAPID), the only key that browser accepts (`internal/push`); its address must be https and
+  passes the same `outbound` rules, when it is allowed and when it is used; allowing, removing and trying a device are
+  `humansOnly()`; a device is a row tied to its session, which goes with it on sign-out, a password change or 90 days
+  unused; the answers never carry a device's address or keys, nor does the log. `demoDenied()` throughout.
+- **Verified by:** `TestTheExampleOfTheRFC`, `TestWrite` (`internal/push/push_test.go`), `TestWatchersNotifyDevices`,
+  `TestDevicesAreAllowedByThePerson`, `TestTheDemoNotifiesNoOne` (`internal/server/push_test.go`).
+- **Not defended:** the push service (Google, Apple, Mozilla, or whoever the browser names) learns which device is
+  notified, when, how long the message is and this server's network address. A notification shows an article's title on
+  a locked screen, as the phone is set to. A token can turn a watcher's notifications on or off, for the devices the
+  person allowed. Whoever has a copy of the data folder can notify those devices.
+
+### The OpenTodo a person links
+
+- **Defended:** using the link to reach the local network (unless `OTPE_ALLOW_PRIVATE`); a token reading or changing
+  the link (address, token); the token being shown again; the demo calling any OpenTodo.
+- **Mechanism:** `internal/opentodo` sends every request through `outbound` (`Client.Send`, same address rules; a
+  redirect is followed only on the same site, never to another host, a subdomain or from https to http, so the token
+  stays there); linking, trying and unlinking are `humansOnly()`, and
+  linking, trying, sending and syncing are `demoDenied()` (`internal/server/opentodo.go`); the answer about a link
+  never carries the token.
+- **Verified by:** `TestOpenTodoBothWays`, `TestOpenTodoClosedOnTheDemo`, `TestTickedLinks`
+  (`internal/server/opentodo_test.go`), `TestAKeyNeverFollowsARedirectElsewhere` (`internal/outbound/onsite_test.go`).
+- **Not defended:** whoever can read `/data/secrets` can act in that OpenTodo with the token (the file is not
+  encrypted). A person should give Read an `agent` or a `full` token of their own
+  OpenTodo, never an `admin` one. A compromised OpenTodo can answer with titles and states that Read shows as text.
+
+### The mailbox a person connects
+
+- **Defended:** Read changing or deleting mail; the password being shown again, or read or changed by a token; a
+  connection without TLS; using the mailbox setting to reach the local network (unless `OTPE_ALLOW_PRIVATE`); the demo
+  connecting to any mailbox; mail that is not a newsletter being kept.
+- **Mechanism:** `internal/mail` speaks only `EXAMINE`, `UID SEARCH` and `UID FETCH BODY.PEEK`, refuses a server
+  without TLS (port 993, or `STARTTLS`) and reads at most 10 MB a letter; the connection is dialled by `outbound`
+  (`Client.Dial`, same address rules); the password lives in `<data>/secrets/mail.json`, never in the database or in an
+  answer; connecting and disconnecting are `humansOnly()` and `demoDenied()`, choosing senders and checking are
+  `demoDenied()` (`internal/server/mail.go`); in "senders" mode only letters with `List-Id` or `List-Unsubscribe` from
+  senders the person chose are fetched; a letter's HTML goes through `content.Clean` like any article, and its images
+  through the image proxy; mail sources (`mail:<address>`) are never fetched as feeds.
+- **Verified by:** `TestReadsWithoutChanging`, `TestWrongPassword` (`internal/mail/mail_test.go`),
+  `TestNewslettersFromTheMailbox`, `TestMailboxOfAWholeFolder`, `TestMailClosedToTokensAndTheDemo`
+  (`internal/server/mail_test.go`), `TestMailboxPasswordIsASecret` (`internal/store/store_test.go`).
+- **Not defended:** whoever can read `/data/secrets` can read the whole mailbox with the password (the file is not
+  encrypted): a person should give Read an app password, never their main one. Read sees the senders and subjects of
+  the last 30 days of the folder it reads, to find newsletters. A newsletter's text is shown and may reach the AI like
+  any article (as data, never as an instruction).
+
+### Malicious or compromised AI provider
+
+- **Defended:** reaching anything but the answer to the request it got; passing the key or the text on to another
+  address with a redirect.
+- **Mechanism:** the provider receives only the request's material (articles a person asked about, or new articles to
+  tag when the owner turned that on); answers are parsed as data and checked (ids that exist, categories, at most what
+  was asked); what a tried request for the five gets back passes the same checks and changes nothing (`TestToday`).
+  `outbound.ForModel` and `ForSound` follow a redirect only on the same site.
+  A provider that never answers holds a request for as long as the owner chose, an hour at most (`internal/server/aiwait.go`). An answer
+  made apart from its connection (`internal/server/patient.go`) is given only to the same request, signed in the same kind of way: every
+  request passes the route's policy again. At most 20 are under way or waiting to be taken, for 10 minutes, in memory only.
+- **Verified by:** `TestAKeyNeverFollowsARedirectElsewhere`, `TestOnItsSite` (`internal/outbound/onsite_test.go`), `TestAISlow`,
+  `TestPatient` and `TestPatientSurvivesAPanicAndIsBounded` (`internal/server/patient_test.go`).
+- **Not defended:** the provider sees the text of those articles and the questions people ask. The owner chooses the
+  provider; `ForModel` may reach the local network because the owner may run Ollama at home.
+
+### Writing what is said in an episode
+
+- **Defended:** sound leaving without being asked for; a hostile sound file filling the disk or the memory; the key going elsewhere; what is
+  said steering an AI.
+- **Mechanism:** a transcript is written only for one episode at a time, when the signed-in person or a token of theirs asks
+  (`internal/server/writing.go`). Agents may start and stop one, not choose the service or its key (`.humansOnly()`); the demo has
+  none of it (`.demoDenied()`). The sound is fetched like any address of a feed, into a temporary file of at most 1 GB that is removed at
+  the end, and goes to the service in pieces. The key is sent only to the address it was given for. The answer is
+  kept as text, never as markup, and reaches an AI as material, like any article.
+- **Verified by:** `internal/server/writing_test.go`, `internal/sound/sound_test.go`.
+- **Not defended:** the service hears the episode and may charge for it; a token of the person's can spend there, an episode at a time.
+  What a model writes may be wrong.
+
+### Having an article said by a service
+
+- **Defended:** a text leaving without being asked for; an answer that is not sound reaching the browser; a file outside the folder of the sounds.
+- **Mechanism:** the rules are those of writing an episode (`internal/server/speaking.go`): asked for one article at a time, the service and
+  its key chosen only by the signed-in person, none of it on the demo. What the service answers is cut into its MP3 frames and only those
+  are kept, up to 64 MB a piece, and served as `audio/mpeg` under a policy that runs nothing. Files are named by Read. The page
+  may play what it holds in memory (`media-src blob:`), which only its own scripts can make. Signing out deletes the sounds from the device.
+- **Verified by:** `internal/server/speaking_test.go`, `internal/sound/speak_test.go`.
+- **Not defended:** the service reads the article and may charge for it, and what it says is up to it.
+
+### Someone with the data directory
+
+An operator, a backup, a stolen disk.
+
+- **Defended:** a copy of the database alone (`read.db`, a dump, a table sent along with a bug report) holds no key:
+  the AI's keys, OpenTodo tokens, the names and passwords of sources and the image key are in `<data>/secrets/` (0600 files in a 0700 folder), and
+  sessions and tokens are stored only as hashes, so they cannot be replayed from a copy.
+- **Mechanism:** `internal/secrets`, used by `internal/store`; at start the store moves what 0.1.0 kept in the
+  database into the files, and removes the keys of people who no longer have an account.
+- **Verified by:** `TestSecretsLeaveTheDatabase` (`internal/store/store_test.go`), `TestTryAndKeys` and `TestAI`
+  (`internal/server/ai_test.go`), `TestFile` and `TestValuesAreNeverPrinted` (`internal/secrets/secrets_test.go`).
+- **Not defended:** whoever has the whole data folder has everything in it, keys included: the files are not encrypted,
+  as in OpenTodo. Copying `/data` whole (a volume backup) copies the keys too.
+
+### Demo visitor
+
+- **Defended:** making the demo fetch addresses of the visitor's choosing; telling a hook; using a real AI; signing in
+  as anyone else; making tokens; seeing or changing what another visitor does; filling the disk with sandboxes.
+- **Mechanism:** `demoDenied()` routes; only `DemoSources` can be followed (`internal/server/demo.go`); a pretend AI
+  (`internal/ai/demo.go`); a visitor's cookie leads only to their own `Server`, on their own copy of the demo's database
+  in `<data>/demo/`; at most 40 copies, a day each, removed at every start; the demo's own Read refuses signing in.
+- **Verified by:** `TestDemo`, `TestDemoVisitorsAreApart`, `TestDemoIsBounded`, `TestDemoStartsClean`, `TestAIOnTheDemo`, `TestTokensOnTheDemo`.
+- **Not defended:** 40 busy visitors keep others out (`demo_full`) until one goes idle for 20 minutes; the limit is 10
+  sandboxes a minute per address, so a few addresses can do it.
+
+## Supply chain
+
+- Actions pinned by commit, a 7-day Dependabot cooldown, base images pinned by digest (`Dockerfile`).
+- A dependency needs an AGPL-compatible licence and no network calls of its own, and the pull request names it.
+- Releases are built in GitHub Actions only from a tag on main, after every check passed, with an SBOM and build
+  provenance for the image and each binary (`.github/workflows/release.yml`). The image is not signed with cosign yet.
+- CodeQL, gosec and govulncheck on every pull request, on main and weekly (`.github/workflows/security.yml`).
+
+## Accepted risks and what is planned
+
+| Risk | Why accepted now | Plan |
+| --- | --- | --- |
+| The secrets files are not encrypted | Whoever has `/data` has the articles too; a key for them would sit beside them | Encrypt them if a key can live elsewhere |
+| No second factor or passkeys of Read's own, no audit log | One person's server; the owner's OpenID Connect provider brings its own | Follow OpenTodo |
+| Tokens have no scopes and no expiry | One person's own scripts and agents | Read-only tokens |
+| Rate limit per address only, untested | One account, argon2id | Per-account lockout and a test |
+| A copy of the reading data stays on the device for offline, with the articles kept, put off or of sources read whole, and their images (`web/public/sw.js`, `web/src/offline/copy.ts`) | Reading without a network is the point; it is the person's own device | Deleted on signing out, on any 401 and with the switch in the settings; a shared computer should sign out |
+| The iPhone app keeps a copy of the last page it showed, to open without a network (`mobile/ios/Read/Snapshot.swift`) | The iPhone app has no service worker (no app-bound domain), and reading on a train is the point | In the app's own caches with complete file protection; shown with its scripts off; removed on signing out and on changing server, also when it was still being made (`ReadTests.testWhatTheAppLastShowedIsKeptAndForgotten`, `testAnArchiveThatEndsAfterSigningOutIsNotKept`) |
+| The iPhone app keeps the key of the certificate a server asks for (`mobile/ios/Read/ClientIdentity.swift`) | iOS lets no app use the certificates installed in Settings | In the app's keychain, on that device only and out of backups, readable once the phone was unlocked after starting; the `.p12` and its password are not kept; removed on changing server. On Android the key stays in Android's store and the app keeps its name. A stolen, unlocked phone can use it: revoke that certificate at the proxy |
+| `X-Forwarded-For` believed from any private address | Coolify and Docker proxies are on a private network | A trusted-proxy list, as `OPENTODO_TRUSTED_PROXIES` |

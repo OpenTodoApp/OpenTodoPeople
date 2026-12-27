@@ -1,0 +1,36 @@
+# OpenTodo People as a Podman Quadlet (Podman 4.6 or later). Copy this file and opentodo-people.volume to
+# ~/.config/containers/systemd/ (or /etc/containers/systemd/ as root). Guide: https://github.com/OpenTodoApp/OpenTodoPeople/blob/main/docs/install.md#podman
+
+[Unit]
+Description=OpenTodo People
+Documentation=https://github.com/OpenTodoApp/OpenTodoPeople/blob/main/docs/install.md#podman
+Wants=network-online.target
+After=network-online.target
+
+[Container]
+ContainerName=opentodo-people
+Image=ghcr.io/opentodoapp/opentodopeople:latest
+AutoUpdate=registry
+PublishPort=8082:8080
+Volume=opentodo-people.volume:/data
+# A JSON array, because the image has no shell.
+HealthCmd=["/opentodopeople", "healthcheck"]
+HealthInterval=30s
+HealthTimeout=5s
+HealthStartPeriod=5s
+HealthRetries=3
+ReadOnly=true
+NoNewPrivileges=true
+DropCapability=all
+# The https address people open, once it has a domain.
+Environment=OTPE_PUBLIC_URL=
+# 12 characters or more. Empty, a new one is in the log at each start.
+Environment=OTPE_SETUP_CODE=
+
+[Service]
+Restart=always
+# The first start pulls the image.
+TimeoutStartSec=900
+
+[Install]
+WantedBy=default.target

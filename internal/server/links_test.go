@@ -1,0 +1,372 @@
+package server
+
+import (
+	"crypto/hmac"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"fmt"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+)
+
+// A calendar elsewhere proposes appointments with people one knows, and nothing of the rest (OpenSpec: links).
+func TestCalendars(t *testing.T) {
+	s, b := owned(t)
+	b.add("/api/v1/people", map[string]any{"name": "Marta Ferri"})
+	body := "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nX-WR-CALNAME:Home\r\nBEGIN:VEVENT\r\nUID:1\r\nDTSTART:20261220T180000Z\r\nSUMMARY:Dinner with Marta\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:2\r\nDTSTART:20261220T080000Z\r\nSUMMARY:Dentist\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = io.WriteString(w, body) }))
+	defer srv.Close()
+	got := b.must(200, "POST", "/api/v1/calendars", map[string]string{"url": srv.URL + "/secret-7f"})
+	if at(got, "calendars", 0, "name") != "Home" || strings.Contains(jsonText(got), "secret-7f") {
+		t.Fatalf("calendars: %v", got)
+	}
+	if l := b.must(200, "GET", "/api/v1/appointments", nil)["appointments"]; count(l) != 1 || at(l, 0, "title") != "Dinner with Marta" {
+		t.Fatalf("appointments: %v", l)
+	}
+	id := at(got, "calendars", 0, "id").(string)
+	srv.Close()
+	b.must(204, "POST", "/api/v1/links/read", nil)
+	if l := b.must(200, "GET", "/api/v1/calendars", nil)["calendars"]; at(l, 0, "problem") == nil {
+		t.Errorf("it cannot be read, and does not say so: %v", l)
+	}
+	b.must(204, "DELETE", "/api/v1/calendars/"+id, nil)
+	if l := b.must(200, "GET", "/api/v1/appointments", nil)["appointments"]; count(l) != 0 {
+		t.Errorf("still there: %v", l)
+	}
+	for _, bad := range []string{"", "ftp://x/y", "file:///etc/passwd", "https://u:p@example.com/", "nonsense"} {
+		b.must(400, "POST", "/api/v1/calendars", map[string]string{"url": bad})
+	}
+	agentOf(b).must(403, "POST", "/api/v1/calendars", map[string]string{"url": "https://example.com/x.ics"})
+	_ = s
+}
+
+// The dates, as a calendar anyone with its address can follow.
+func TestTheFeedOfDates(t *testing.T) {
+	s, b := owned(t)
+	b.add("/api/v1/people", map[string]any{"name": "Marta", "birthday": "1986-04-12"})
+	b.add("/api/v1/people", map[string]any{"name": "Xavier", "birthday": "--05-12", "private": true})
+	if f := b.must(200, "GET", "/api/v1/feed", nil); f["url"] != "" && f["url"] != nil {
+		t.Fatalf("on before it is asked for: %v", f)
+	}
+	url, _ := b.must(200, "POST", "/api/v1/feed", nil)["url"].(string)
+	path := strings.TrimPrefix(url, "http://localhost:8080")
+	w := do(s, "GET", path, "")
+	if w.Code != 200 || !strings.Contains(w.Body.String(), "Marta") || strings.Contains(w.Body.String(), "Xavier") || !strings.HasPrefix(w.Header().Get("Content-Type"), "text/calendar") {
+		t.Fatalf("%s: %d %s", path, w.Code, w.Body)
+	}
+	if w := do(s, "GET", "/feeds/"+strings.Repeat("a", 43)+"/dates.ics", ""); w.Code != 404 {
+		t.Errorf("a guess: %d", w.Code)
+	}
+	b.must(204, "DELETE", "/api/v1/feed", nil)
+	if w := do(s, "GET", path, ""); w.Code != 404 {
+		t.Errorf("stopped: %d", w.Code)
+	}
+}
+
+// Webhooks are told what changed, signed, and never what is written.
+func TestWebhooks(t *testing.T) {
+	s, b := owned(t)
+	type told struct {
+		header http.Header
+		body   []byte
+	}
+	var mu sync.Mutex
+	var all []told
+	srv := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		raw, _ := io.ReadAll(r.Body)
+		mu.Lock()
+		defer mu.Unlock()
+		all = append(all, told{r.Header.Clone(), raw})
+	}))
+	defer srv.Close()
+	made := b.must(201, "POST", "/api/v1/hooks", map[string]string{"url": srv.URL})
+	id, key := made["id"].(string), made["key"].(string)
+	if l := b.must(200, "GET", "/api/v1/hooks", nil); count(l["hooks"]) != 1 || strings.Contains(jsonText(l), key) {
+		t.Fatalf("hooks: %v", l)
+	}
+	if got := b.must(200, "POST", "/api/v1/hooks/"+id+"/test", nil); got["ok"] != true {
+		t.Fatalf("test: %v", got)
+	}
+	first := all[0]
+	mac := hmac.New(sha256.New, []byte(key))
+	mac.Write([]byte(first.header.Get("X-People-Timestamp") + "."))
+	mac.Write(first.body)
+	if first.header.Get("X-People-Signature") != "sha256="+hex.EncodeToString(mac.Sum(nil)) || first.header.Get("X-People-Event") != "test" {
+		t.Fatalf("signature: %v", first.header)
+	}
+	ctx, stop := contextFor(t)
+	go s.teller(ctx)
+	b.add("/api/v1/people", map[string]any{"name": "Marta Ferri"})
+	for end := time.Now().Add(5 * time.Second); ; time.Sleep(5 * time.Millisecond) {
+		mu.Lock()
+		n := len(all)
+		mu.Unlock()
+		if n > 1 {
+			break
+		}
+		if time.Now().After(end) {
+			t.Fatal("never told")
+		}
+	}
+	stop()
+	mu.Lock()
+	defer mu.Unlock()
+	if body := string(all[1].body); !strings.Contains(body, `"changes"`) || strings.Contains(body, "Marta") {
+		t.Errorf("told %s", body)
+	}
+	b.must(204, "DELETE", "/api/v1/hooks/"+id, nil)
+	b.must(404, "POST", "/api/v1/hooks/"+id+"/test", nil)
+	agentOf(b).must(403, "GET", "/api/v1/hooks", nil)
+}
+
+// An address book elsewhere, read over CardDAV: this server's own, with another person's server.
+func TestAddressBooks(t *testing.T) {
+	theirs, tb := owned(t)
+	tb.add("/api/v1/people", map[string]any{"name": "Marta Ferri", "ways": []map[string]string{{"kind": "email", "value": "marta@example.org"}}, "birthday": "1986-04-12"})
+	secret := tb.must(201, "POST", "/api/v1/tokens", map[string]any{"name": "phone", "app": true})["secret"].(string)
+	srv := httptest.NewServer(theirs)
+	defer srv.Close()
+
+	_, b := owned(t)
+	b.must(400, "POST", "/api/v1/books", map[string]string{"url": srv.URL, "login": "a", "password": "wrong"})
+	got := b.must(200, "POST", "/api/v1/books", map[string]string{"url": srv.URL, "login": "a", "password": secret})
+	if count(got["books"]) != 1 || strings.Contains(jsonText(got), secret) {
+		t.Fatalf("books: %v", got)
+	}
+	p := b.must(200, "GET", "/api/v1/people", nil)["people"]
+	if count(p) != 1 || at(p, 0, "name") != "Marta Ferri" {
+		t.Fatalf("read: %v", p)
+	}
+	b.must(204, "POST", "/api/v1/links/read", nil)
+	if p := b.must(200, "GET", "/api/v1/people", nil)["people"]; count(p) != 1 {
+		t.Errorf("read twice: %v", p)
+	}
+	b.must(200, "GET", "/api/v1/books", nil)
+	b.must(204, "DELETE", "/api/v1/books/"+at(got, "books", 0, "id").(string), nil)
+	if p := b.must(200, "GET", "/api/v1/people", nil)["people"]; count(p) != 1 {
+		t.Errorf("the people go with the book: %v", p)
+	}
+}
+
+// A phone's contacts app writes, changes and removes a card, and the owner's own notes survive it (OpenSpec: contacts).
+func TestContactsOnAPhone(t *testing.T) {
+	s, b := owned(t)
+	id := b.add("/api/v1/people", map[string]any{"name": "Tom", "howMet": "A night train"})
+	b.add("/api/v1/people", map[string]any{"name": "Xavier", "private": true})
+	secret := b.must(201, "POST", "/api/v1/tokens", map[string]any{"name": "phone", "app": true})["secret"].(string)
+	ask := func(method, path, body string, more ...string) *httptest.ResponseRecorder {
+		r := httptest.NewRequest(method, path, strings.NewReader(body))
+		r.SetBasicAuth("a@example.com", secret)
+		r.Header.Set("Depth", "1")
+		for i := 0; i+1 < len(more); i += 2 {
+			r.Header.Set(more[i], more[i+1])
+		}
+		w := httptest.NewRecorder()
+		s.ServeHTTP(w, r)
+		return w
+	}
+	if w := ask("PROPFIND", "/.well-known/carddav", ""); w.Code/100 != 3 && w.Code != 207 {
+		t.Errorf("found at: %d", w.Code)
+	}
+	const book = "/dav/me/books/people/"
+	w := ask("PROPFIND", book, `<propfind xmlns="DAV:"><prop><getetag/></prop></propfind>`)
+	if w.Code != 207 || strings.Contains(w.Body.String(), "Xavier") {
+		t.Fatalf("list: %d %s", w.Code, w.Body)
+	}
+	_, rest, _ := strings.Cut(w.Body.String(), book)
+	for !strings.Contains(strings.SplitN(rest, "<", 2)[0], ".vcf") {
+		var ok bool
+		if _, rest, ok = strings.Cut(rest, book); !ok {
+			t.Fatalf("no card: %s", w.Body)
+		}
+	}
+	card := book + strings.SplitN(rest, "<", 2)[0]
+	w = ask("GET", card, "")
+	etag := w.Header().Get("ETag")
+	if w.Code != 200 || !strings.Contains(w.Body.String(), "FN:Tom") || etag == "" {
+		t.Fatalf("card: %d %s", w.Code, w.Body)
+	}
+	changed := strings.Replace(w.Body.String(), "END:VCARD", "TEL;TYPE=CELL:+44 20 7946 0018\r\nEND:VCARD", 1)
+	if w := ask("PUT", card, changed, "If-Match", `"old"`); w.Code != 412 {
+		t.Errorf("over a newer one: %d", w.Code)
+	}
+	if w := ask("PUT", card, changed, "If-Match", etag); w.Code != 204 && w.Code != 200 && w.Code != 201 {
+		t.Fatalf("change: %d %s", w.Code, w.Body)
+	}
+	if p := b.must(200, "GET", "/api/v1/people/"+id, nil); at(p, "person", "ways", 0, "value") != "+44 20 7946 0018" || at(p, "person", "howMet") != "A night train" {
+		t.Errorf("changed: %v", p["person"])
+	}
+	if w := ask("PUT", book+"new-1.vcf", "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:new-1\r\nFN:Zoe Quinn\r\nN:Quinn;Zoe;;;\r\nEND:VCARD\r\n", "If-None-Match", "*"); w.Code != 201 {
+		t.Errorf("new: %d %s", w.Code, w.Body)
+	}
+	w = ask("REPORT", book, `<c:addressbook-multiget xmlns="DAV:" xmlns:c="urn:ietf:params:xml:ns:carddav"><prop><getetag/><c:address-data/></prop><href>`+card+`</href></c:addressbook-multiget>`)
+	if w.Code != 207 || !strings.Contains(w.Body.String(), "FN:Tom") || strings.Contains(w.Body.String(), "Zoe") {
+		t.Errorf("multiget: %d %s", w.Code, w.Body)
+	}
+	if w := ask("DELETE", card, ""); w.Code != 204 {
+		t.Errorf("remove: %d", w.Code)
+	}
+	if h := b.must(200, "GET", "/api/v1/history", nil)["history"]; at(h, 0, "by") != "phone" {
+		t.Errorf("the history says who: %v", at(h, 0))
+	}
+	// Someone without the password gets nothing.
+	r := httptest.NewRequest("PROPFIND", "/dav/", nil)
+	nobody := httptest.NewRecorder()
+	s.ServeHTTP(nobody, r)
+	if nobody.Code != 401 || !strings.HasPrefix(nobody.Header().Get("WWW-Authenticate"), "Basic") {
+		t.Errorf("nobody: %d", nobody.Code)
+	}
+}
+
+// fakeOpenTodo is an OpenTodo with the few routes the link uses.
+type fakeOpenTodo struct {
+	*httptest.Server
+	mu    sync.Mutex
+	tasks map[string]map[string]any
+}
+
+func newOpenTodo(t *testing.T) *fakeOpenTodo {
+	f := &fakeOpenTodo{tasks: map[string]map[string]any{}}
+	f.Server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		f.mu.Lock()
+		defer f.mu.Unlock()
+		if r.Header.Get("Authorization") != "Bearer good" {
+			w.WriteHeader(401)
+			return
+		}
+		answer := func(v any) { _ = json.NewEncoder(w).Encode(v) }
+		id := strings.TrimPrefix(r.URL.Path, "/api/v1/tasks/")
+		switch {
+		case r.URL.Path == "/api/v1/me":
+			answer(map[string]any{"user": map[string]any{"name": "Ada", "email": "a@example.com"}, "auth": map[string]any{"scope": "write", "writes_allowed": true}})
+		case r.URL.Path == "/api/v1/projects":
+			answer(map[string]any{"projects": []any{map[string]any{"id": "p1", "name": "People"}}})
+		case r.URL.Path == "/api/v1/labels":
+			answer(map[string]any{"labels": []any{}})
+		case r.URL.Path == "/api/v1/calendar-feeds/events":
+			answer(map[string]any{"events": []any{map[string]any{"id": "e1", "uid": "e1", "summary": "Lunch with Marta", "start": map[string]any{"date": "2026-12-19", "time": "12:30", "tz": "Europe/Rome"}}}})
+		case r.URL.Path == "/api/v1/tasks" && r.Method == "POST":
+			var task map[string]any
+			_ = json.NewDecoder(r.Body).Decode(&task)
+			task["id"] = fmt.Sprint("t", len(f.tasks)+1)
+			f.tasks[task["id"].(string)] = task
+			w.WriteHeader(201)
+			answer(task)
+		case r.URL.Path == "/api/v1/tasks":
+			list := []any{}
+			for _, task := range f.tasks {
+				if task["completed_at"] != nil {
+					list = append(list, task)
+				}
+			}
+			answer(map[string]any{"tasks": list})
+		case r.Method == "PATCH" && f.tasks[id] != nil:
+			var change map[string]any
+			_ = json.NewDecoder(r.Body).Decode(&change)
+			for k, v := range change {
+				f.tasks[id][k] = v
+			}
+			answer(f.tasks[id])
+		default:
+			w.WriteHeader(404)
+		}
+	}))
+	t.Cleanup(f.Close)
+	return f
+}
+
+// Promises are tasks in OpenTodo, done on either side; appointments and calls come back (OpenSpec: opentodo).
+func TestOpenTodo(t *testing.T) {
+	s, b := owned(t)
+	f := newOpenTodo(t)
+	marta := b.add("/api/v1/people", map[string]any{"name": "Marta Ferri"})
+	hidden := b.add("/api/v1/people", map[string]any{"name": "Xavier", "private": true})
+	book := b.add("/api/v1/people/"+marta+"/notes", map[string]any{"kind": "promise", "text": "Send the book", "day": "2026-12-20"})
+	b.add("/api/v1/people/"+marta+"/notes", map[string]any{"kind": "promise", "text": "Call the potter"})
+	b.add("/api/v1/people/"+hidden+"/notes", map[string]any{"kind": "promise", "text": "A secret"})
+
+	b.must(409, "POST", "/api/v1/opentodo/sync", nil)
+	if got := b.must(200, "POST", "/api/v1/opentodo/try", map[string]any{"url": f.URL, "token": "bad"}); got["ok"] != false || got["why"] != "token" {
+		t.Errorf("a wrong token: %v", got)
+	}
+	b.must(200, "PUT", "/api/v1/opentodo", map[string]any{"url": f.URL, "token": "good"})
+	if got := b.must(200, "GET", "/api/v1/opentodo/projects", nil); at(got, "projects", 0, "name") != "People" {
+		t.Errorf("projects: %v", got)
+	}
+	b.must(200, "PUT", "/api/v1/opentodo/choices", map[string]any{"promises": true, "hellos": false, "dates": true, "datesAhead": 7, "calendar": true, "tasks": true, "project": "p1", "projectName": "People", "labels": []string{}})
+	b.must(200, "POST", "/api/v1/opentodo/sync", nil)
+	b.must(200, "POST", "/api/v1/opentodo/sync", nil)
+	f.mu.Lock()
+	if len(f.tasks) != 2 {
+		t.Fatalf("tasks: %v", f.tasks)
+	}
+	var sent, call string
+	for id, task := range f.tasks {
+		if strings.HasPrefix(task["title"].(string), "Send the book") {
+			sent = id
+			if at(task, "due", "date") != "2026-12-20" || task["project_id"] != "p1" || !strings.Contains(task["title"].(string), "Marta") || at(task, "origin", "url") != "http://localhost:8080/people/"+marta {
+				t.Errorf("task: %v", task)
+			}
+		} else {
+			call = id
+		}
+	}
+	f.tasks[sent]["completed_at"] = s.Now().UnixMilli()
+	f.tasks["own"] = map[string]any{"id": "own", "title": "Call Marta", "completed_at": s.Now().Add(-24 * time.Hour).UnixMilli()}
+	f.mu.Unlock()
+	left := b.must(200, "GET", "/api/v1/notes?kind=promise&person="+marta, nil)["notes"]
+	b.must(200, "PATCH", "/api/v1/notes/"+jsonNumber(at(left, 1, "id")), map[string]any{"done": true})
+	b.must(200, "PATCH", "/api/v1/notes/"+jsonNumber(at(left, 0, "id")), map[string]any{"done": true})
+	b.must(200, "PATCH", "/api/v1/notes/"+book, map[string]any{"done": false})
+	b.must(200, "POST", "/api/v1/opentodo/sync", nil)
+	if l := b.must(200, "GET", "/api/v1/notes?kind=promise&person="+marta, nil)["notes"]; count(l) != 0 {
+		t.Errorf("done there, open here: %v", l)
+	}
+	f.mu.Lock()
+	if f.tasks[call]["completed_at"] == nil {
+		t.Errorf("done here, open there: %v", f.tasks[call])
+	}
+	f.mu.Unlock()
+	if l := b.must(200, "GET", "/api/v1/today", nil)["suggested"]; count(l) != 1 || at(l, 0, "title") != "Call Marta" {
+		t.Errorf("a task that says they spoke: %v", l)
+	}
+	if l := b.must(200, "GET", "/api/v1/appointments", nil)["appointments"]; count(l) != 1 || at(l, 0, "title") != "Lunch with Marta" {
+		t.Errorf("appointments: %v", l)
+	}
+	if got := b.must(200, "GET", "/api/v1/opentodo", nil); got["linked"] != true || got["problem"] != nil || strings.Contains(jsonText(got), "good") {
+		t.Errorf("state: %v", got)
+	}
+	b.must(204, "DELETE", "/api/v1/opentodo", nil)
+	if got := b.must(200, "GET", "/api/v1/opentodo", nil); got["linked"] != false {
+		t.Errorf("unlinked: %v", got)
+	}
+}
+
+// What was kept in Read about what someone cares about.
+func TestReading(t *testing.T) {
+	_, b := owned(t)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Authorization") != "Bearer good" {
+			w.WriteHeader(401)
+			return
+		}
+		_, _ = fmt.Fprintf(w, `{"kept":[{"title":"About %s","url":"https://example.org/1","source":"A blog"},{"title":"x","url":"javascript:alert(1)"}]}`, r.URL.Query().Get("q"))
+	}))
+	defer srv.Close()
+	id := b.add("/api/v1/people", map[string]any{"name": "Marta", "interests": []string{"jazz"}})
+	if got := b.must(200, "GET", "/api/v1/read", nil); got["linked"] != false {
+		t.Errorf("before: %v", got)
+	}
+	b.must(400, "PUT", "/api/v1/read", map[string]string{"url": srv.URL, "token": "bad"})
+	b.must(200, "PUT", "/api/v1/read", map[string]string{"url": srv.URL + "/", "token": "good"})
+	if got := b.must(200, "GET", "/api/v1/people/"+id+"/reading", nil)["articles"]; count(got) != 1 || at(got, 0, "title") != "About jazz" {
+		t.Errorf("reading: %v", got)
+	}
+	b.must(204, "DELETE", "/api/v1/read", nil)
+}

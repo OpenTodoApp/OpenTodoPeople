@@ -1,0 +1,18 @@
+# OpenTodo People for Container Manager (DSM 7.2 or later): a Project in /docker/opentodo-people.
+# First create its folder "data" in File Station, and set user to the uid:gid of the DSM account that owns it
+# (1026:100 is the first account DSM creates). Guide: https://github.com/OpenTodoApp/OpenTodoPeople/blob/main/docs/install.md#synology
+services:
+  opentodo-people:
+    image: ghcr.io/opentodoapp/opentodopeople:latest
+    container_name: opentodo-people
+    pull_policy: always
+    user: "1026:100"
+    restart: unless-stopped
+    ports:
+      - "8082:8080"
+    environment:
+      OTPE_PUBLIC_URL: ""
+      OTPE_SETUP_CODE: ""
+      OTPE_ALLOW_PRIVATE: "false"
+    volumes:
+      - ./data:/data

@@ -1,0 +1,763 @@
+# Changelog
+
+What changed for the people who use or run OpenTodo People. Versions follow [Semantic Versioning](https://semver.org);
+until 1.0, a new 0.x may need a step, and it is written here.
+
+## Unreleased
+
+- **Every article in one place: the Library.** It takes the place of Later and Memory, and holds what you opened, put off, read,
+  skipped and kept, by the day, with one search over everything, also what you read long ago. Each row says where the article is,
+  in words; press them to move it. The phone's bar has four places instead of five. `g` `l` opens it, `g` `m` what you kept.
+- **Opening an article no longer marks it read.** It is **Started** until you reach its end or say that it is read, so what you
+  only looked at does not disappear. What was opened is not offered again among your five. What you pinned opens on all its
+  articles, not only the unread.
+- **Routes are gone.** Updating turns each into a collection with the same articles in the same order, and what you had written on
+  its stops into notes. **The data changes shape:** make a backup before updating, as
+  0.9.0 does not open it afterwards.
+- *For scripts and agents:* `state` on an article (`new`, `later`, `started`, `read`, `skipped`), the lists `show=recent`, `toread`,
+  `read` and `new`, in the API, `otpe` and MCP. `/api/v1/routes`, `otpe routes` and the tools for routes are
+  gone.
+- **The contents of a book mark the right chapter.** On a computer, after going to a chapter, they marked the one before it.
+
+## 0.9.0 - 2026-12-27
+
+- **Updating needs no step.** The data does not change shape, and 0.8.0 still opens what 0.9.0 has opened, so you can go back. A
+  backup first is a good habit all the same: `docker exec <container> /opentodopeople backup`.
+- **Sign in with your own provider.** Authentik, Keycloak, Authelia, Pocket ID or any other OpenID Connect provider, with its second
+  factor and passkeys. Name it in `OTPE_OIDC_ISSUER`, `OTPE_OIDC_CLIENT_ID` and `OTPE_OIDC_CLIENT_SECRET`
+  ([how](https://github.com/OpenTodoApp/OpenTodoPeople/blob/main/docs/install.md#sign-in-with-your-own-provider)), then connect it
+  in Settings › Account: only the account you connect can come in. `OTPE_OIDC_SSO_ONLY=true` turns the password off from then on.
+  If the provider is ever lost, `opentodopeople reset-password` disconnects it and gives you a password. The Android app
+  signs in with it too, in the phone's browser, once it is updated.
+- **Keeping an article never takes you away from it.** Press the bookmark of an article you kept and its note, its category, its
+  routes, its highlights, sharing and taking it out are there, over the article.
+- **An article you kept is the same page wherever you open it**, from the memory and the routes too: you can listen to it, summarise
+  it, translate it and put it in a collection there. Going back leaves you where you were. Web pages and books you kept have
+  their own page, as before.
+- **Do anything from one field.** `⌘K`, or `Ctrl+K`, opens the command bar: type part of a name to go to a source, a folder, a
+  collection, a watcher or any screen, or to add a source, save a page or make a watcher. Thanks to giba0 (@giba0).
+- **Go anywhere from the keyboard.** Press `g` and then a letter: `t` Today, `h` Listen, `l` Later, `m` Memory, `e` Explore, `s`
+  Settings. In a list the arrows move as `j` and `k` do. Press `?` for all the keys, those of the screen you are on first. The keys
+  you know stay as they were. Thanks to giba0 (@giba0).
+- **Follow someone on Mastodon or Bluesky by their name.** In **Add a source**, write `@name@server` or `@name.bsky.social`: their
+  public posts arrive as any other source's. The address of their page worked already. *For scripts and agents:* the same wherever a
+  source is added.
+- **The contents of a book.** A book, or a long article with headings, has its chapters behind a button above it, with the minutes each
+  takes and the one you are in. Press one to go there. In those texts **Listen** is behind the three dots. Thanks to giba0 (@giba0).
+- **Move your whole Readwise Reader library here.** In the memory, choose + and then the two files Reader gives, the `.csv` and the
+  `.zip`, together. What was still to read goes under Later with its tags, what you had archived in the memory, with the texts,
+  PDFs, EPUBs and newsletters. What only passed through your feeds stays out, nothing is there twice, and the same files again bring
+  in only what is new. Thanks to giba0 (@giba0). *For scripts and agents:* `otpe import FILE FILE`, `multipart/form-data` with both files on
+  `POST /api/v1/memory/import`, and `later` and `feed` in its answer.
+- **More filters for a search.** Books, PDFs, videos and what you left in the middle are in the panel. You can also write
+  `collection:shortlist`, `site:arxiv.org`, and commas for any of a few, as in `kind:book,pdf`. Thanks to giba0 (@giba0). *For scripts and agents:* the same
+  wherever a search is read.
+- **See again what you have read of a source.** On a computer too, above the list of a source or a folder you choose between what is
+  unread, all and later; and when all is read, one press shows it.
+- **Read at your own pace, without being asked.** In Settings › Appearance, under Lists, turn off **Stop every five articles**, so that a list
+  to read goes on until its end, or **Suggest rules from what I skip**. Both are on, as until now, and Today stays five. *For scripts and
+  agents:* `fiveAtATime` and `suggestions` in `/api/v1/appearance` and in the MCP tool `set_appearance`, `otpe theme -five off -suggest off`.
+- **Today is only for what is new to read.** It no longer gives back something you highlighted: your highlights, and going back
+  over a few, are where the memory opens.
+- **Later lets go of what you have read.** An article read to its end stayed in the list when you went back, until the list was loaded
+  again. Now it is gone at once.
+- **Mark an article read with one press on a phone.** **Read** is beside Later, under the article: it marks it read and goes back to
+  the list. Pressed on what is read already, it makes it unread.
+- **Read says when your server does not answer.** It opened the copy on your device without a word if the phone had a network but the
+  server was off, or behind a VPN that was. Now a line at the top says so, the menu keeps what you pinned, and the list is read again
+  by itself once the server is back.
+- **The Android widget shows all five.** At its usual size the fifth was cut off. Made taller, it also has where each one is from.
+- **Settings › Tokens is now Connected apps.** What uses your Read comes first, then what else you can connect. Its address and
+  the tokens you have stay the same.
+- **How to add Read to Claude, step by step.** That page has Claude (web, computer and phone) and Claude Code, each
+  with its steps and what to copy at each one. The command for Claude Code now works in every folder, not only in the one it was
+  run in. *For scripts:* `otpe mcp` prints the same command.
+- **Claude no longer says “The server returned HTTP 403”** when you give it the address of Read, before it has the token.
+- **PDFs that came in as unreadable characters are read**, such as pages saved with Chrome when their site uses a variable font.
+  Others come in with fewer words cut in two or joined by a stray space, above all papers and books with formulas. A PDF you
+  already brought in keeps the text it has; **Pages** above it shows it as it is.
+- **“You kept something on this topic”** is what an article close to your memory now says, instead of “You know this already”.
+- **The logo takes you to Today**, from anywhere in the app. On a phone it is at the top of the menu.
+- **The number beside a category of the memory** is how many things are in that category, no longer in the whole memory.
+- **What we have not tried yet.** Signing in with a real Authentik, Keycloak or other provider (only with one written for our tests),
+  and, on a real phone, signing in that way from the Android app and the new widget. If one of them does not work for you,
+  [tell us](https://github.com/OpenTodoApp/OpenTodoPeople/issues).
+- **On iPhone, the app itself stays as it is for now.** What comes from your server is there too; signing in with your own provider
+  and choosing a certificate come to the iPhone with a later version of the app.
+
+## 0.8.0 - 2026-12-26
+
+- **Before you update, make a backup of your server, with `docker exec <container> /opentodopeople backup`: there is no
+  going back without one.** 0.7.0 does not open data that 0.8.0 has opened. The backup is in `/data/backups` (without
+  Docker, `opentodopeople backup`). To return, [restore it](https://github.com/OpenTodoApp/OpenTodoPeople/blob/main/docs/backups.md#restoring-and-a-drill)
+  with 0.7.0. Backups made after the update do not open in 0.7.0.
+- **Choose the language of a summary.** At the top of a summary: the language of the app, that of the article, English,
+  Italian or Ukrainian. **Regenerate** writes it again, and Settings › AI has the language each summary starts from.
+  Thanks to Oleksandr (@kryvets). *For scripts and agents:* `language` and `refresh` on
+  `POST /api/v1/items/{id}/summary` and in the MCP tool `summarize_article`, `otpe summary ID -in uk -again`.
+- **Bring in what you highlighted on a Kindle or in Readwise.** In the memory, choose + and then the file: `My Clippings.txt` from
+  the device, or the `.csv` Readwise exports. Each book becomes one thing in your memory, made of its highlights with your notes,
+  to search, ask about and be given back. The same file again adds only what is new. *For scripts and agents:* `otpe import`, the
+  same route as for Pocket, and the MCP tool `import_highlights`.
+- **Go back over what you highlighted.** A few highlights, one at a time and nothing around: say whether each should come back
+  soon, in a while or not again. Hide words in one, or write a question, and Read asks you before showing it. From Today, from the
+  memory, or for one category. No streaks, and nothing piles up. *For scripts and agents:* `again`, `question` and `hide` on
+  `PATCH /api/v1/marks/{id}`, `category` on `/api/v1/memory/given-back`, `otpe highlight` and the new options of `otpe highlights`,
+  the MCP tools `highlight` and `change_highlight`.
+- **Save any page for later.** With + in Later, or by sharing it from your phone, a web page becomes an article to read like the
+  others, whether or not you follow its site. A browser extension saves the page as you see it, also behind a sign-in, and highlights
+  the words you selected; it talks only to your Read. It is a file of the release, to load by hand for now. *For scripts and
+  agents:* `POST /api/v1/saved`, `otpe later ADDRESS`, the MCP tool `save_for_later`.
+- **Books and documents.** With + in Later, bring an EPUB, a PDF, a Markdown, text or HTML file, up to 50 MB: it becomes an
+  article to read, search, highlight and keep, and its original stays beside it, also in your backups. The contents of a book
+  open its chapters, and the number of a note goes to the note and back. A PDF becomes text that fits your screen; **Pages**,
+  above it, shows its pages as they are, with their figures and formulas, and a PDF of scanned pages opens on them. Books locked
+  by their shop cannot be read. Thanks to giba0 (@giba0) for the links, the pages and the PDFs with unusual fonts. *For scripts and agents:* `POST /api/v1/files`, `GET /api/v1/items/{id}/file`,
+  `otpe later FILE`, `otpe read ID -o FILE`, the MCP tool
+  `save_document`.
+- **Understand what you read, in your language.** Select words and ask your AI to explain or translate them, or ask it a question;
+  the answer can become your note. Or have the whole article translated in its place, with its images and links: once, and kept.
+  Without an AI of yours none of this is there. *For scripts and agents:* `POST /api/v1/passage`,
+  `POST /api/v1/items/{id}/translation`, `otpe explain`, `otpe translate`, the MCP tools `explain_passage` and `translate_article`.
+- **Lists made your way.** The search now has filters: podcasts, newsletters or articles, how many minutes, unread, for later or in
+  the memory, the last days. Save a search of filters as a view, such as the unread under 5 minutes, find it in Explore and pin it.
+  You can write them too, everywhere a search is read: `is:unread minutes:<5 -kind:newsletter after:7d`. A mute now needs at least
+  one word. *For scripts and agents:* the same in `q` and `query`, `otpe list`, `otpe memory` and `otpe watch`.
+- **Take your notes with you.** From something kept: copy its highlights as Markdown, or share a page with the title, your highlights
+  and your notes, never the text, at an address you can change or end. Any highlight becomes a picture. The whole memory can be
+  exported in Settings, and `otpe export -into FOLDER` keeps a folder of Markdown files, such as one of Obsidian, up to date: only what
+  changed, never over your edits. *For scripts and agents:* `since` on `/api/v1/memory/export`, with `cursor` and `gone` in the
+  answer, `PUT` and `DELETE /api/v1/memory/{id}/page`, `otpe share -kept`, the MCP tool `share_kept`.
+- **Videos you can read.** The browser extension saves a YouTube video with what is said in it: read it, search it, highlight it, and
+  press a paragraph to watch from there. While the video plays, the text follows it. The player is loaded only when you press it: until
+  then YouTube is told nothing. The videos of the channels you follow, and one added by its address, play in the article too; their words
+  come only from your browser, as YouTube gives them to nobody else. Thanks to @giba0 for the text that follows. *For scripts and agents:* `transcript` in `POST /api/v1/saved` and in
+  `save_for_later`, `otpe later ADDRESS -transcript FILE`, `video` in an article.
+- **The page no longer zooms by accident on a phone.** Pressing a field on an iPhone does not enlarge the page any more. In the
+  app, or with Read on the home screen, neither do two fingers: who wants it turns on **Zoom with two fingers** in Settings ›
+  Appearance. An article's text size is where it was.
+- **The Android app reaches a server that asks for a certificate** (mutual TLS). When yours does, the app says so and lets you
+  choose it among those installed on the phone. It is offered to your server only, and forgotten when you change server. On iPhone
+  it comes with a later version of the app.
+- **A slow AI at home can take its time.** Read waited three minutes for the AI. For Ollama and compatible servers, Settings › AI
+  now lets it wait 10, 30 or 60, for everything it asks. The answer also arrives when your browser or a proxy would have
+  given up long before, and Today opens at once with five by your signals until the AI has chosen. *For scripts and agents:*
+  `/api/v1/ai/wait`, `otpe wait`, the MCP tools `get_ai_wait` and `set_ai_wait`; with `Prefer: respond-async`, what asks the AI answers
+  `202` within a minute while it works, and the same request again waits for the same work.
+- **Collections work from a phone.** The menu of an article shows every collection, with a tick on those it is in: a press puts it
+  in or takes it out, and **Add** saves a new one, which only the keyboard's Enter did. Accented letters count as one of the 40 of a
+  name, also on the API, in rules and over MCP. When something is not saved, the page says why. Thanks to @giba0.
+- **Read without a server of your own.** InstaPods hosts it, from $3 a month: [how](https://github.com/OpenTodoApp/OpenTodoPeople/blob/main/docs/install.md#instapods).
+- **Folders in the sidebar, if you want them.** Who follows many sources can see again where something is new: turn on **Folders,
+  sources and unread counts** in Settings › Appearance, and every folder is in the sidebar with how many articles are unread, and opens to its sources
+  with an arrow. Off, as it is at first, the sidebar stays as it was. *For scripts and agents:* `sidebarFolders` in
+  `/api/v1/appearance` and in the MCP tool `set_appearance`, `otpe theme -folders on`.
+- **Move in every podcast episode.** With some podcasts the sound played, but the bar and the skips did nothing, because their
+  host does not let a player start from the middle. Your server now does that part itself. A jump far ahead can take a moment
+  with those.
+- **Feeds with untidy compression are read.** A source could fail with `gzip: invalid header`, now and then or always, because its
+  site adds stray bytes after the feed. Read ignores them, as browsers do. When what comes is really broken, Read asks once more
+  without compression, and the error of the source says what the site sent.
+- **What we have not tried yet.** Explaining and translating with a real AI (only with a pretend one), the extension on
+  YouTube's own page and in Firefox, moving in a podcast on Safari and on an iPhone, and a certificate on a real phone. If one of them
+  does not work for you, [tell us](https://github.com/OpenTodoApp/OpenTodoPeople/issues).
+- **On iPhone, the app itself stays as it is for now.** What is above comes from your server and is there too; choosing a certificate
+  comes to the iPhone with a later version of the app.
+
+## 0.7.0 - 2026-12-24
+
+- **Before you update, make a backup of your server, with `docker exec <container> /opentodopeople backup`: there is no
+  going back without one.** 0.6.0 does not open data that 0.7.0 has opened. The backup is in `/data/backups` (without
+  Docker, `opentodopeople backup`). To return, [restore it](https://github.com/OpenTodoApp/OpenTodoPeople/blob/main/docs/backups.md#restoring-and-a-drill)
+  with 0.6.0. Backups made after the update do not open in 0.6.0.
+- **Today is a page to enjoy.** One article large, with its picture, the others small, something you once highlighted, and then
+  "That's all for today." No counts and no progress bar. What you left halfway is one line at the top; why these five is at the
+  end, for when you want to know. *For scripts and agents:* `/api/v1/halfway` and `/api/v1/memory/given-back`, `otpe halfway` and
+  `otpe highlights`, the MCP tools `halfway` and `highlights_of_today`, and `picture` on every article.
+- **Listen.** A place for what can be heard: the episode you left halfway first, the new ones, and today’s articles read aloud.
+  `otpe listen -unread` lists the new episodes, as does `show=episodes` on the API and over MCP.
+- **The memory opens on what is in it.** One field to search it, a few of your highlights, others every day, and your categories
+  as shelves; the whole list, the routes and the galaxy are one press away. Back, in the browser or on
+  a phone, goes one step at a time: from an article to its list, and from the list to the first page.
+- **A quieter sidebar, and Explore.** The sidebar has five places without numbers, and what you pin: a source, a folder, a
+  collection or a watcher, with the pin above its list. Everything else is in Explore: an article from a source you seldom
+  open, two from each folder, what is talked about, all your collections and watchers, and your sources. *For scripts and
+  agents:* `/api/v1/explore` and `/api/v1/pins`, `otpe explore` and `otpe pins`, the MCP tools `explore`, `list_pins` and `set_pins`.
+- **An article has the whole window.** The sidebar and the list step aside, and the few tools leave while you read on. Your
+  notes lie beside the words you highlighted, and the end offers one more article. To have the list beside it as before, press `]`.
+- **Galaxy: your articles as a map.** Every article is a star, near those that say much the same, whatever their source or
+  language; the groups are themes, named by the words their articles share. Drag, zoom, search it by meaning, look only at what is
+  to read or what you kept, follow an article to its closest ones, or mark a whole theme read at once, with undo. It says which
+  themes are growing. No AI key is needed and nothing leaves your server. *For scripts and agents:* `/api/v1/galaxy`,
+  `otpe galaxy` and the MCP tool `article_themes`; `POST /api/v1/items/read` takes `ids`.
+- **Articles from Hacker News are told apart.** Similar articles and search by meaning took the lines its feed writes under every
+  article for their text, and found them all alike. Their vectors are made again after the update.
+- **Choose your accent.** In Settings › Appearance, under the themes, pick the colour of buttons, links and the place you are in.
+  It stays yours in every theme, by day and at night, and Read keeps it readable. *For scripts and agents:* `accent` in
+  `/api/v1/appearance` and the MCP tool `set_appearance`, and `otpe theme '#3263c3'`.
+- **The sidebar has depth and colour.** On a computer the content is a sheet laid on a darker column, which takes a trace of your
+  theme's accent. The place you are in stands out in the accent, and what has something unread is brighter than what has not.
+- **Every icon says what it does** when the pointer rests on it or the keyboard reaches it, with its key if it has one.
+- **The settings stay inside Read.** On a computer the sidebar stays beside them, as in OpenTodo. "Settings" at the top leads to their home, which says what each section is for, and going in and out slides.
+  What a save says now shows for a few seconds at the foot of the window, and no longer follows you to another section.
+- **Settings that say what they do.** *Listening* shows what each of its two services gives you and where you then find
+  it, and asks for a key alone when you choose a provider it knows. *Tokens* starts from what you want to connect: an
+  assistant, the command line, another RSS app or a script, and gives each value its copy button; removing one asks once
+  more. In *AI*, the two analyses of new articles say in a line what you get, and their switches work at once; turning
+  the AI off is beside its model. *About* is new, and *OpenTodo* shows its latest passages as a list.
+- **Your account is yours to change.** Settings › Account has your picture, with your initials or a drawing in a colour you choose, or a
+  photo you crop there, and lets you change your name and the email address you sign in with. A new address asks for your
+  password and leaves your devices signed in. `opentodopeople reset-password` now says the address to sign in with, too.
+- **Say what you want to read, and see what it does.** Settings › Your five shows how your words are used, and "Try it
+  on today's articles" shows the five the AI would choose by them, why, and which would leave, before you save. "Add
+  what my thumbs say" now writes in the same field, so you can change the result or go back. Also `otpe today -try`, the
+  API and the MCP tool `try_pick_prompt`.
+- **Later holds everything you put off.** An article you had opened and then put off was saved, but never shown in
+  **Later**. Those you already put off this way come back there when you update. Opening an article from Later no
+  longer takes it out: it stays until you reach its end, mark it read or skip it. After you put one off, **Show** takes
+  you there. *For scripts and agents:* `GET /api/v1/sources` says `later`, how
+  many are put off.
+- **Build rules with blocks.** Settings › Rules now starts with your rules, each read as a sentence, and **New rule** opens a
+  builder: an article arrives, meets the conditions you put one under the other, then things happen to it. Besides words, a rule
+  looks at the source (more than one), the folder, the kind (article, podcast, newsletter) and the length, and each can be turned
+  around ("is not"). It can do more than one thing, and put articles off until tomorrow, the weekend or some day. Beside it you see the
+  articles it would have taken, with the words that chose them. A switch pauses a rule without losing it, and four ready-made ones are
+  there to start from. The rules you have stay as they are. *For scripts and agents:* `when`, `then` and `paused` in rules on the
+  API and MCP, `otpe rules -if title=sqlite -if longer=10 -do keep -do later=weekend`, `-pause ID` and `-resume ID`. The way
+  with `words`, `field` and `action` still works.
+- **Drag an article to file it.** On a computer, take an article from a list with the mouse: over the sidebar appear when
+  to read it, your collections and the categories of your memory. Drop it on one. A ticked collection takes it out, and
+  from the list of a collection it moves to the other. In the memory, drag what you kept onto a category. **Now**, among
+  the times of Later, brings back at once what you put off.
+- **A test notification says what really became of it.** Settings › Notifications said "Sent" as soon as the browser
+  maker's service took it. Now it waits until your browser has shown it; if it does not come, Read renews this browser's
+  address and tries again, then says whether it was refused, lost on the way or hidden by your computer.
+- **A watcher's notification is no longer hidden by an old one.** When the last one had been in the list for an hour or
+  more, the next replaced it without showing. Now it shows as a new one, in Chrome, Edge and browsers like them.
+- **The iPhone app no longer shows the links to support the project**, because of Apple's rules on payments. They stay in
+  the browser and in the Android app.
+
+## 0.6.0 - 2026-12-24
+
+- **Before you update, make a backup of your server, with `docker exec <container> /opentodopeople backup`: there is no
+  going back without one.** 0.5.0 does not open data that 0.6.0 has opened. The backup is in `/data/backups` (without
+  Docker, `opentodopeople backup`). To return, [restore it](https://github.com/OpenTodoApp/OpenTodoPeople/blob/main/docs/backups.md#restoring-and-a-drill)
+  with 0.5.0. Backups made after the update do not open in 0.5.0.
+- **Read on a phone looks like an app of the family.** Lists sit in rounded groups on a grey ground, as in OpenTodo's
+  phone app; a card shows the source, the title and two lines of the article, and holding it opens its actions. Every
+  screen has a large title, and an article keeps three buttons at the top, with the rest under More. The
+  computer's layout is unchanged.
+  Pull a list down to look for what is new; the phone answers with a short vibration when you keep an article,
+  hold a card or change tab. The settings, the dialogs (now sheets from the bottom), the search and the empty lists
+  have the same look.
+- **The iPhone app opens without a network** on the page it last showed, with a note and "Try again" at the bottom.
+  The copy stays on the phone, and goes when you sign out or change server.
+- **Know when Read was updated.** A page left open says when your server has a newer version, with a button to reload. It waits
+  while you have changes not saved yet and, on a phone, while you read an article. Closed, it stays away until the next version.
+- **Read a podcast.** When a podcast publishes the transcript of an episode, Read shows it under the notes, with who speaks
+  and when. What is said is then found by the search, highlighted, kept and summarised like any article. Press a
+  paragraph to hear it from there; while the episode plays, the text follows. "Show only the notes" goes back.
+  Podcasts without a transcript show their notes, as before. Search now reaches the end of very long articles too. *For scripts and agents:*
+  `transcript` and `page: "said"` in the API, `otpe read`, and `from` in the MCP tools `read_article` and `read_kept`,
+  which give a long text in parts.
+- **Write what is said in a podcast that does not publish it.** Choose a speech-to-text model in Settings › Listening: a provider with
+  your key, or a server at home such as whisper.cpp, speaches or LocalAI. "Write what is said", under an episode's notes, says how
+  long the episode is and where its sound goes, and starts only when you confirm. It is written once and kept, and can be stopped
+  and gone on with. Then it is read, searched and heard like a published transcript. Without a model nothing changes. *For
+  scripts and agents:* `/api/v1/items/{id}/transcript`, `otpe transcript` and the MCP tools `transcript_state` and
+  `write_transcript`.
+- **Go from listening to reading and back.** An episode whose transcript has times has one place: it opens at what was said when you
+  stopped, and plays on from where you read to, on every device. The headphones above it start from the paragraph you are
+  at. Looking for something elsewhere in the text does not lose your place. *For scripts and agents:* `place` and `position` of such
+  an episode move together.
+- **Hear an article in a better voice.** Set up a text-to-speech service in Settings › Listening: a provider with your key, or a
+  server at home such as Kokoro-FastAPI, speaches or LocalAI. "Hear it in a better voice", under an article, says how much
+  text goes where, and starts only when you confirm. The sound is made once: the headphones play it from then on, on every device,
+  without a network where it has been played, and with the screen locked. Backups leave the sounds out. Without a service nothing
+  changes. *For scripts and agents:* `/api/v1/items/{id}/sound`, `otpe sound` and the MCP tools `sound_state` and `make_sound`.
+- **Listen to an article.** The headphones above it start your device's own voice, from the paragraph you are at, in the same
+  player as podcasts: pause, back, ahead and speed. The paragraph being said stands out and stays in view; press another
+  to hear from there. Your place is the same whether you read or listen, on every device. Read finds the article's
+  language and picks a voice for it; choose another in the player, under the title. It needs no key and no network: Read
+  uses only voices that work on the device, never one that sends the text to its maker. A phone may stop the voice when
+  its screen locks, and the Android app has no such voice yet: there, open Read in the browser. The demo has it too.
+- **Bring in what you saved in Pocket or Omnivore.** Press **+** in the memory and choose the file they gave you before
+  closing. Read says how many links it holds, then keeps them with their titles, days, tags and highlights. Omnivore's
+  file has the articles too; for Pocket's, Read opens each page, a few at a time, and says how many are left. The same
+  file twice adds nothing twice. Highlighting words that run over a link now works in the web pages you keep from now on.
+  *For scripts and agents:* `otpe import`, `/api/v1/memory/import` and the MCP tool `import_links`, which takes links from
+  any app.
+- **An article opens where you left it.** Read remembers the paragraph, on every device and also without a network. One
+  read to its end starts from the top. *For scripts and agents:* `place` in the API, `otpe read ID -continue` and the MCP
+  tool `set_reading_place`.
+- **Read finds the feed far more often.** Write the plain address of a site, a YouTube channel, a podcast on Apple Podcasts,
+  a GitHub project: when the page does not name its feed, Read looks where sites usually keep it, on the page that lists
+  them, and in the site's blog. On 443 real sites it finds the feed of more than three in four, up from one in two,
+  and follows the page of another 9%. It asks a site for a few addresses, not all of it. Some sites refuse any server; Instagram, X and TikTok have
+  no feed.
+- **Follow feeds that need a name and a password**, such as a company's blog, a paid podcast or a server of your own. Read
+  asks for them when the site does, tries them, and sends them to that site only, never to another one it leads to. They
+  are kept with the other secrets, outside the database, and are never shown again. When the site stops accepting them, the
+  source says so and you write the new ones there. An OPML export leaves them out and says how many sources have them; a
+  backup holds them. Sites with a sign-in page of their own are not part of this. *For scripts and agents:* `login` in
+  `POST /api/v1/sources` and `/sources/preview`, `PUT` and `DELETE /api/v1/sources/{id}/login`, `-login` in `otpe add`,
+  `otpe preview` and `otpe sources`, and the MCP tool `set_source_login`.
+- **Notifications from your watchers.** Tick "Notify my devices" on a watcher and your phone or computer tells you when it
+  finds something, also with Read closed; touching the notification opens what was found. It is off until you turn it on,
+  for that watcher and on each device, and nothing else in Read notifies you. Several finds make one notification.
+  Settings › Notifications has the devices, the watchers and a test. It works in the browser or with Read installed from
+  it (on an iPhone, from the Home Screen), over https, not in the apps from the stores. Notifications pass, encrypted,
+  through the browser maker's service, which sees when a device gets one, not what it says. *For scripts and agents:*
+  `notify` on a watcher in the API, `otpe watch ID -notify on`, the MCP tool `change_watcher`.
+- **A watcher begins from now.** An address added to an old watcher no longer receives what it found before. *For scripts:*
+  changing a watcher over the API keeps what you do not name; send `"hook": ""` to remove its address.
+- **Mute a subject for a while.** An election, a tournament, a launch: search for it, choose the crossed speaker, and for a
+  day, a week, a month or always its articles leave your lists and your five. It ends by itself. Nothing is deleted or
+  marked read, a search still finds them, and what you opened, kept or put off is never hidden. Settings › Rules says
+  what is muted, until when and how many articles it hides, and ends it. *For scripts and agents:* `otpe mute`,
+  `/api/v1/mutes` and the MCP tools `list_muted`, `preview_mute`, `mute_subject` and `end_mute`.
+- **Larger text, and a wider or narrower column.** The two letters above an article change them, and you see it at once:
+  up to one and a half times the size. Each device remembers its own. Nothing changes until you choose.
+- **Oldest first.** The two arrows at the top of a list turn it around, to read a blog or a series in the order it was
+  written. A source and a folder remember it, on every device. "Mark all read" now also reaches the articles further down
+  than the list has loaded. *For scripts and agents:* `otpe list -order oldest` (and `-folder`), `order` in
+  `GET /api/v1/items`, `PUT /api/v1/items/order` and the MCP tool `set_list_order`; without them lists stay newest first.
+- **The image has a `stable` tag** from this release on, as OpenTodo's has. Here it is the same as `latest`: the newest
+  release. Nothing to change.
+- **Your keys stay with the service they are for.** When an AI provider, a speech service, a trace collector or a
+  linked OpenTodo answered with a redirect to another address, Read sent the key or the text on to that address too. Now
+  it follows a redirect only on the same site. If one of them stops answering after the update, write its final address in
+  Settings.
+- Search engines leave the public demo out.
+- **On the iPhone, only the web and mail open outside Read.** A link in a new window cannot start another app by its own address.
+- **Small buttons are easier to tap on a phone.** The menu, "Choose again", the settings of the five and the other
+  icon buttons answer on 44 px under a finger, without changing how they look.
+- **Get back in after forgetting your password.** `docker exec <container> /opentodopeople reset-password`, on your server,
+  prints a new one and signs every device out. `OTPE_NEW_PASSWORD` chooses it instead, where a platform hides what the
+  command prints. Nothing else changes ([how](docs/install.md#if-you-forgot-the-password)).
+- **Signing out of the iPhone app always removes its offline copy**, also when the app was making one at that moment.
+- **A large memory needs less of the server's RAM.** While Read looked for new articles that follow up what you kept, it
+  held every match of every kept article until it was done. Now it holds only the three it uses.
+
+## 0.5.0 - 2026-12-23
+
+- **Before you update, make a backup: there is no going back without one.** 0.4.0 does not open data that 0.5.0 has opened.
+  While the old version runs, `docker exec <container> /opentodopeople backup` writes one in `/data/backups` (without
+  Docker, `opentodopeople backup`). To return, [restore it](https://github.com/OpenTodoApp/OpenTodoPeople/blob/main/docs/backups.md#restoring-and-a-drill)
+  with 0.4.0. Backups made after the update do not open in 0.4.0.
+- **Follow a site that has no feed.** Read finds the list of articles on the page and shows them before you follow
+  anything. If it picked the wrong part of the page, choose another, then or later. New links become articles, read whole
+  from their own page. When the page changes shape Read finds the list again by the articles it knows; if it cannot, the
+  source says so among those not working. A page is read every three hours unless you choose otherwise. Nothing goes
+  through another service, no script is run. Read also finds more feeds now: those a site only links in its text, such as
+  an "RSS" at its foot. *For scripts and agents:* `otpe preview` and `otpe add -list`, `list` in `POST /api/v1/sources` and
+  `/sources/preview`, and a new MCP tool, `follow_source`. An OPML export keeps these pages for another Read.
+- **Read in the RSS app you already have.** Apps that connect to FreshRSS through the Google Reader API can connect to
+  your Read: they show your sources, folders and collections, and what you read, star, label or follow there changes in
+  Read too. A star is **Keep**. Make a password for each app in Settings › Tokens; it opens nothing else, and removing it
+  signs that app out. Tried with RSS Guard, NewsFlash and FeedFlow on Linux; phone apps have not been tried yet.
+- **Keep any web page.** Press **+** in the memory and paste an address, or share a link to Read from your phone and
+  choose **Keep this page**: its whole text is kept as an article's is, to highlight, find, put in a route and export.
+  Its site does not have to be followed. A page that cannot be read is kept as a title and a link, and says so, with a
+  button to try again. A page kept already is opened, not kept twice. Pages kept this way are not sent to OpenTodo.
+  *For scripts:* `POST /api/v1/memory` takes `url`, MCP has `keep_page`, and `otpe keep` takes addresses. A kept thing's
+  `published` is now absent when its page gives no date.
+- **Say what you do not want, and exactly what you do.** In a search, a watcher and the memory, `-recipe` leaves out what
+  has that word, `"vision pro"` in quotes finds exactly those words, and `title:`, `author:` or `source:` before a word
+  look only there: `apple -recipe source:verge`. A rule has a new field, "But none of these", and a word in quotes is
+  found only as you write it: `"AI"` no longer takes "said". The rules and watchers you have keep finding what they
+  found. *For scripts and agents:* `except` in rules on the API and MCP, `otpe rules … -not WORD`; a search is written the
+  same way everywhere.
+- **Share a collection as a feed.** Open a collection, choose **Share as a feed**, and it has an address for another feed
+  reader, a website or a friend. It is off until you turn it on, for that collection alone; the address cannot be
+  guessed, a new one ends the old, and turning it off ends it at once. Each article has an excerpt and its link, or its
+  whole text if you choose so for a reader of your own. Newsletters, podcast audio, notes and highlights are never in it.
+  *For scripts and agents:* `otpe share`, `/api/v1/labels/{label}/feed` and the MCP tools `collection_feed` and
+  `share_collection`.
+- **Podcasts play, and go on from where you stopped.** The player in an episode was silent: the app's own safety rules
+  blocked its sound. Now it plays, and Read remembers where you stopped in each episode, on every device. One heard to
+  the end is marked read. The sound comes through your server, as images do, so the podcast's host does not learn who
+  listens: an hour of listening is some 60 MB in and out of it. *For scripts and agents:* `otpe listen`, `show=listening`,
+  `position` and `duration` in the API, and the MCP tool `set_episode_position`.
+- **A podcast goes on while you read.** An episode no longer stops when you open another article or the settings: a
+  player at the bottom pauses it, skips 15 seconds back or 30 ahead and takes you back to it, at the speed you choose. A
+  phone's browser shows the controls on its lock screen. Open Read on another device and the episode is there, where you
+  left it. Opening an episode no longer marks it read: hearing it does. Lists say how much of an episode is left.
+  Read's Android app has no controls on the lock screen yet.
+- **Whole articles without a network.** Read now copies to each device, whole and with their images, your five, what you
+  put off or keep, and the new articles of the sources you read whole **as soon as they arrive** (choose it on a source,
+  in Sources). They open on a train or a plane; what you read there is marked read when the network is back, and an
+  article that is not on the device says so. The settings, under Sources, say how much is on this device and have a
+  switch. Images take at most 100 MB and, where the browser can tell, wait for Wi-Fi. Signing out deletes the copy.
+  Needs https, as installing the app does. *For scripts:* `GET /api/v1/offline`.
+- **Put off means whole too.** An article you put off for later is read whole from its page ahead, as what you keep is.
+  A source read whole as soon as it arrives now goes 30 days back instead of 7.
+- **The sidebar works without a network.** Sources, collections and watchers were missing from it when offline.
+- **The demo explains its short articles.** It reads no page of other sites, and now says so where an article is cut.
+  It also follows two sources whose feeds give every article whole, and no longer SQLite's, which stopped answering
+  readers.
+- **Themes, the same as OpenTodo's.** Settings › Appearance has the mode (your device's, light or dark) and a theme for
+  each: OpenTodo's own look, Nord, Solarized, Gruvbox and the others of its catalogue. Add a theme from OpenTodo's
+  library, from a link or from a file exported there; any theme is exported as a file that OpenTodo reads. The choice
+  follows you to every device and shows from the first moment, also without a network. *For scripts and agents:*
+  `otpe theme`, `/api/v1/appearance` and the MCP tools `appearance`, `set_appearance`, `add_theme` and `remove_theme`.
+- **Certain feeds through a proxy.** Some sites refuse the addresses of rented servers, or of a whole country. Name an
+  HTTP or SOCKS5 proxy in `OTPE_PROXY`, and each source can be read through it: choose it on the source, or on many at
+  once, under **Connection**. The other sources stay as they are. A new source that does not answer directly is tried
+  through the proxy by itself. Its articles' pages come the same way, and so does an image that does not load directly.
+  Your AI, your mailbox, OpenTodo and watchers' addresses never use it. Also `proxy` in the API and MCP, and
+  `otpe sources ID… -proxy on`.
+- **Summaries your way.** Settings › AI shows what the AI is told when you ask for a summary, and you can change it: the
+  length, the tone, the language, what to look for. An article you already summarised follows your change the next time you
+  ask, so nothing is spent before. Also `otpe summary -prompt`, and `get_summary_prompt` and `set_summary_prompt` over MCP.
+- **Read on the Android home screen, and on the way to Google Play.** The Android app has a widget, "Your five", with
+  today's five and how many are left; a title opens its article. The first screen offers the public demo. Releases
+  now carry the signed Android app (APK and the bundle for Google Play).
+- **Read on the iPhone, on the way to the App Store.** An iPhone app that opens your own server, with the demo on its
+  first screen, "Share to Read" from Safari or any app, and a widget "Your five" in three sizes. From this release
+  on, each version goes to TestFlight and to Apple's review; it is in the App Store once Apple approves it.
+- **OpenAI's newer models answer.** With OpenAI and a model such as `gpt-6-luna`, "Try it", summaries and everything else
+  the AI does failed with "openai answered 400". Now they work.
+- **The phone apps feel less like a web page.** Exporting your sources or your memory, or saving a backup, now opens the
+  phone's save sheet in the iPhone and Android apps, where it did nothing. A long press no longer opens Safari's preview,
+  a tap no longer flashes grey, and the page no longer bounces past its end.
+- **The status bar follows your theme in the phone apps.** Its strip takes the colour of the page, and the time and the
+  battery turn dark or light to stay readable, also with a theme such as Gruvbox or with Read set to Light on a dark
+  phone.
+
+## 0.4.0 - 2026-12-22
+
+- **One place for what stays.** Saved and Memory were two places for the same wish, so there is one: the memory. The star
+  is gone, **Keep** is the way, and the key `s` keeps. **When you update, everything you saved moves into your memory**,
+  whole, with the day you saved it; what you had also kept stays as it was, with its highlights and notes. The moved
+  articles wait under "To place" until you choose **Order**, so an AI you set up spends nothing by itself, and they are not
+  sent to OpenTodo. Rules that saved now keep. The memory lists by the day you kept something.
+  *For scripts and agents:* `saved` is gone from `/api/v1/items`, which answers 400 and says to use `/api/v1/memory`;
+  articles say `kept` instead. The MCP tool `save_articles` is now `keep_articles`, `otpe save` is `otpe keep`, `otpe list
+  -saved` is `otpe memory`, and a rule's action `save` is `keep` (`save` is still understood). As after any update that
+  changes the database, going back needs the backup from before it.
+- **Today, in the sidebar too.** Unread is called Today, as on a phone, and counts your five still to decide; Everything
+  counts all that is unread. The places are in three groups: to read, what stays, and where it comes from.
+- **It starts from one site.** Until you follow something, Read asks one thing: which site do you like to read? Write
+  its address and you see what it would bring before following it. Under it, the OPML file of another reader and the
+  newsletters of your mailbox.
+- **The first day makes sense.** Read was walked from an empty server, with one source and then a few. An empty list says
+  what to do at its top, with a button for a source and one for an OPML file. When you follow a new source, the articles
+  of your five you have not read yet are chosen again, so the new source has its chance the same day. Older articles say
+  "From before" instead of "New", and dates of another year show it. After the five, a phone keeps the way to the menu.
+  A source's preview says how much it really writes, a wrong address says what to write instead, and a source is "never
+  read" only after you have followed it for a week. In `GET /api/v1/today`, `reason` can now be `older`.
+- **A question mark that explains.** Beside the title of the memory, the routes, the sources, the statistics, the lists,
+  the watchers and the settings, a question mark opens a page of the new guide over the screen: what the thing is for,
+  with an example, and how to use it. The guide has fourteen short pages, in English and Italian, comes with the app and
+  works without a network once opened; it is also in `docs/guide` and on people.open-todo.app.
+- **Routes explain themselves.** With no route yet, the page says what one is and draws an example.
+- **One card for every article.** The five, every list and similar articles show the same compact card: the source, the
+  minutes, why it is here in a word or two ("Most read", "3 sources", "From memory"), and the title. Rest on the reason
+  for the whole of it. Later, collections, skip and the thumbs show under the pointer or on the selected card; on a phone
+  the three dots open them by name, and swiping works as before.
+- **The day beside your five.** Where the empty column was, you now see how many articles the five come from, what counted in
+  the choice, the next three in line and how many are still to read in each folder, one touch away. On a phone it
+  follows the five. An article you have read keeps the reason it was chosen. `upcoming` and `reason` are new in
+  `GET /api/v1/today` and in the MCP tool `get_today`; `otpe today` lists the next three.
+- **Copy a summary with its links.** Under a summary, two toggles add the link to the original article and the link that
+  opens it in OpenTodo People, one, both or neither, to Copy and Copy Markdown. Your choice stays on the device.
+- **Starting a route is plain.** Your kept articles are offered on the route's own line, one touch each, in place of the
+  card at the bottom and its slider, which made no sense with few articles. With many there is a search and "Show
+  others". A route no longer asks what you think, on its line or at the end of a walk; thoughts already there stay. The
+  title is no longer cut at the bottom or shown with a scrollbar. Highlights are small: one line under the
+  title of an article, whole when you open it or walk the route.
+- **Whole articles.** When a feed gives only the first lines of an article, Read now reads the rest from the article's
+  page and shows it in the same place, with its images, lists and code, without the page's menus and ads. Your five and
+  what you keep are read ahead, so your five are whole offline and what you keep is whole in the memory; copies kept before are completed while
+  their article is still in Read. Search, similar articles, questions and summaries use the whole text. One touch goes
+  back to the feed's text. For each source you choose: when you open or keep an article, as soon as it arrives, or
+  never. Pages behind a sign-in or a paywall stay as their feed gives them. Also `otpe read -page` and `-feed`,
+  `otpe sources -pages`, the MCP tool `full_text`, and the API.
+- **Quieter scrollbars.** The sidebar, the list and every other part that scrolls have a thin scrollbar in the colours of
+  the theme, instead of the browser's thick one.
+- **Numbers that agree.** The count beside "Unread" no longer says "2 of 1" once you have read some of the five. A source
+  that writes little is no longer said to write nothing above the chart of its articles, "most of them (80%)" shows only
+  when it says something, sentences about one source or one article read right, and quiet weeks can be seen in the dark
+  theme.
+- **"Mark all read" asks first.** It says how many articles it is about to mark, and that it is not only the ones you
+  see, before it does anything.
+- **"Five more" always answers.** Articles you put off no longer count as unread, so the button is there only when there
+  is something more to read; articles that arrived while the page was open come too; and when nothing is left, it
+  says so.
+
+## 0.3.0 - 2026-12-22
+
+- **Routes.** String together what you keep: a route is a question ("Do simple things last longer?") or just a subject
+  ("French cooking"), with the articles that lead from one to the next and your thoughts between them. Each route is a
+  line, and an article that contradicts it turns the line. One field finds a route or opens it; at its end Read offers
+  one kept article at a time, and a slider says how far from there to look, without an AI. Drag the stops to move them,
+  say why each is there, and walk the route one stop at a time. When you keep an article, one touch continues a route
+  with it. Also over the API, MCP and `otpe routes`, and in the memory's export.
+- **About has everything about the project.** Settings → About now links the documentation, the website, the source
+  code, the reported problems, Discord and X, and has the Buy me a coffee and GitHub Sponsors buttons. "Something isn't
+  working" writes your report with the version already in it, and opens it as a GitHub issue or an email: Read itself
+  sends nothing.
+- **The embedding model is easier to find.** Settings → AI now says which model searches by meaning and leads to the
+  choice (built in, external such as Ollama, or words only). It is still in Settings → Search, now called "Search and
+  embeddings".
+- **Summaries are formatted.** The summary of an article opens with its heart, then its points with the words that
+  matter in bold, and has two buttons: Copy, for the text, and Copy Markdown. The API, MCP and `otpe summary` give the
+  Markdown. Summaries made before stay as they were.
+- **Similar articles stand apart.** They sit in their own band after the end of the article, no longer in its type and
+  on its page.
+- **Copying works over plain http.** Copying a quote on a home server without https said it had copied, and had not.
+- **Summaries of articles whose feed gives no text.** When a feed gives only a title and “Read more…”, or a few
+  lines, the AI summary now reads the article from its page, without the page's menus and ads around it.
+- **The AI fills your collections.** Turn on "Put new articles in your collections" in Settings → AI, and each new
+  article goes into the collection it belongs in, if one fits. Rarely (two a day at most) the AI makes a new one: it has
+  a dashed outline, goes away once empty, and is yours when you keep it or use it. One button on an article takes
+  off every collection the AI put it in. Also `otpe collect` and `otpe labels`, the MCP tools `collect_articles` and
+  `keep_label`, and the API.
+- **Thumbs on every article.** "More like this" and "Less like this" are now on every article, in every list and on its
+  page, not only on your five. They teach Read what to choose; pressing one again takes it back. A thumb down does not
+  hide an article: Skip does.
+- **Skip takes the article away.** One of your five that you skip or put off now leaves the page instead of staying as
+  a ticked line, and does not come back when you open Read again; Undo brings it back. In the list to read, skipping an
+  article you had already opened works too. The end of the day counts as read only what you read.
+- **Articles fetched to read offline no longer count as opened.** On a phone or an installed app, each of your five
+  counted as opened before you did, in the statistics and in what Read learns from.
+- **Faster with a year of articles.** With 200 sources and a year of reading, lists open in under 10 ms, a search
+  in about 20 ms, your five in about 30 ms and the sources page in under 100 ms (were 0.2 to 0.5 s). Stories now
+  span at most three days; longer ones made by earlier versions are broken up when you upgrade.
+- **Arrange the columns.** On a computer, drag the edge between two columns to make the sidebar, the list or the
+  article wider; fold the sidebar to icons with the button on its edge or `[`; and hide the list or the article's column
+  with the button at their top or `]`, so an open article has the whole window and Back returns to the list. Each device
+  remembers its own. Columns also no longer overflow in a window of about 1024 px. (#60)
+
+## 0.2.0 - 2026-12-21
+
+- **Images are kept.** The images of articles you open are kept in `/data/cache/images` (at most 256 MB), so
+  opening an article again is faster and its site is not asked again.
+- **Signed watcher calls.** What a watcher sends to its address is signed with Standard Webhooks headers, so the
+  receiver can check it came from your server; the key is in the watcher's dialog, with a button for a new one.
+- **Atom feeds read as written.** Plain-text entries keep their `<` and `&` as characters, relative links and images
+  follow `xml:base`, entries whose content lives elsewhere link to it, and dates in EST, PST, CET and the like are no
+  longer read as UTC.
+- **Works at whatever address you open.** Without `OTPE_PUBLIC_URL`, Read refused every address but `localhost`, so on a
+  home server you could not even make your account. It now works at the server's IP address, its name or its domain with
+  nothing to set. With `OTPE_PUBLIC_URL` set, as a server on the internet should, it is as strict as before.
+- **At most 2,000 sources.** Following one more, or importing a list past that, says so instead of making the server
+  fetch thousands of feeds. An imported list also skips feeds at private addresses the server would not fetch.
+- **A slow feed no longer holds the others.** Sources are fetched as soon as a worker is free, instead of in rounds
+  that waited for their slowest feed: 200 feeds with a few slow ones take a third of the time, and there is no longer
+  a ceiling of 32 sources a minute.
+- **Searching is fast again on a large server.** A search for a common word took most of a second with a few months
+  of articles; it now takes some tens of milliseconds, and lists get faster the more articles they match.
+- **Measured at scale.** Every change to the server is now measured on a realistic database (200 sources for a year
+  weekly, in 1 GB of memory and 1 CPU), and so is the upgrade from the last release: the numbers and what does not hold
+  yet are in `docs/review/2026-12-21-architecture-review.md`.
+- **One server, one person. This removes accounts.** Read is now for one person: invitations, members, roles and
+  Settings → People are gone. Signing in, the password and your tokens stay as they are, and if you are the only one on
+  your server nothing changes. **If others use your server, read this before updating:** the owner's data stays, and
+  every other account is removed with its sources, reading and memory. Before that, the whole database is copied to
+  `/data/read-before-single-user.db`, so what they had can be given to them: Read never opens that file; delete it once
+  everyone has what is theirs. Each person can run a Read of their own. In the API, `/api/v1/invites`, `/join` and
+  `/people` are gone, and `me` no longer has `id` and `role`.
+- **A demo apart for each visitor.** Everyone who tries the demo gets a whole Read of their own for a day.
+- **Statistics.** A page of everything Read can count for you: every article of the period as a dot, with the few you
+  opened and kept; when you read; your sources, your five and your memory; searches, agents, newsletters, OpenTodo; the
+  AI's tokens, and their cost at prices you write; and what stands out, with something to do about it. The same from
+  `otpe stats`, `GET /api/v1/stats` and the MCP tool `reading_stats`. Only numbers are kept, on your server, never what
+  you searched or asked. See `docs/statistics.md`.
+- **Watch your server.** `/metrics` for Prometheus (requests, sources, background jobs, the database, the search
+  indexes, AI tokens), opened by your token or by one of its own (`OTPE_METRICS_TOKEN`); `/readyz` for uptime monitors;
+  `otpe health`, `GET /api/v1/health` and the MCP tool `server_health` for how it is now; traces to your OpenTelemetry
+  collector (`OTPE_OTLP_URL`); a line per request with `OTPE_LOG_LEVEL=debug`, and `OTPE_LOG_FORMAT=json`. Alerts and a
+  Grafana dashboard are in `deploy/observability`. See `docs/observability.md`.
+- **Backups.** The server copies its database and secrets to `/data/backups` once a day and keeps the newest 7
+  (`OTPE_BACKUPS`, `0` for none). List them and make one now from the API, MCP (`list_backups`, `make_backup`)
+  and the CLI (`otpe backups`, `otpe backup`), download one from a signed-in browser, and restore one with the server stopped
+  (`opentodopeople restore ARCHIVE`), which checks every file first and keeps what it replaces. See `docs/backups.md`.
+- **Take your memory with you.** Export everything you kept, with its text, notes and highlights: one JSON file, or a
+  zip of Markdown files in folders by category, ready for Obsidian or any notes app. On the API
+  (`/api/v1/memory/export?format=json|markdown`), MCP (`export_memory`) and the CLI (`otpe export [-markdown]`).
+- **Search by meaning fits a small server.** The vector index keeps in memory only what finds candidates, and reads
+  their exact vectors from the database: 200,000 articles take about 130 MB instead of 435, with the same results.
+- **Search by meaning stays fast with many articles.** With a few hundred thousand vectors, Read builds a search graph
+  (HNSW) in the background and answers a question in a few milliseconds instead of a tenth of a second or more, with
+  vectors kept at 4 bits so the index takes no more memory than before; until it is
+  built, and on small servers, it compares every vector on every core. The graph is saved in the data folder
+  (`index/`), so a restart does not build it again. Vectors are searched through one interface, so another index can
+  take its place.
+- **Sturdier limits and a clean stop.** The limit on signing in counts an IPv6 network (`/64`) as one, and can no
+  longer be reset by trying from thousands of addresses. On stopping, the server lets its background work (fetching,
+  vectors, OpenTodo, mail) finish before it closes the database.
+- **Faster under load.** Lists, searches and the memory read from their own pool of database connections, so they no
+  longer wait behind a fetch or the vectors; the database also writes with less waiting
+  (`synchronous=NORMAL` in WAL mode, as OpenTodo does).
+- **An Android app.** A small app (in `mobile/android`) that opens your own Read server: it asks for the address once,
+  puts Read in the phone's share menu, and Back closes an article before leaving. CI builds the APK; signed releases
+  come later.
+- **Search that understands, in any language, with nothing to install.** A multilingual model is now built into Read:
+  "electric cars" finds what you kept about "veicoli a batteria", a question finds the tenth paragraph of a long
+  newsletter, and a search with no answer stays empty. What you keep is searched forever, articles for a year (they
+  were 30 days), and the memory's search box finds by meaning too. Measured on a set of questions in the repository:
+  the right article is in the first five 96% of the time, against 59% before (Italian↔English: 95% against 23%).
+  Settings → Search chooses, for each server, the built-in model, an external one such as Ollama, or words alone; the
+  vectors are made again in the background. The binary is about 26 MB larger. Also on the API (`/api/v1/search`), MCP
+  (`search_model`, `set_search_model`; `search_memory` finds by meaning) and the CLI (`otpe search`, `otpe memory`). An
+  embedding model set up with the AI before keeps working, now under Search.
+- **Fetching that lasts.** A feed that moved for good is followed to its new address; a feed that says it is gone, or
+  a server that asks to wait, is left alone as long as it asks; sources no longer all ask at the same second; and a
+  JSON Feed with numeric ids no longer loses articles (ids 10 and 100 were taken for 1).
+- **Skills for agents, and a Claude Code plugin.** Two guides teach an AI agent to use Read well and safely, as
+  OpenTodo's do: one for the MCP server, one for `otpe` (`otpe skill` prints it, `otpe skill -mcp` the other). Each
+  release attaches them as zips. In Claude Code, `/plugin marketplace add OpenTodoApp/OpenTodoPeople` then
+  `/plugin install opentodo-people@opentodo-people` connects Claude to your server with your token and adds
+  `/opentodo-people:today` (your five), `/opentodo-people:know` (what you know about a subject) and
+  `/opentodo-people:sources` (care of your sources).
+- **Nothing you chose is lost.** An article you saved, put in a collection, put off until later, have among today's
+  five or sent to OpenTodo stays, however many new ones its source brings, and also after you unfollow the source.
+  Before, unfollowing removed even saved articles within minutes, and a busy source could push out an article you had
+  put off until the weekend.
+- **Newsletters from your mailbox.** On the Sources page, Add a source › Newsletter: connect your mailbox over IMAP
+  (with an app password, kept in `/data/secrets`), and Read lists the senders that send newsletters for you to choose
+  which to read; new ones are proposed on the Sources page. Read only reads, and never moves or deletes mail. Also on
+  the API (`/api/v1/mail`), MCP (`mail_newsletters`, `follow_newsletters`, `check_mail`) and the CLI (`otpe mail`).
+- **Keys out of the database.** The AI's keys, OpenTodo tokens and the image key are kept in files of their own in
+  `/data/secrets`, readable only by the server, as OpenTodo does: a copy of the database holds no key. On the first
+  start of this version they are moved there by themselves; nothing to do.
+- **Everything for agents and scripts too.** MCP now lists, previews, changes and removes rules, answers suggested
+  rules, asks the articles a question (`ask_articles`) and summarises one (`summarize_article`). The CLI has
+  `otpe rules`, `otpe later` (tonight, tomorrow, weekend, someday or a time), `otpe label`, `otpe summary` and `otpe fetch`.
+- **The API, described.** Every route of the REST API is described as OpenAPI 3.1, like OpenTodo's: served by every
+  server at `/api/v1/openapi.json` (no sign-in, readable from any site), in the repository as `docs/openapi.json`, and
+  attached to each release. It is recorded from the server's own tests, so it says what the server really does; a
+  route without a test or a summary fails the build. See [docs/api.md](docs/api.md).
+- **What do I know about…?** Ask your memory about a subject: the articles you kept about it (found by words and by
+  meaning), your highlights and notes in them, the categories they are in, when you first and last kept something
+  about it, and what is new about it that you have not kept. With an AI set up, a short answer written only from what
+  you kept, citing it. An article also names what you already kept close to it. In the API (`POST /api/v1/memory/ask`,
+  `GET /api/v1/items/{id}/known`), MCP (`what_do_i_know`, `known_of_article`) and the CLI (`otpe know`). In the app,
+  type a subject in Memory and choose «What do I know about…»; an article you open shows «You know this already» with
+  your closest highlight.
+- **Read and OpenTodo, both ways.** Link your own OpenTodo in Settings › OpenTodo (its address and an API token made
+  there, tried before saving), then complete two sentences: what sends an article (Later, your five, what you keep, or
+  only the «In OpenTodo» button on an article), in which shape (a task per article, or a digest a day or a week with a
+  checklist of links), the project, where the link points (the article in Read or the original), and what comes back
+  (ticked in OpenTodo is read here; read here completes the task). A task takes its due date from Later's «when». The
+  page shows the tasks as OpenTodo will, and the latest passages both ways. Also in the API (`/api/v1/opentodo`), MCP
+  (`opentodo_link`, `set_opentodo_choices`, `send_to_opentodo`, `sync_opentodo`) and the CLI (`otpe opentodo`).
+- **Security, written down.** [SECURITY.md](SECURITY.md) says how to report a problem, what to expect and what Read
+  protects; the [threat model](docs/security/threat-model.md) says from whom, how, which test proves it and what is not
+  defended yet. CodeQL, gosec and govulncheck run on every change and weekly; Dependabot proposes updates after a 7-day cooldown.
+- **Install it where you already are.** A template for Umbrel, CasaOS, Unraid, TrueNAS, Synology, Runtipi, Cosmos, Home
+  Assistant, Coolify, Dokploy, CapRover, Easypanel, Portainer, Podman, Render, Railway and Fly.io, and a Helm chart for
+  Kubernetes. Without Docker: `.deb` and `.rpm` packages with a sandboxed service, Homebrew, Scoop, and the steps for
+  Uberspace. One guide has a section for each: `docs/install.md`.
+
+## 0.1.0 - 2026-12-21
+
+The first release: a reader that ends. Published as the image `ghcr.io/opentodoapp/opentodopeople`, with the
+server and the `otpe` command for Linux, macOS and Windows.
+
+- **Sources have a page of their own**, under Memory in the sidebar (`/sources`); Settings › Sources keeps how often
+  they are fetched and OPML.
+- **Sources, with care.** Settings › Sources shows the whole in a sentence (how much came in last week, how much you
+  opened, from how few sources), the sources that need care (not working, gone quiet, never read, loved), search and
+  folders, and for each source eight weeks of articles and how much of it you open. Select many to move them, change
+  their room in your five or how often they are checked, or unfollow them; a card explains one in words. "Add a source"
+  shows what it would bring first: how much it writes, its latest articles, the folder it fits and the sites it cites.
+  API `/api/v1/sources` (stats and summary), `/api/v1/sources/bulk`, `/api/v1/sources/preview`; MCP `source_care`,
+  `change_sources`, `preview_source`; CLI `otpe sources -care`, `otpe sources ID… -folder/-every/-weight/-unfollow`,
+  `otpe preview`.
+- **Your five explain themselves.** The five of today open as a morning page: what came out overnight, the five
+  numbered, "Why?" on each with its signals as bars and what a thumb would change, the next one waiting, and at the end
+  of the five what you read, kept and taught. Settings › Your five shows how they are chosen: turn each signal from off
+  to much more, see what your thumbs taught per source. API `/api/v1/today/how`, `/api/v1/today/signals`; MCP
+  `how_five_are_chosen`, `weigh_signals`; CLI `otpe today -how`, `otpe today -weigh covered=1.5,recent=0`.
+- **"Done, or keep going?" waits for you.** It shows once the five in view are read, put off or skipped, not before.
+- **The memory orders itself.** What you keep goes beside the closest thing you already placed, or where the AI says
+  when you set one up (never moving what you placed yourself); each kept page shows what is related in your memory and
+  the new articles about it. In the list, an article that follows up something you kept says so, and the five of today
+  favour it. "Order" in the memory does it at once. API `/api/v1/memory/order`, `/api/v1/memory/echoes`,
+  `/api/v1/memory/{id}/related`; MCP `order_memory`, `related_kept`, `memory_echoes`; CLI `otpe order`, `otpe echoes`.
+- **Correct the five.** "More like this" or "less like this" on each of the five of today: a refused article gives
+  its place to another and does not come back, and what you say weighs on the next choices. Your corrections propose
+  fewer or more from a source, or a rule for a word you keep refusing; with an AI, Settings › Your five rewrites your
+  prompt from them, as a draft. MCP `correct_pick`, `list_corrections`, `pick_proposals`, `answer_pick_proposal`,
+  `draft_pick_prompt`; CLI `otpe today -more`, `-less`, `-proposals`, `-accept`, `-draft`.
+- **Your five of today.** The list to read starts with five articles chosen for you, each saying why: by your signals
+  (news more of your sources cover, your rules, the sources you open most), or by the AI following a prompt you write
+  in Settings › Your five, or by an agent. "Choose again" makes a new choice. API `/api/v1/today`, MCP `get_today`,
+  `today_candidates`, `pick_today`, `get_pick_prompt`, `set_pick_prompt`, CLI `otpe today`.
+- **The memory in the CLI:** `otpe keep`, `otpe memory`, `otpe kept`, `otpe categories`, `otpe place`.
+- **Five at a time.** The list to read shows five articles with room to read them, then asks "Done, or keep going?":
+  five more, or enough for today. The rest stays where it is.
+- **A memory.** "Conserva" on an article keeps it for good (its text stays when the source moves on). Select words to
+  highlight them, with a note if you like; place kept articles in categories like "Tecnologia/Database", and find them
+  again in Memoria by search or by category. MCP: `keep_articles`, `search_memory`, `read_kept`, `list_categories`,
+  `place_kept`.
+- **No more edition in the app, for now.** The page beside the list waits for an article you open. The edition
+  stays for scripts and agents (API, MCP, `otpe edition`).
+- **A quieter triage.** Rows keep one height and open the article beside a wider list; a small bar of icons decides
+  (read, later with real times, collection, skip). Each row says why it is here: when it came back, how many other
+  sources cover the story, which rule collected it.
+- **Decide before reading.** A tap opens an article in the list, not the article: read it now, put it off (tonight,
+  tomorrow, at the weekend, when you have time), put it in a collection, or skip it. Swipe on a phone; undo any
+  decision. Put-off articles wait under "Later". Labels are now called collections.
+- **Choose how often sources are fetched.** From every 15 minutes to once a day, for all your sources or one, and
+  "Fetch all now". The sources list shows when each one is fetched next.
+- **A rule builder.** Build a rule from words, where, source and action, and see what it would have taken in the
+  last 30 days before saving it. Rules can be changed, and the page no longer uses the AI.
+- **AI settings that say whether they work.** "Try" beside the model and the embedding model tries what is on screen,
+  saved or not, and says why it failed (the key, the model, a limit, an address). Changes wait in a save bar; a saved key
+  shows as saved and stays until you replace or remove it. Fixes the embedding key that disappeared on save.
+- **Watchers.** Keep a question open: Read counts the new articles with some words, or about someone or something, and
+  can tell an address of yours (ntfy, a chat bot, a script) when they arrive. They sit in the sidebar with their new
+  articles; "Watch" beside the search keeps a search as one. Also in the API, MCP and `otpe watch`.
+- **Your sources in the settings.** Settings › Sources lists every source with its folder and how its last fetch went:
+  fetch it now, rename it, move it to a folder or unfollow it.
+- **A sidebar as in OpenTodo.** On a computer the logo, the views, what is talked about, your sources in their folders,
+  labels and your account are always in a sidebar. On a phone, tap the logo to open it.
+- **Settings as in OpenTodo.** The settings are a page, not a dialog: the sections listed on the left (You, Reading,
+  AI and agents, Server, About), each at its own address, with flat sections and rows. On a phone, the list and each
+  section are pages of their own.
+- **Stories and the edition.** The same news from different sources becomes one story, without any AI. The edition is
+  what arrived since you last finished one, the news most sources cover first, at most 15 entries; finishing it marks
+  it read, and the next one starts from there. In the reader it is the page beside the list (on a phone, the Edition
+  pill): the stories numbered, each with its sources, and Done at the end. Also through the API, MCP (`get_edition`)
+  and `otpe edition`.
+- **Similar articles.** Under every article, up to five from the last 30 days that say much the same: the same news
+  from another source, or the same subject. It works without any AI; with an embedding model (Ollama's
+  `nomic-embed-text`, for instance) it goes by meaning, and questions to the AI find articles in other words too.
+- **A quieter reader.** Two columns, as in Notes: the list with its search and a row of pills (to read, all, saved,
+  what is talked about), and the article on a quiet page in large type. Sources, labels and settings are behind the
+  menu button. On a phone, the list fills the screen and an article replaces it.
+- **OpenTodo's colours and type.** Read now uses OpenTodo's design tokens, so the two apps look like one family in
+  light and dark.
+- **A pretend AI on the demo.** On demo-people.open-todo.app, questions, summaries, rules in a sentence and "Talked
+  about" work with a built-in pretend model that answers with the articles' own sentences, so visitors can try them
+  without anyone's key. Your own server uses the AI you choose, or none.
+- **Who and what articles are about.** With an AI set up, the owner can turn on reading new articles for the people,
+  organisations, places and topics they are about. An article shows them; choose one to see the articles about it,
+  and "Talked about" in the menu lists what most of the week's articles are about. Agents get the same, through MCP.
+- **For agents and scripts.** Tokens in Settings, an MCP server at `/mcp` for AI agents (list, read, mark, save,
+  label, add rules), and `otpe`, a command for the terminal. A token cannot change accounts, people, the AI or tokens.
+- **AI with your key.** The owner chooses Anthropic, OpenAI, Gemini, Ollama or any OpenAI-compatible server in
+  Settings. Then: **ask** a question about what you follow and get a short answer that cites its articles; a
+  **summary** of an article in a few points, kept for everyone who reads it; **rules written in a sentence** ("mark
+  read what talks about crypto"), shown for you to check before they are added. Without an AI, nothing changes.
+- **Search** every article you follow, read or not, by words in the title or the text, without caring about case or
+  accents. Press `/` to search.
+- **Labels** of your own on articles, listed in the menu with what is unread under each.
+- **Rules**: when a word is in the title, the text or the author, of one source or any, mark the article read, save it
+  or label it. A rule works on what arrives and, when you make it, on what is unread.
+- **Rules proposed from what you skip.** When you keep marking read, without opening them, articles of one source with
+  the same word in the title, the reader offers to do it for you. No AI needed: it counts.
+- **A good reader.** Add a site or a feed (RSS, Atom, JSON Feed) by its address, in folders, or import the OPML file of
+  your reader. Read everything, a folder or a source; unread, all or saved; on a computer side by side, on a phone one
+  after the other; with j, k, m, s and v. Articles are shown without scripts or trackers, and images come through your
+  server.
+- **Accounts like OpenTodo's.** Make the owner's account with the code in the log, invite people with a link that works
+  once for a week. Everyone has their own sources and reading.
+- **The demo** gives each visitor a sandbox with real feeds, deleted after a day.
+
+- **A first server.** One container that starts with nothing to set, keeps its data in `/data`, runs read-only and
+  without privileges, and shows an empty app in English and Italian, light and dark. The demo shows a banner.

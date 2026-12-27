@@ -1,0 +1,84 @@
+name: opentodo-people
+services:
+  opentodo-people-init:
+    # The image has no shell. This one-shot container gives the data folder, which Docker makes owned by root, to the
+    # image's user before Read starts.
+    image: busybox:1.37.0
+    user: "0:0"
+    command: ["chown", "-R", "65532:65532", "/data"]
+    network_mode: none
+    restart: "no"
+    volumes:
+      - type: bind
+        source: /DATA/AppData/$AppID/data
+        target: /data
+  opentodo-people:
+    image: ghcr.io/opentodoapp/opentodopeople:0.9.0
+    container_name: opentodo-people
+    depends_on:
+      opentodo-people-init:
+        condition: service_completed_successfully
+    environment:
+      OTPE_PUBLIC_URL: ""
+      OTPE_SETUP_CODE: ""
+      OTPE_ALLOW_PRIVATE: "false"
+    deploy:
+      resources:
+        reservations:
+          memory: 128M
+    network_mode: bridge
+    ports:
+      - target: 8080
+        published: "8419"
+        protocol: tcp
+    restart: unless-stopped
+    volumes:
+      - type: bind
+        source: /DATA/AppData/$AppID/data
+        target: /data
+    x-casaos:
+      envs:
+        - container: OTPE_PUBLIC_URL
+          description:
+            en_US: The address people open once it has a domain, such as https://people.example.com. Leave it empty when you open Read by the server's address.
+        - container: OTPE_SETUP_CODE
+          description:
+            en_US: The code that makes your account, 12 characters or more. Empty, a new one is in the app's log at each start.
+        - container: OTPE_ALLOW_PRIVATE
+          description:
+            en_US: true lets Read fetch feeds on your own network.
+      ports:
+        - container: "8080"
+          description:
+            en_US: Web UI port
+      volumes:
+        - container: /data
+          description:
+            en_US: Everything Read stores, with its daily backups.
+x-casaos:
+  id: app.open-todo.read
+  main: opentodo-people
+  index: /
+  port_map: "8419"
+  scheme: http
+  icon: https://raw.githubusercontent.com/OpenTodoApp/OpenTodoPeople/main/web/public/icon-512.png
+  title:
+    en_US: OpenTodo People
+  tagline:
+    en_US: Everything you follow, down to five a day
+  description:
+    en_US: "A self-hosted reader: everything you follow, down to five articles a day, and a memory of what you keep."
+  tips:
+    before_install:
+      en_US: The first visit asks for a code. Choose it now in OTPE_SETUP_CODE (12 characters or more), or read it in the app's log after installing (code=).
+  author: OpenTodo
+  developer: OpenTodo
+  category: Productivity
+  architectures:
+    - amd64
+    - arm64
+  version: "0.9.0"
+  website: https://people.open-todo.app
+  repo: https://github.com/OpenTodoApp/OpenTodoPeople
+  support: https://github.com/OpenTodoApp/OpenTodoPeople/issues
+  docs: https://github.com/OpenTodoApp/OpenTodoPeople/blob/main/docs/install.md#casaos

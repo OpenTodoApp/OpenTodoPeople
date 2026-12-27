@@ -1,0 +1,13 @@
+.env
+node_modules/
+web/dist/
+web/dist-demo/
+web/test-results/
+web/playwright-report/
+/opentodopeople
+*.db
+*.db-*
+.data/
+web/storybook-static/
+shots/
+*.sarif
