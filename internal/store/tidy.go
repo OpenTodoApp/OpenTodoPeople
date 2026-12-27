@@ -137,6 +137,9 @@ func (s *Store) Merge(ctx context.Context, into, from int64, now time.Time) (int
 				im[col] = s
 			}
 		}
+		if err := keepBoth(im, a, b); err != nil {
+			return err
+		}
 		if a["rhythm"] == nil && b["rhythm"] != nil {
 			im["rhythm"] = b["rhythm"]
 		}
@@ -172,6 +175,38 @@ func (s *Store) Merge(ctx context.Context, into, from int64, now time.Time) (int
 		c.label = a["name"].(string) + ", " + b["name"].(string)
 		return nil
 	})
+}
+
+// keepBoth puts at the end of the words about someone what the other page said and this one says otherwise, so that
+// nothing written is lost.
+func keepBoth(im, a, b image) error {
+	text := func(from image, col string) string { s, _ := from[col].(string); return s }
+	differs := func(col string) bool {
+		mine, theirs := text(a, col), text(b, col)
+		return mine != "" && theirs != "" && !strings.EqualFold(mine, theirs)
+	}
+	about := []string{}
+	if differs("about") {
+		about = append(about, text(b, "about"))
+	}
+	var others []string
+	for _, col := range []string{"work", "role", "place", "how_met", "pronouns"} {
+		if differs(col) {
+			others = append(others, text(b, col))
+		}
+	}
+	if len(others) > 0 {
+		about = append(about, strings.Join(others, " · "))
+	}
+	if len(about) == 0 {
+		return nil
+	}
+	if first := text(a, "about") + text(im, "about"); first != "" {
+		about = append([]string{first}, about...)
+	}
+	whole, err := body("What is written about them", strings.Join(about, "\n\n"))
+	im["about"] = whole
+	return err
 }
 
 func (c *Change) mergeParts(into, from int64) error {

@@ -23,7 +23,6 @@ func (s *Server) oidcRoutes() {
 	s.handle("GET "+oidcCallback, public("the provider sends the browser back here").demoDenied(), s.oidcBack)
 	s.handle("POST /api/v1/oidc/connect", signedIn.demoDenied().humansOnly(), s.oidcConnect)
 	s.handle("POST /api/v1/oidc/disconnect", signedIn.demoDenied().humansOnly(), s.oidcDisconnect)
-	s.oidcAppRoutes()
 }
 
 // Why a sign-in with the provider did not end well: the app has the words (web/src/i18n/words.ts, signInProblem).
@@ -37,7 +36,6 @@ const (
 var (
 	errSSOOnly   = &failure{http.StatusForbidden, "sso_only", "This server is signed in to with its provider, not with a password."}
 	errSSOTaken  = &failure{http.StatusConflict, "sso_connected", "An identity is connected already. Disconnect it first."}
-	errSSOStale  = &failure{http.StatusBadRequest, ssoStale, "The sign-in was not started here, or is over."}
 	errSSOFailed = &failure{http.StatusBadGateway, ssoFailed, "The provider does not answer as it should. The server's log says why."}
 )
 
@@ -127,22 +125,18 @@ func (s *Server) oidcStart(w http.ResponseWriter, r *http.Request, v *visitor) e
 	if err := aPage(r); err != nil {
 		return err
 	}
-	app, err := appOf(r.URL.Query())
-	if err != nil {
-		return err
-	}
 	if err := s.slow(r); err != nil {
-		return ends(w, r, v, app, errSlowDown.Code)
+		return goTo(w, r, v, errSlowDown.Code)
 	}
 	if id, err := s.identity(r.Context()); err != nil {
 		return err
 	} else if id == nil {
-		return ends(w, r, v, app, ssoNotConnected)
+		return goTo(w, r, v, ssoNotConnected)
 	}
-	address, cookie, err := s.SSO.Begin(r.Context(), s.oidcRedirect(), oidc.Flow{App: app})
+	address, cookie, err := s.SSO.Begin(r.Context(), s.oidcRedirect(), oidc.Flow{})
 	if err != nil {
 		s.Log.Warn("signing in with the provider", "error", err)
-		return ends(w, r, v, app, ssoFailed)
+		return goTo(w, r, v, ssoFailed)
 	}
 	s.setFlowCookie(w, r, cookie, oidc.FlowLasts)
 	http.Redirect(w, r, address, http.StatusSeeOther)
@@ -206,8 +200,7 @@ func (s *Server) oidcDisconnect(w http.ResponseWriter, r *http.Request, v *visit
 	return s.answerMe(w, r)
 }
 
-// oidcBack is where the provider sends the browser: it signs the owner in, asks them about a phone app (confirm),
-// or connects their identity.
+// oidcBack is where the provider sends the browser: it signs the owner in or connects their identity.
 func (s *Server) oidcBack(w http.ResponseWriter, r *http.Request, v *visitor) error {
 	if s.SSO == nil {
 		return errNotFound
@@ -230,20 +223,20 @@ func (s *Server) oidcBack(w http.ResponseWriter, r *http.Request, v *visitor) er
 	}
 	connects := len(attempt.Connect) > 0
 	if connects && (v == nil || !bytes.Equal(v.session, attempt.Connect)) {
-		return ends(w, r, v, attempt.App, ssoStale) // whoever comes back must be the one who gave the password, still signed in
+		return goTo(w, r, v, ssoStale) // whoever comes back must be the one who gave the password, still signed in
 	}
 	if q.Get("code") == "" {
 		s.Log.Warn("the provider refused to sign in", "error", clip(q.Get("error"), 100))
-		return ends(w, r, v, attempt.App, ssoFailed)
+		return goTo(w, r, v, ssoFailed)
 	}
 	claims, err := s.SSO.Finish(r.Context(), s.oidcRedirect(), attempt, q.Get("code"))
 	if err != nil {
 		s.Log.Warn("signing in with the provider", "error", err)
-		return ends(w, r, v, attempt.App, ssoFailed)
+		return goTo(w, r, v, ssoFailed)
 	}
 	if connects {
 		if err := s.Store.SetIdentity(r.Context(), store.Identity{Issuer: claims.Issuer, Subject: claims.Subject, Label: claims.Label()}, attempt.Connect); errors.Is(err, store.ErrNotFound) {
-			return ends(w, r, v, attempt.App, ssoStale)
+			return goTo(w, r, v, ssoStale)
 		} else if err != nil {
 			return err
 		}
@@ -256,14 +249,11 @@ func (s *Server) oidcBack(w http.ResponseWriter, r *http.Request, v *visitor) er
 		return err
 	}
 	if id == nil {
-		return ends(w, r, v, attempt.App, ssoNotConnected)
+		return goTo(w, r, v, ssoNotConnected)
 	}
 	if id.Subject != claims.Subject {
 		s.Log.Warn("somebody else signed in with the provider", "subject", clip(claims.Subject, 100))
-		return ends(w, r, v, attempt.App, ssoStranger)
-	}
-	if attempt.App != (oidc.App{}) {
-		return s.confirm(w, r, id, attempt.App)
+		return goTo(w, r, v, ssoStranger)
 	}
 	if err := s.startSession(w, r, store.SessionLasts); err != nil {
 		return err

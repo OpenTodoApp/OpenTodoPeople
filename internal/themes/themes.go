@@ -1,4 +1,4 @@
-// Package themes validates theme documents (OpenSpec change theme-engine, design
+// Package themes validates theme documents (OpenTodo's change theme-engine, design
 // D1, D2, D13): the versioned JSON format of seeds and optional token values that
 // sets the web app's colours, corners and type. It is the server's copy of
 // web/src/lib/theme/format.ts; both accept and refuse exactly the documents of

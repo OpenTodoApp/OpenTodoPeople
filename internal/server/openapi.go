@@ -12,7 +12,7 @@ import (
 	"sync"
 )
 
-// The OpenAPI 3.1 description of the REST API (OpenSpec change openapi), as OpenTodo has: recorded from what the
+// The OpenAPI 3.1 description of the REST API (OpenSpec: server, "API description"), as OpenTodo has: recorded from what the
 // server's own tests send and receive, never written by hand, so it cannot drift from the code.
 // UPDATE_OPENAPI=1 go test ./internal/server writes docs/openapi.json and the compressed copy the server embeds; a
 // plain test run fails when either is out of date, or when a route is in neither the tests nor the summaries.

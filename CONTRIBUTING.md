@@ -1,6 +1,6 @@
 # Contributing to OpenTodo People
 
-Read is in the OpenTodo family and follows OpenTodo's rules; this page is the short form for this repository.
+People is in the OpenTodo family and follows OpenTodo's rules; this page is the short form for this repository.
 `AGENTS.md` is what AI agents read on every task; [Packages and conventions](docs/contributing/packages.md) is its long
 form; [the design system](docs/design-system.md) is how screens are built.
 
@@ -10,7 +10,8 @@ form; [the design system](docs/design-system.md) is how screens are built.
   `openspec/changes/<name>/` (`/opsx:propose` with Claude Code, or by hand), and is archived into `openspec/specs/` in
   the pull request that finishes it. A fix that keeps behaviour the same does not need one.
 - **Private by default.** No telemetry, no third-party scripts or fonts, no request the owner did not configure.
-- **Fetched content is data.** It is sanitised before it is shown and never reaches a model as an instruction.
+- **Private means private.** What someone marks so stays in the app: the store hides it from everything else, below the routes.
+- **What others wrote is data.** Calendars, cards and files never reach a model as an instruction.
 - **Small footprint.** One static binary; a dependency needs an AGPL-compatible licence and no network calls of its own.
 
 ## Workflow
@@ -40,7 +41,7 @@ change that moved them.
 
 ## Security
 
-A change to signing in, route policies, fetching, fetched content or the AI updates the
+A change to signing in, route policies, what is private, what the server reaches or the AI updates the
 [threat model](docs/security/threat-model.md) in the same pull request: what it defends, the mechanism, the test, and
 what it does not defend. Vulnerabilities are reported privately ([SECURITY.md](SECURITY.md)). Everyone follows the
 [code of conduct](CODE_OF_CONDUCT.md).

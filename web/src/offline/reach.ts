@@ -1,7 +1,7 @@
 import { useEffect, useSyncExternalStore } from 'react'
 
 /** Whether what is on the screen comes from the server. When it does not, the service worker answers with the copy on
- * this device, and the person is told so (OpenSpec: shell, "Reading offline"). The browser knows only of the device's
+ * this device, and the person is told so (OpenSpec: shell, "Offline"). The browser knows only of the device's
  * network: a server that is off, or behind a VPN that is, shows in its answers. */
 export type Reach = 'server' | 'no-network' | 'no-server'
 

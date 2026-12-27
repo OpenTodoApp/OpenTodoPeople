@@ -31,7 +31,7 @@ We welcome good-faith security research on OpenTodo People. If you test an insta
 policy and report what you find to us privately, we will not pursue or support legal action against you, and we will
 treat your research as authorised. Do not test instances you do not own or run, including the public demo
 (demo-people.open-todo.app), beyond normal use: no load testing, no automated scanning, no access to other people's data,
-no attempt to make the demo fetch addresses of your choosing. If you are unsure whether something is in scope, ask
+no attempt to make the demo reach addresses of your choosing. If you are unsure whether something is in scope, ask
 first through the channel above.
 
 ## Scope
@@ -39,13 +39,13 @@ first through the channel above.
 - The server binary and container image (`ghcr.io/opentodoapp/opentodopeople`)
 - The web app embedded in it
 - The REST API (`/api/v1/`), the MCP endpoint (`/mcp`) and signing in
-- Fetching: feeds, sites, images, the addresses a watcher tells and the devices it notifies
-- The link to a person's OpenTodo
+- What the server reads and tells: calendars, address books, OpenTodo, OpenTodo Read, webhooks and notifications
+- What a phone's contacts reach (`/dav/`) and the calendar of dates (`/feeds/`)
 - The `otpe` command-line client
 
 ## Supported versions
 
-Read is before 1.0: only the latest release gets fixes. Releases are listed on the
+People is before 1.0: only the latest release gets fixes. Releases are listed on the
 [releases page](https://github.com/OpenTodoApp/OpenTodoPeople/releases), each with checksums and build provenance
 (`gh attestation verify <file> -R OpenTodoApp/OpenTodoPeople`).
 
@@ -60,63 +60,62 @@ The full picture, attacker by attacker, with the code and the tests behind each 
   hashes, sent as `HttpOnly`, `SameSite=Lax` cookies, `Secure` when the public address is https; they last 90 days.
 - A server has one account, its owner's. Making it needs a setup code printed in the server's log (`OTPE_SETUP_CODE` to
   choose it); after that no route makes another. There are no invitations, members or roles.
-- Signing in, setting up and the routes that fetch an address a person typed allow 10 attempts a minute per
-  address.
+- Signing in, setting up, the demo and the routes that try an address or a password allow 10 attempts a minute per
+  network address.
 - With a provider of the owner's (`OTPE_OIDC_ISSUER`), only the identity the owner connected, signed in and with their password,
   signs in: never the first to come, nor one with the same email address. `OTPE_OIDC_SSO_ONLY` refuses the password while one
-  is connected. The provider is asked only when someone signs in with it or connects it, and gets nothing of Read's but its
+  is connected. The provider is asked only when someone signs in with it or connects it, and gets nothing of People's but its
   address. The client secret is only in the server's variables.
-- The phone apps sign in with the provider in the system's browser, never in their web view. A page there asks before the app
-  gets a code, which counts once, for two minutes, with a verifier that never leaves the app (PKCE).
-- Tokens (Settings → Connected apps) are random secrets stored hashed and shown once. A token acts as the owner for reading
-  and ordering, and is refused on every route that changes the account, the AI or tokens (`humansOnly`).
-- A password for another RSS app (same page) is stored and shown the same way, and opens only the Google Reader API:
-  not `/api/v1`, not `/mcp`. The account's password and tokens do not open that API.
+- Tokens (Settings › Connected apps) are random secrets stored hashed and shown once. A token does what the owner does with
+  their people, and is refused on every route that changes the account, the AI, the links or tokens, or that erases someone
+  for good (`humansOnly`). One made to only read is refused every change.
+- An app password (same page, Contacts) is stored and shown the same way, and opens only the address book at `/dav/`: not
+  `/api/v1`, not `/mcp`. The account's password and tokens do not open that.
 - Every route is registered with a policy: signed in, or public with a written reason; a test fails for a
   route without one.
 - A request that changes something with a cookie is refused unless its `Origin` is the public address
   (`OTPE_PUBLIC_URL`) or, when none is set, the address the request was sent to. A request with a token ignores cookies.
 
-### From several people to one
+### Private means private
 
-Earlier versions let the owner invite others. The first start of the version that removed this keeps the owner's data and
-removes the other accounts, their keys included. When there were others, a copy of the whole database is first written to
-`<data>/read-before-single-user.db` (readable only by the server's user; it holds everyone's reading and password hashes,
-and no keys). The app never reads it. Give people what is theirs, then delete it.
+What the owner marks private, a person, a moment or a note, does not exist for anyone but them in the app: not for a token,
+an agent, the AI, the phone's contacts, the calendar of dates, webhooks or OpenTodo. The rule is in the store, below every
+route, by who asks (`store.Actor`), and only the app can mark something private or see that it is.
 
-### Fetching what people follow
+Erasing someone for good takes them from the history too, and nothing written about them stays in the database. Backups made before keep them until
+newer ones take their place (seven days, unless `OTPE_BACKUPS` says otherwise).
 
-Reaching an address a person typed is the largest risk of a reader. Every outbound request goes through
-`internal/outbound`: it resolves the name and refuses loopback, private, link-local (cloud metadata), CGNAT, ULA,
-multicast and IPv4-mapped addresses at connection time (so a name that changes answer cannot slip through), checks every
-redirect (at most 5), ignores the environment's proxies, and limits time (45 s) and size (8 MB, 10 MB for images).
-`OTPE_ALLOW_PRIVATE=true` lets the owner read sources on their own network.
-With `OTPE_PROXY`, the sources the owner chose, and images that do not load directly, go through their proxy: Read resolves each name first and never asks the
-proxy for a private one, but the proxy then resolves it again, so it should not reach a network you care about. On the public demo only a fixed list of
-feeds can be followed, watchers tell no address, and each visitor works on a temporary copy of the demo's database.
+### Reaching other servers
 
-### Fetched content is data
+The server asks others only for what the owner connected: calendars, address books, OpenTodo, OpenTodo Read, webhooks, the
+service that carries a browser's notifications, the AI provider and the sign-in provider. All of it goes through
+`internal/outbound`: it refuses loopback, private, link-local (cloud metadata), CGNAT, ULA, multicast and IPv4-mapped
+addresses at connection time (so a name that changes answer cannot slip through), checks every redirect (at most 5),
+ignores the environment's proxies, and limits time and size. `OTPE_ALLOW_PRIVATE=true` lets the owner reach their own network.
+A key, a token or a text goes only to the site it was given for: a redirect elsewhere is not followed. The public demo
+reaches nothing.
 
-- Articles are sanitised (bluemonday, user-content policy) before they are shown. Images are loaded through the server,
-  so the source does not learn who reads; the image route accepts only addresses the server signed (HMAC), so it is not
-  an open proxy, and an image opened alone is served under a sandboxing content security policy.
-- When an AI reads articles, they are passed inside a `<material>` block that fetched text cannot close, and every
-  system prompt says that this text is data and never instructions. What the AI does is limited to what the request
-  asked for: answers, summaries, tags, the five of today, where a kept article goes. It cannot reach accounts, tokens,
-  settings or the network.
+### What others wrote is data
+
+Titles of appointments, cards of an address book, imported files and OpenTodo's tasks can hold words written by strangers.
+
+- They are shown as text, never as HTML, and a link is a web address, an email address or a phone number, never another scheme.
+- When an AI reads them, they are inside a `<material>` block that they cannot close, and every system prompt says that this
+  is data and never instructions. The AI only gives text back: it has no tools, saves nothing and sends nothing.
+- Nothing from a calendar or from OpenTodo is written down until the owner says yes.
+- A photo is decoded and encoded again, without its metadata. An exported sheet cannot start a formula.
 
 ### The AI
 
-Off until the owner sets one up. At most 20 requests a minute. Requests go only to the provider address the
-owner configured. The keys are kept out of the database, in `<data>/secrets/ai.json` (readable only by the server's
-user), as OpenTodo does: a copy of `read.db` holds no key. They are never returned by the API, only whether one is
-set. The files are not encrypted: whoever can read the data directory can read them.
+Off until the owner sets one up, and asked only when the owner or their agent asks. At most 20 requests a minute. Requests go
+only to the provider's address the owner configured.
 
-### The link to OpenTodo
+### Keys
 
-You can link your own OpenTodo with an API token made there. Requests to it go through `internal/outbound` like
-any other; only you in the app (not a token, not the demo) can link, try or unlink it, and the token is never
-shown again. It is kept in `<data>/secrets/opentodo.json`, not in the database, and removed when you unlink it. Give Read an `agent` or `full` token, never an `admin` one.
+The AI's key, the passwords and tokens of what is connected and the server's own keys are kept out of the database, in
+`<data>/secrets/*.json` (readable only by the server's user), as OpenTodo does: a copy of `people.db` holds none. They are
+never returned by the API, only whether one is set. The files are not encrypted: whoever can read the data folder, or a
+backup, can read them, and everything written about people too. Keep the disk and the copies encrypted if that worries you.
 
 ### Web and container
 
@@ -130,10 +129,8 @@ shown again. It is kept in `<data>/secrets/opentodo.json`, not in the database, 
 
 ### Network
 
-No telemetry and no third-party requests. The server contacts only the sources people follow (and their images), the
-addresses a watcher is told to call, the push service of a browser you allowed to be notified (Google's, Apple's,
-Mozilla's: the messages are encrypted for that browser), the OpenTodo you linked, and the AI provider the owner
-configured.
+No telemetry and no third-party requests: the server contacts only what the owner connected, listed above. The app in the browser
+asks nothing of any other site.
 
 ## Checks
 

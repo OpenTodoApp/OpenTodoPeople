@@ -1,21 +1,21 @@
 # Install OpenTodo People
 
-Read is one program with its database inside. Pick the row that is yours.
+People is one program with its database inside. Pick the row that is yours.
 
 | You have | Use |
 | --- | --- |
 | A computer or server with Docker | [Docker](#docker), [Podman](#podman), [Portainer](#portainer) |
 | A home server | [Umbrel](#umbrel), [CasaOS](#casaos), [Unraid](#unraid), [TrueNAS](#truenas), [Synology](#synology), [Runtipi](#runtipi), [Cosmos](#cosmos), [Home Assistant](#home-assistant) |
 | A server panel | [Coolify](#coolify), [Dokploy](#dokploy), [CapRover](#caprover), [Easypanel](#easypanel) |
-| No server | [InstaPods](#instapods), hosted for you, or a cloud account: [Render](#render), [Railway](#railway), [Fly.io](#flyio) |
+| No server | A cloud account: [Render](#render), [Railway](#railway), [Fly.io](#flyio) |
 | A Kubernetes cluster | [Kubernetes](#kubernetes) |
 | No Docker | [Linux packages](#linux-packages), [Homebrew](#homebrew), [Uberspace](#uberspace), [Windows](#windows), [the program alone](#the-program-alone) |
 
-These ways need **version 0.2.0 or later**. An app marked *not in the store yet* installs from the file named beside it.
+An app marked *not in the store yet* installs from the file named beside it.
 
 ## The first visit
 
-Read asks for a **setup code**, then you make your account. A server is for one person.
+People asks for a **setup code**, then you make your account. A server is for one person.
 
 - If you chose the code (`OTPE_SETUP_CODE`, 12 characters or more) or your platform made one, use that.
 - Otherwise it is in the log, after `code=`, and changes at every start until the account exists.
@@ -24,67 +24,47 @@ Two settings matter to most people; [the others](../README.md#run-it) can wait.
 
 - `OTPE_PUBLIC_URL`: the https address people open, such as `https://people.example.com`. Leave it empty at home. Set it on
   a server the internet reaches: changes from any other address are then refused.
-- `OTPE_ALLOW_PRIVATE`: `true` lets Read fetch feeds from your own network.
+- `OTPE_ALLOW_PRIVATE`: `true` lets People reach calendars, address books, webhooks and an OpenTodo on your own network.
 
-Everything Read knows is in `/data`, with [a backup a day](backups.md) in `/data/backups`. Copy that folder somewhere
+Everything People knows is in `/data`, with [a backup a day](backups.md) in `/data/backups`. Copy that folder somewhere
 else too.
 
 **Https.** Put a reverse proxy with a certificate in front (Caddy, Traefik, Nginx Proxy Manager) and set
-`OTPE_PUBLIC_URL`. It must pass the `Host` header. Installing Read as an app on a phone and reading offline need https.
-If the proxy asks each device for a certificate (mutual TLS), the Android app [can offer one](guide/phone.md); the iPhone app will with a later version.
-
-### Sites that refuse your server
-
-Some sites refuse the addresses of rented servers, or of a country: the source says `the server answered 403`, while the
-same feed opens in your browser. If you have a proxy, name it in `OTPE_PROXY`:
-
-- `http://proxy:3128` or `https://proxy.example.com:8443`
-- `socks5://proxy:1080`
-- `http://name:password@proxy:3128` when it asks who you are; write special characters as in an address (`@` is `%40`)
-
-Nothing changes for the sources you have. Open **Sources**, choose the ones that fail (**Not working** lists them) and set
-**Connection** to **Through the proxy**. A source you add is tried directly, and through the proxy when it does not answer
-or refuses.
-
-A source's feed and its articles' pages come through the proxy, and so does any image that does not load directly. The AI,
-the mailbox, OpenTodo and watchers' addresses never use it, nor do feeds on your own network (`OTPE_ALLOW_PRIVATE`). An
-episode plays from its own address, straight to your browser. Read looks up each name itself first and never asks the
-proxy for a private address, so `.onion` names do not work. Whoever runs the proxy sees which of these sites you read: use
-one you trust.
+`OTPE_PUBLIC_URL`. It must pass the `Host` header. Installing People as an app on a phone, its
+notifications, opening without a connection and the phone's contacts need https. The proxy must also let `PROPFIND` and `REPORT`
+through, for the contacts.
 
 ### Sign in with your own provider
 
-Read can sign you in with Authentik, Keycloak, Authelia, Zitadel, Pocket ID or any other OpenID Connect provider, with its
+People can sign you in with Authentik, Keycloak, Authelia, Zitadel, Pocket ID or any other OpenID Connect provider, with its
 second factor and passkeys.
 
 1. At the provider, make a client (authorization code, PKCE S256) with this redirect URI:
    `https://people.example.com/api/v1/oidc/callback`, with your own address.
-2. Give Read these variables and start it again:
-   - `OTPE_PUBLIC_URL`: Read's address, as in the redirect URI.
-   - `OTPE_OIDC_ISSUER`: the provider's https address, such as `https://auth.example.com/application/o/read/` (Authentik) or
+2. Give People these variables and start it again:
+   - `OTPE_PUBLIC_URL`: People's address, as in the redirect URI.
+   - `OTPE_OIDC_ISSUER`: the provider's https address, such as `https://auth.example.com/application/o/people/` (Authentik) or
      `https://sso.example.com/realms/home` (Keycloak).
    - `OTPE_OIDC_CLIENT_ID` and `OTPE_OIDC_CLIENT_SECRET`. A public client has no secret.
    - `OTPE_OIDC_DISPLAY_NAME`: what the button calls it.
-3. In Read, open **Settings › Account** and press **Connect**. Only the identity you connect there can come in, whoever else
+3. In People, open **Settings › Account** and press **Connect**. Only the identity you connect there can come in, whoever else
    the provider knows.
 
 To refuse the password from then on, set `OTPE_OIDC_SSO_ONLY=true`. It counts only while your identity is connected, so you can
-set it from the start. The `otpe` command, agents and other RSS apps go on with their own tokens and passwords. The phone
-apps open the provider in the phone's browser and come back signed in; connecting it is done in a browser. An app older than
-the server says to update.
+set it from the start. The `otpe` command, agents and the phone's contacts go on with their own tokens and passwords.
 
-**The provider is gone, or no longer knows you?** Set `OTPE_OIDC_SSO_ONLY=false` and start Read again, or run
+**The provider is gone, or no longer knows you?** Set `OTPE_OIDC_SSO_ONLY=false` and start People again, or run
 [`reset-password`](#if-you-forgot-the-password): it disconnects the provider and gives you a new password.
 
-Read calls the provider directly, never through `OTPE_PROXY`, and follows no redirect. If the provider's certificate is from an
+People follows no redirect of the provider's. If the provider's certificate is from an
 authority of your own, name its file in `SSL_CERT_FILE`, together with the public ones. When something fails, the sign-in page
 says so and the log says why, on the line `signing in with the provider`.
 
 ## Docker
 
 ```sh
-docker run -d --name read --restart unless-stopped -p 8082:8080 -v read:/data ghcr.io/opentodoapp/opentodopeople
-docker logs read 2>&1 | grep code=
+docker run -d --name people --restart unless-stopped -p 8082:8080 -v people:/data ghcr.io/opentodoapp/opentodopeople
+docker logs people 2>&1 | grep code=
 ```
 
 Open `http://<the computer's address>:8082`. With Docker Compose, take [`compose.yaml`](../compose.yaml) and run
@@ -130,12 +110,12 @@ open port 8419. The same on ZimaOS.
 In Unraid's terminal:
 
 ```sh
-wget -O /boot/config/plugins/dockerMan/templates-user/my-OpenTodo-Read.xml \
+wget -O /boot/config/plugins/dockerMan/templates-user/my-OpenTodo-People.xml \
   https://raw.githubusercontent.com/OpenTodoApp/OpenTodoPeople/main/deploy/unraid/opentodo-people.xml
 mkdir -p /mnt/user/appdata/opentodo-people && chown 65532:65532 /mnt/user/appdata/opentodo-people
 ```
 
-Then **Docker → Add Container**, choose **OpenTodo-Read** under *User templates*, write a setup code and **Apply**. Leave
+Then **Docker → Add Container**, choose **OpenTodo-People** under *User templates*, write a setup code and **Apply**. Leave
 **Use Tailscale** off: it needs a shell the image does not have.
 
 ## TrueNAS
@@ -161,7 +141,7 @@ setup code.
 
 *Not in the market yet.* **ServApps → Import Compose File** with
 [`cosmos-compose.json`](../deploy/cosmos/cosmos-compose.json). Cosmos makes the setup code, shows it at the end, and
-keeps Read up to date.
+keeps People up to date.
 
 ## Home Assistant
 
@@ -190,17 +170,6 @@ shows the setup code and how to turn on https.
 
 *Not in the templates yet.* Add an **App** with the image `ghcr.io/opentodoapp/opentodopeople:latest`, a volume on `/data`,
 a domain on port 8080, and `OTPE_SETUP_CODE` and `OTPE_PUBLIC_URL=https://$(PRIMARY_DOMAIN)` in **Environment**.
-
-## InstaPods
-
-[![Deploy on InstaPods](https://instapods.com/deploy-button.svg)](https://instapods.com/apps/opentodo-people/?r=opentodo)
-
-Hosted for you, from $3 a month: a server with Read and https. Deploy, open your pod and enter the setup code InstaPods
-emails you. To update, use your pod's page: it copies your data first, and goes back if the new version does not start.
-InstaPods keeps the last daily backup, or the last five on the $7 plan. For an address of your own, add it under
-**Domains**, then press **Use for OpenTodo People**.
-
-The button is a referral link: InstaPods gives the OpenTodo project a share of what you pay.
 
 ## Render
 
@@ -276,18 +245,18 @@ Open `http://localhost:8082`. It answers only on this computer, and `otpe` comes
 On an Uberspace 8, over SSH:
 
 ```sh
-mkdir -p ~/read/data && cd ~/read
+mkdir -p ~/people/data && cd ~/people
 curl -fL -o opentodopeople https://github.com/OpenTodoApp/OpenTodoPeople/releases/latest/download/opentodopeople-linux-amd64
 chmod +x opentodopeople
-uberspace service add read "$HOME/read/opentodopeople" --workdir "$HOME/read" \
-  --env OTPE_DATA_DIR="$HOME/read/data" --env OTPE_ADDR=:8082 --env OTPE_PUBLIC_URL="https://$USER.uber.space"
+uberspace service add people "$HOME/people/opentodopeople" --workdir "$HOME/people" \
+  --env OTPE_DATA_DIR="$HOME/people/data" --env OTPE_ADDR=:8082 --env OTPE_PUBLIC_URL="https://$USER.uber.space"
 uberspace web backend add / port 8082 --force
-journalctl --user -u read | grep code=
+journalctl --user -u people | grep code=
 ```
 
 `--force` replaces what your address serves now; for a domain of your own, see
 [Uberspace's manual](https://u8manual.uberspace.de/web_backends/) and set `OTPE_PUBLIC_URL` to it. To update, stop it
-(`systemctl --user stop read`), run the `curl` and `chmod` lines again, and start it.
+(`systemctl --user stop people`), run the `curl` and `chmod` lines again, and start it.
 
 ## Windows
 
@@ -299,7 +268,7 @@ scoop install opentodo-people
 opentodopeople
 ```
 
-Open `http://localhost:8080`; the code is in the window. Read runs while that window is open.
+Open `http://localhost:8080`; the code is in the window. People runs while that window is open.
 
 ## The program alone
 
@@ -317,8 +286,8 @@ To keep it running on a Linux with systemd, copy the program to `/usr/bin/opento
 
 ## If you forgot the password
 
-Run `reset-password` on the server, while Read runs. It prints a new password, signs every device out and disconnects your
-provider, if you sign in with one; your articles, settings, tokens and app passwords stay.
+Run `reset-password` on the server, while People runs. It prints a new password, signs every device out and disconnects your
+provider, if you sign in with one; your people, settings, tokens and app passwords stay.
 
 ```sh
 docker exec <container> /opentodopeople reset-password
@@ -337,6 +306,6 @@ sudo systemd-run --pipe --wait -p DynamicUser=yes -p User=opentodopeople -p Stat
 ## If something is wrong
 
 - **`wrong_address`**: `OTPE_PUBLIC_URL` names another address than the one you opened, or a proxy does not pass `Host`.
-- **`permission denied`** in the log: the data folder belongs to somebody else. Give it to the user Read runs as (65532
+- **`permission denied`** in the log: the data folder belongs to somebody else. Give it to the user People runs as (65532
   in the image).
-- **You cannot stay signed in**: `OTPE_PUBLIC_URL` says https and you open Read over http.
+- **You cannot stay signed in**: `OTPE_PUBLIC_URL` says https and you open People over http.

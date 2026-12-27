@@ -7,25 +7,25 @@ You need a Coolify server and a domain that points to it.
 1. Choose **+ New → Public Repository**, with `https://github.com/OpenTodoApp/OpenTodoPeople` and the branch `main`.
 2. Choose the build pack **Docker Compose**, and write `/coolify.yaml` as its location.
 
-`SERVICE_URL_READ_8080` tells Coolify to send the domain to port 8080, and Coolify fills in `SERVICE_URL_READ` with that
+`SERVICE_URL_PEOPLE_8080` tells Coolify to send the domain to port 8080, and Coolify fills in `SERVICE_URL_PEOPLE` with that
 domain.
 
 ## 2. Give it a domain
 
-Under **Compose resources** open **Read**, then **Manage Domains**. Replace the address Coolify made up with yours, such
+Under **Compose resources** open **People**, then **Manage Domains**. Replace the address Coolify made up with yours, such
 as `https://people.example.com`. Does the old one end in `:8080`? Keep that at the end of yours: it is the port inside the
 container. Save, and deploy.
 
-In **Environment Variables**, `SERVICE_URL_READ` must now be the address people open, without a port. Keep one domain: the
+In **Environment Variables**, `SERVICE_URL_PEOPLE` must now be the address people open, without a port. Keep one domain: the
 app accepts changes only from that one.
 
 ## 3. Make your account
 
 Open the **Logs** of the service and look for `code=`. Open the domain, enter the code, your name, email address and a
-password. That is the server's one account: Read is for one person, and somebody else runs their own.
+password. That is the server's one account: a server is for one person, and somebody else runs their own.
 
-To choose the code yourself, set `OTPE_SETUP_CODE` (12 characters or more) in **Environment Variables**. To read feeds
-on your own network, set `OTPE_ALLOW_PRIVATE` to `true`.
+To choose the code yourself, set `OTPE_SETUP_CODE` (12 characters or more) in **Environment Variables**. To reach calendars
+or an OpenTodo on your own network, set `OTPE_ALLOW_PRIVATE` to `true`.
 
 ## The public demo
 
@@ -35,10 +35,9 @@ The demo at `demo-people.open-todo.app` is the same resource with one more varia
 2. In Coolify, add the resource as above, with the domain `https://demo-people.open-todo.app:8080`.
 3. In **Environment Variables**, set `OTPE_DEMO` to `true`.
 4. Turn on **Auto Deploy** so that every merge to `main` updates the demo.
-5. Deploy. https://demo-people.open-todo.app offers **Try the demo**: each visitor gets a whole Read of their
-   own, on a temporary copy of the demo's database, with a fixed list of public feeds, deleted after a day and at each
-   deploy. Signing in with a password and adding other feeds are off. At most 40 visitors at once: leave room on the
-   disk for 40 copies of the database (`/data/demo`).
+5. Deploy. https://demo-people.open-todo.app offers **Try the demo**: each visitor gets a whole server of their
+   own, with made-up people, deleted after a day and at each deploy. Signing in with a password and connecting anything are off.
+   At most 40 visitors at once.
 
 ## Watch it
 
@@ -54,7 +53,7 @@ should stop the container while they copy. Restoring and a drill: [backups.md](b
 ## If you forgot the password
 
 The image has no shell, so Coolify's terminal cannot open the container. Open **Servers**, your server, **Terminal**
-instead: find Read's container with `docker ps`, then run `docker exec <container> /opentodopeople reset-password`. It
+instead: find People's container with `docker ps`, then run `docker exec <container> /opentodopeople reset-password`. It
 prints a new password and changes nothing else ([install.md](install.md#if-you-forgot-the-password)).
 
 Without the terminal: in **Environment Variables**, set `OTPE_NEW_PASSWORD` to a password of 10 characters or more. Under
@@ -62,7 +61,7 @@ Without the terminal: in **Environment Variables**, set `OTPE_NEW_PASSWORD` to a
 in both places, and deploy. Then remove both, or every deploy sets that password again, and deploy once more.
 
 ```sh
-docker compose -p <identifier> up -d && cd / && docker compose -p <identifier> exec -T read /opentodopeople reset-password
+docker compose -p <identifier> up -d && cd / && docker compose -p <identifier> exec -T people /opentodopeople reset-password
 ```
 
 ## If something is wrong

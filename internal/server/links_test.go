@@ -15,7 +15,7 @@ import (
 	"time"
 )
 
-// A calendar elsewhere proposes appointments with people one knows, and nothing of the rest (OpenSpec: links).
+// A calendar elsewhere proposes appointments with people one knows, and nothing of the rest (OpenSpec: calendars).
 func TestCalendars(t *testing.T) {
 	s, b := owned(t)
 	b.add("/api/v1/people", map[string]any{"name": "Marta Ferri"})
@@ -154,7 +154,7 @@ func TestAddressBooks(t *testing.T) {
 	}
 }
 
-// A phone's contacts app writes, changes and removes a card, and the owner's own notes survive it (OpenSpec: contacts).
+// A phone's contacts app writes, changes and removes a card, and the owner's own notes survive it (OpenSpec: address-book).
 func TestContactsOnAPhone(t *testing.T) {
 	s, b := owned(t)
 	id := b.add("/api/v1/people", map[string]any{"name": "Tom", "howMet": "A night train"})

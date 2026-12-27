@@ -4,7 +4,7 @@ People funziona per intero senza. Con un’AI scelta da te può leggere, rispond
 
 ## Configurarla
 
-In **Impostazioni › AI** scegli un fornitore: Anthropic, OpenAI, Gemini, qualsiasi servizio che parli l’API di OpenAI, o Ollama sul tuo computer, e allora niente esce di casa. Scrivi il modello e la chiave, e **Prova**. La chiave resta sul tuo server, cifrata.
+In **Impostazioni › AI** scegli un fornitore: Anthropic, OpenAI, Gemini, qualsiasi servizio che parli l’API di OpenAI, o Ollama sul tuo computer, e allora niente esce di casa. Scrivi il modello e la chiave, e **Prova**. La chiave resta sul tuo server, in un file che legge solo il server, e non viene più mostrata.
 
 ## Cosa fa
 

@@ -10,7 +10,7 @@ func contextFor(t *testing.T) (context.Context, context.CancelFunc) {
 	return context.WithCancel(t.Context())
 }
 
-// The AI is asked with what is written, never with what is private, and its citations are people (OpenSpec: ai).
+// The AI is asked with what is written, never with what is private, and its citations are people (OpenSpec: assistant).
 func TestAskingTheAI(t *testing.T) {
 	address, _, let, asked := slowModel(t, `Marta is moving to Lisbon [1].`)
 	_, b := owned(t)

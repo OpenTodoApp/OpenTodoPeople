@@ -95,7 +95,7 @@ func TestPhotosOfPeople(t *testing.T) {
 	b.must(200, "DELETE", "/api/v1/people/"+id+"/photo", nil)
 }
 
-// Deleting for good leaves no trace, and only a person can (OpenSpec: people, "Someone can be deleted for good").
+// Deleting for good leaves no trace, and only a person can (OpenSpec: privacy, "Someone can be deleted for good").
 func TestForever(t *testing.T) {
 	s, b := owned(t)
 	id := b.add("/api/v1/people", map[string]any{"name": "Zebedee Quux"})

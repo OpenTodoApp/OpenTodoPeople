@@ -611,7 +611,7 @@
       font-size: max(16px, 1em);
     }
   }
-  /* Touch like an app, as in OpenTodo (spec phone-app, "Touch like an app"). The browser's grey flash on a tap is off:
+  /* Touch like an app, as in OpenTodo (OpenSpec: shell). The browser's grey flash on a tap is off:
      a control shows its own pressed state. On a touch screen the page never bounces or glows past its end; lists and
      sheets keep scrolling in their own scrollers. A held control or the app's bars select no words and open no
      callout or link preview; a note's text, fields and notes stay selectable. Zero specificity: `select-text`

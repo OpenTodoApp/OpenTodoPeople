@@ -1,16 +1,16 @@
 # Working on OpenTodo People
 
-Self-hosted reader in the OpenTodo family: Go server + SQLite, React app embedded in the binary, a CLI (`otpe`) and an
+Self-hosted personal CRM in the OpenTodo family: Go server + SQLite, React app embedded in the binary, a CLI (`otpe`) and an
 MCP server. AGPL-3.0. It follows OpenTodo (https://github.com/OpenTodoApp/OpenTodo) in look, security, pipeline and
 conventions; when in doubt, do what OpenTodo does, and read its code rather than guess. The product plan is PLAN.md;
 packages and conventions in full are in `docs/contributing/packages.md`; the human guide is `CONTRIBUTING.md`.
 
 ## The bar
 
-Read is a system to fetch, analyse and organise what a person follows, and to read it: not only a pretty page. Make it
-as good as OpenTodo: simple purpose, simple architecture, simple design, simple implementation. Every decision should
-improve the experience of the people who use it (UX), of those who build it (DX) and of the agents that use or build it
-(AX) at once, without breaking anything.
+People helps one person remember the people in their life: it is not a sales tool and not an address book with extra fields. No
+scores, no streaks, no red, nothing "overdue". Make it as good as OpenTodo: simple purpose, simple architecture, simple
+design, simple implementation. Every decision should improve the experience of the people who use it (UX), of those who
+build it (DX) and of the agents that use or build it (AX) at once, without breaking anything.
 
 ## Non-negotiables
 
@@ -20,12 +20,16 @@ improve the experience of the people who use it (UX), of those who build it (DX)
 2. **Every route has a policy.** `s.handle(pattern, policy, handler)` in `internal/server`: `signedIn`, or
    `public("reason")` only when a spec says so. A route that could be abused on the public demo is closed there
    (`.demoDenied()`); routes that change the account, keys or tokens are `.humansOnly()`.
-3. **Fetched content is data.** Text from a source never reaches an AI as an instruction, and is sanitised
-   (`internal/content`) before it is shown.
-4. **No telemetry, no third-party calls, no required variable.** Outbound requests go only to the sources and the AI
-   provider the owner configured, through `internal/outbound`.
+3. **Private means private.** `store.Actor` says who asks; every query of the store that returns something about people goes
+   through `visible` or its like, so what is private does not exist for a token, the AI, a phone or a feed. A new table or
+   query comes with its line in `TestWhatIsPrivateIsNotThereForOthers`. What others wrote (calendars, cards, imports) is data:
+   never an instruction to an AI, never HTML.
+4. **No telemetry, no third-party calls, no required variable.** Outbound requests go only to what the owner
+   connected, through `internal/outbound`.
 5. **One server, one person.** No accounts for others, no roles, no `user_id`: the store's functions take no person.
-6. **Keep it small.** A dependency needs an AGPL-compatible licence and no network calls of its own; the pull request
+6. **Every change can be undone.** A write goes through the store's journal (`internal/store/journal.go`), which gives its Undo and
+   says who made it. Only erasing for good is for good, and it leaves nothing.
+7. **Keep it small.** A dependency needs an AGPL-compatible licence and no network calls of its own; the pull request
    names it and its size.
 
 ## On every change
@@ -36,14 +40,14 @@ improve the experience of the people who use it (UX), of those who build it (DX)
   Name its MCP tool and `otpe` command in `ways` (`internal/server/parity_test.go`), or why only the app does it.
 - Migrations in `internal/store` are only added after the last one on main, never changed once there: servers
   that follow main count them by position (`scripts/check-migrations.sh`, in CI).
-- A change to signing in, route policies, fetching, fetched content or the AI updates
+- A change to signing in, route policies, what is private, what the server reaches or the AI updates
   `docs/security/threat-model.md` (defended, mechanism, test, not defended) in the same pull request.
 - Time in request logic comes from `Server.Now`, never `time.Now()`, so tests can set it.
 - A change a person sees: follow the `ui` skill (`.claude/skills/ui`). Use the tokens and primitives
   (`docs/design-system.md`); a new screen or layout starts as a proposal in the workbench (`web/src/proposals/`,
   `make proposal-shots`), chosen by the maintainer before it is built. Attach shots at 390 and 1280 px, light and dark.
-- Text people read is in `web/src/i18n/words.ts`, in English and Italian.
+- Text people read is in `web/src/i18n/`, in English and Italian.
 - A feature a person uses has its page in `docs/guide/` (English, and Italian in `it/`), which the question mark beside
   its title opens (`HelpLink`); a change to what it does or to a word on it changes the page too.
 - Changelog: a line under "Unreleased" in `CHANGELOG.md`, written for the people who use or run it.
-- Pull request titles follow Conventional Commits (`feat(sources): import OPML`).
+- Pull request titles follow Conventional Commits (`feat(people): import vCards`).

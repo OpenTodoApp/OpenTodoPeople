@@ -1,8 +1,8 @@
 # Design system
 
-Read looks like OpenTodo because it uses OpenTodo's design system: its tokens, its type and its way of choosing a
+People looks like OpenTodo because it uses OpenTodo's design system: its tokens, its type and its way of choosing a
 design. The rules are OpenTodo's [design system](https://github.com/OpenTodoApp/OpenTodo/blob/main/docs/design-system.md);
-this page says what Read has of it.
+this page says what People has of it.
 
 ## Tokens
 
@@ -10,9 +10,8 @@ this page says what Read has of it.
 Choose a token by meaning: `bg-canvas` for the window, `bg-sidebar` for the sidebar's column, `bg-surface` for content, `bg-sunken` for wells,
 `bg-hover` and `bg-selected` for state; `text-strong`, `text-default`, `text-muted`, `text-faint` to make text quieter
 one step at a time; `border-default`, `border-soft`, `border-input`; `bg-accent` only for the one action, links and
-focus. A source or a label takes a palette hue with `data-hue` and `bg-hue-soft text-hue`. Type steps are `text-hint`,
-`text-meta`, `text-body`, `text-prose`, `text-h3`, `text-title`, `text-h2`, `text-h1`, `text-display`; an article's
-text is the system serif.
+focus. A person or a circle takes a palette hue with `data-hue` and `bg-hue-soft text-hue`. Type steps are `text-hint`,
+`text-meta`, `text-body`, `text-prose`, `text-h3`, `text-title`, `text-h2`, `text-h1`, `text-display`.
 
 `npm test` fails on a raw colour or a palette class in a screen, and when the two dark blocks differ.
 
@@ -40,166 +39,38 @@ or the focus is inside; a screen never styles its own. The strip of icons shows 
 `aria-keyshortcuts`, with nothing to add. `data-tip` says more than the name, or gives a tip to what is not a control.
 The browser's `title` is not used; `npm test` fails on it and on an icon button without a name.
 
-## The reader
+## The screens
 
-The frame is OpenTodo's (proposal A of `Proposals/shell`, chosen on 2026-12-20): a 15rem sidebar from 1024 px with the
-logo and name at the top, the destinations, what is talked about, sources in folders, labels, and the account with the
-brand line at the foot (`web/src/reader/Sidebar.tsx`, built from `SidebarItem`, `SidebarGroup` and `BrandLine`). On a
-phone the menu button at the top of a screen opens it as a drawer.
+Chosen on 2026-12-27 while People was made, from OpenTodo's and Read's; the maintainer has not gone through each yet.
 
-Below 1024 px a screen takes the look of OpenTodo's phone app (change `phone-look`, 2026-12-23, after pixari found the
-phone "basic and amateur"): the ground (`bg-ground`, a step under the canvas in light and in dark, from the theme's
-canvas), the rows of a list in a `.phone-group` (inset 0.75rem, `rounded-phone-card` 16 px, a hairline between rows), a
-`.phone-label` over a group, and a bar with the menu and the help above a large title (`text-display`) with a line under
-it. A card on a phone is a reader's row: the source and when, the title, two lines of the article; no "New", no dot, no
-pills, no visible dots (holding the card opens its sheet; the button stays for screen readers).
+**The frame** is OpenTodo's: a 15rem sidebar from 1024 px with the logo and name, one button to write something down, the places
+(Today, People, Orbit, Promises, Places, Search), circles, tidy and the account, with the brand line at the foot. On a phone
+a bar at the foot with four places and, in its middle, the button that writes; the rest is in the menu (`web/src/app/Shell.tsx`,
+`Menu.tsx`). Every page is a `Page`: a title with its question mark, then content, on one column edge.
 
-From 1024 px the person arranges the columns, kept on the device (`web/src/reader/useColumns.ts`). `Resizer` in `web/src/ui`
-is OpenTodo's drag edge: a focusable separator on a column's edge that sets its `--col-w`; arrows, Home, End and a click
-do what a drag does. The style of each column holds its width between limits, so the list and the article never get less
-than 22rem and a chosen width comes back when the window has room. The round button on the sidebar's edge (`SidebarEdge`,
-key `[`) folds it to a 3.5rem strip of icons. One column at a time is the
-start: the list, and an open article in its place with the whole window. Key `]`, or the button at the top of the list and
-of the article, puts them side by side. The list's rows take at most 56rem from the
-left, however wide its column.
+**Today** begins and ends: the one field, then only the parts that have something to say, then a line that says that is all. A
+person to say hello to is a face, a name, one line with the reason, and two actions. It counts nothing.
 
-The sidebar is a step behind the content (proposal B of `Proposals/sidebar-depth`, 2026-12-24, after pixari found it flat
-and all of one colour; picked by Claude, who was asked to build and merge): `bg-sidebar` is the canvas on its way to the
-ground, with a trace of the accent, and the content is one `Sheet` on it, as OpenTodo's inset surface. Rows have three
-tones under the current place, which is on `bg-sidebar-current` with its icon in the accent: the places in the default
-text and medium, the person's own things in `text-own`, and `text-quiet` for those with nothing unread, icons, counts and
-headings. Icons have no colours of their own: next to the accent they looked current. In the dark the sheet's canvas is
-half way to the surface (`--ot-sheet`), as two near-blacks look the same. All of it is worked out from the theme's tokens, so it follows any theme.
+**The one field** (`Capture.tsx`) shows what it understood under the text while you write, as rows that can be corrected in
+place. Nothing is saved before Return, and what was saved says so with an Undo. It is the same on Today, on someone's page
+and in the dialog of `+`.
 
-The size and the width of an article's text are the device's too (`web/src/reader/textLook.ts`): four sizes, OpenTodo's
-steps, and three widths, in one small menu above the article (`TextLookMenu`). They are `--read-scale` and `--read-width`
-on the root. What is read (the text, its title, the summary, the quotes) multiplies its size by the first; the frame of the
-app does not. A wider text widens the article's column, unless its edge is dragged after.
+**Someone's page** is one column on a phone and two from 1024 px: who they are and what is good to know on the left, what
+happened on the right. The parts and their order are the person's (`Settings › Someone's page`). An empty part is a quiet
+`+` beside its name, not a box that asks to be filled.
 
-The sidebar's places have no counts (`Proposals/calm`, A, chosen on 2026-12-24; before, three groups of eight with numbers):
-Today, Listen, Library and Explore, then what the person pinned (`pins.ts`; the pin is above each list). What cannot wait is a
-dot: a watcher that found something, a source that cannot be read. Who turns on "Folders, sources and unread counts" (Settings › Appearance, chosen on 2026-12-25 for who follows
-many sources, off at first) has them under the pins (`SidebarFolders.tsx`): the arrow opens a folder, the name lists it; no hue dots there, as a dot is for what cannot wait. Listen (`ListenPage.tsx`) and the library (`LibraryPage.tsx`) have the look of Today too. The galaxy is reached from what is kept,
-everything else from Explore (`ExplorePage.tsx`), which has the look of Today: the serif, `Piece` for an article, chips for names.
-There is one way to put an article aside for good, Keep, with the bookmark: no star, no second place.
+**Orbit** is a picture made of buttons: rings are rhythms, the distance from a ring is time. Faces keep their angle, so the
+picture becomes familiar. Beside it a list says the same, which is how a keyboard or a screen reader goes through it. Nothing
+turns by itself; with reduced motion nothing moves.
 
-The galaxy (`web/src/galaxy`, built on 2026-12-24 without a proposal, as the maintainer asked) is one canvas behind a list. A
-theme has one of the accent hues; what is read is faint and what is kept has a ring, so that no meaning is in a hue alone.
-Names, then smaller themes, then titles show the closer one looks, and none covers another. Everything the canvas can choose
-is in the list beside it (a sheet below on a phone), which is how a keyboard or a screen reader goes through it.
+**Colours of people and circles** are palette hues (`data-hue`). A face is always round (`Avatar`, `Face`): a photo, or initials
+on a hue that comes from the name and stays the same everywhere.
 
-The reader is "Quiete" (proposal C, chosen on 2026-12-20): the list beside the sidebar, its search, pills above the list
-on phones (on a computer for one source or folder, whose read articles the sidebar has no place for), the article in large type. `web/src/Reader.tsx` holds the state; the pieces in `web/src/reader/` only draw
-what they are given, each with a story in `Reader/Quiete` on the fixed data of `web/src/proposals/api-fixtures.ts`.
+**Never:** red for time passed, a number of days late, a score, a streak, a badge that counts people, the word "overdue".
+Danger's colour is for erasing for good. What is private has a small lock, with its name for screen readers.
 
-The filters of a search (`SearchFilters.tsx`, 2026-12-24) are a panel under the field, one line for each thing asked. Pressing one writes
-it in the field: the text is the only state, so that the panel teaches how a filter is written and nothing is hidden in it.
-
-What leaves the memory (`SharePage.tsx`, 2026-12-24) is behind one button of a kept thing, which has the accent while its page is shared.
-The page itself is written by the server, in the type of an article and the colours of the default theme, light or dark as the reader's
-device: no logo to press, nothing to sign up for. An address to give is always `AddressField`.
-
-The edition ("Rassegna", proposal B of `Proposals/edition`) is out of the app since 2026-12-21: the maintainer no longer
-wants the concept for now. `EditionView` and its stories stay in the workbench; the edition stays in the API, MCP and
-`otpe edition`.
-
-Where an article's text ends, one quiet line (`WholeText.tsx`) says where the text is from: read whole from its page,
-being read, or why not, with the one other choice beside it. Where the text may not be all of it, the way to the
-original follows. The line is as high in every state, so nothing moves when the page arrives.
-
-An article has one card in every list (`ItemRow`, chosen on 2026-12-22 with `Proposals/five-page`): one line with the source,
-the minutes and the reason as a badge of a word or two, then the title on at most two lines. It never shows the article's text and
-never grows. The actions take the end of the line under the pointer, on focus and on the card the keys are on, where the time was;
-nothing lies over the text. The whole reason is a tooltip on the badge. Without a pointer the dots open `CardSheet`, a
-`Dialog` with `sheet`, which comes from the bottom. A new list of articles uses this card; a kept thing has its own, because it shows
-its highlight.
-
-Today is "La soglia" (proposal A of `Proposals/calm`, chosen on 2026-12-24 over two columns with the first article open and
-over a choice by the time one has; it replaces "La giornata accanto"): a page that begins and ends (`TodayPage.tsx`), on the
-surface and in the serif of the articles. It holds one article large and the others small (`Piece.tsx`), and an end. It gave back
-one highlight until 2026-12-26, when the maintainer found it out of place: it stayed there all day. Highlights come back in the
-memory. It counts nothing. The article is the only large thing: the greeting is
-a quiet line. What explains the choice is in a dialog behind "Why these?" (`Day.tsx`): each of the five with one reason, never
-what waits beyond them.
-A `Piece` shows a source, the minutes, a title and the article's own picture; its actions are in `CardSheet`, behind dots that
-show under the pointer. An article without a picture has only words: nothing is drawn in its place.
-
-An article is read with nothing around (same proposal): the window is one `Sheet` with `whole`, the tools are five at most
-and leave while the page goes down, the rest is in the sheet of the three dots, and what it is about comes after its text.
-Keeping does not leave the article either: once kept, the bookmark opens `KeptMenu.tsx`, a `Popover` on a computer and a
-`Dialog` with `sheet` on a phone (pixari, 2026-12-27: before, it went to the same article in the memory, with fewer actions). A kept article has that one page: opened from
-the memory it lies over it, as from Explore, and the list there has the room to itself. `KeptView` is for what is no article.
-A note is beside its highlight (`layBeside` in `web/src/memory/marks.ts`), in the margin where 16rem are free.
-
-A long text has its contents behind a button among the tools (proposal A of issue #229, chosen by pixari over a column beside the text
-and a list before it; `ContentsMenu.tsx`): a `Popover` on a computer, a `Dialog` with `sheet` on a phone. The tools stay five: Listen
-goes to the sheet of the three dots, there only.
-
-A PDF is read as text, and "Text / Pages" among its tools shows its pages (`PdfPages.tsx`, #222): on `bg-paper`, white in dark
-too, as wide as the text and, larger, as the window; edge to edge on a phone; with one floating pill for the page and the zoom. What
-acts on words (their look, Highlight) is not there. Without text there is no
-switch and the pages open. It was built without a proposal in the workbench, from the issue.
-
-Going back over highlights is "Una seduta" (proposal A of `Proposals/review`, chosen on 2026-12-24;
-`web/src/memory/Sitting.tsx`): the whole window, one highlight at a time, three answers and an end. It never says how many wait or
-how many days were missed.
-
-Who follows nothing sees "Un indirizzo" (proposal A of `Proposals/first-use`, chosen on 2026-12-22, `FirstSource.tsx`) in
-place of the list and the article: one question in the serif, one address to write, and two ways to bring what is read
-elsewhere, an OPML file and the newsletters. The other empty lists keep their message at the top (`EmptyList`).
-
-After the article come only things that are not it: similar articles (`Similar.tsx`) are a band across the page on
-`bg-sunken`, in the app's type and never in the article's serif. The AI's summary (`Summary.tsx`) is light Markdown shown
-by `Markdown`, which draws no links, images or HTML; under a hairline, its toolbar has the two copies on the left and, on
-the right, the links that go along as small pills (`plus` off, `check` on).
-
-The memory's "What do I know about…?" is the dossier (proposal A of `Proposals/ask-memory`, chosen on 2026-12-21,
-`web/src/memory/Dossier.tsx`): the subject large on top, the AI's answer with numbers that match the kept rows (or one
-line that counts what was kept and where), the person's highlights first, then the kept articles and what is new about
-the subject, all as one row pattern under sentence-case group headings. What was kept on
-an article's topic is a neutral well under its facts, with the closest highlight and every close kept article.
-
-Every article is in one place, "Libreria" (proposal A of `Proposals/library`, chosen on 2026-12-27; `web/src/library/`,
-stories in `Library/Libreria`): Later, the memory's first page and what was read were three, and what was read was in
-none. Its parts are Recent, To read, Read, Kept and Never opened, by the day, with one search over all of them. A row
-has the title in the serif it is read in, and at its end where the article is, in words (`StateButton`), which is also
-how it is moved: a menu on a computer, a sheet on a phone, and the same button above the open article. A moved row
-stays where it was, with an undo. The day is not said again under that day. Nothing is counted. Opening is not
-reading: an article is read at its end. The routes are gone (the maintainer no longer liked them): each became a
-collection with an order of its own, whose rows show their number.
-
-Newsletters from the mail are "Chi ti scrive" (proposal A of `Proposals/mail`, chosen on 2026-12-21,
-`web/src/sources/Mail.tsx`, stories in `Sources/Newsletter`): a "Newsletter" tab beside "Un sito" in "Aggiungi una
-fonte"; first the mailbox (address, the server guessed from it, an app password, two promises), then the senders that
-send newsletters as checkable rows, new ones chosen, with the folder they land in. New senders are proposed by one line
-on the Sources page. A letter has no address of its own: the list and the article show a mail icon beside the source
-and no "Open the original".
-
-The statistics are "Il campo" (proposal A of `Proposals/stats`, chosen on 2026-12-21, `web/src/stats`, stories in
-`Stats/Il campo`): every article of the period is a dot, a column is a day (a week or a month over long periods), and
-what was opened and kept is the lit strip at the foot; the three large numbers are its legend. Charts are drawn by hand,
-with one hue for what the person did (`stat-top`, `stat-mid`), grey for what only arrived (`stat-rest`), a tooltip, and
-every number again in a table at the end. An insight has a button only when there is something to do.
-
-That the server has a newer version is said by one notice at the foot of the window (`web/src/update/`), as OpenTodo's.
-What must not be covered, or would be lost by a reload, carries `data-holds-notice`, and the notice waits; on a phone it waits for the open article too. It is neutral, not a warning.
-
-An episode's player lives outside the pages (`web/src/player/`), as proposal A of `Proposals/podcast` ("Sotto la pagina"):
-on a computer one 4rem line under everything, on a phone a pill above the bar at the foot. It sets `--player-room`; what
-is fixed at the foot of the window adds it. The episode's page has the whole player on `bg-sunken`; a list says what is
-left, with headphones. Both use the pieces of `Controls.tsx`. An article said by the device's voice is in the same player:
-headphones among its actions start it, the whole player is under its title while it is there, with the choice of the
-voice, and the paragraph being said has the mark of an episode's.
-
-What the person asks of the AI that chooses their five is "Provala subito" (proposal A of `Proposals/your-words`, picked
-by Claude on 2026-12-24 while the maintainer was away; the others were two lists of wants, and the request on Today):
-`web/src/settings/OwnWords.tsx`, first in Settings › Your five. Three small steps draw where the request is used; one
-field holds it, and a version the AI rewrites lands in that field with a way back, never beside it to only accept; what
-it would choose today is shown before anything is saved. An AI's text that a person will keep follows the same rule.
-
-A video is its still picture until it is pressed (`Video`). While it plays it stays at the top, no taller than about a third of the window,
-so that what is said can be read under it, with the mark of an episode's on the paragraph being said; the tools of the article come back in the room above it. It says neither how to use the times nor
-that a video has no transcript: the guide does.
+That the server has a newer version is said by one notice at the foot of the window (`web/src/update/`), as OpenTodo's. What must
+not be covered, or would be lost by a reload, carries `data-holds-notice`, and the notice waits.
 
 ## Help
 
@@ -212,24 +83,14 @@ first thing may say what the thing is.
 ## Settings
 
 As OpenTodo's (its `SettingsView`, `SettingsSection` and `SettingRow`): a page per section at `/settings/<section>`,
-beside the app's sidebar, with the list of sections as a pane from 1024 px and their home at `/settings`. The settings lie
-over the reader (`Reader` draws them in place of what is beside the sidebar), so leaving them finds it as it was. Going in
-and out slides (`settings/motion.ts`). What an action did (`onNote`) shows for six seconds at the foot of the window and
+beside the app's sidebar, with the list of sections as a pane from 1024 px and their home at `/settings`. What an action did (`onNote`) shows for six seconds at the foot of the window and
 goes with its section. Sections are flat with their rows between hairlines. A setting that applies at
 once is a `Switch`; a choice in a form is a `Select` or an input in a row. Fields that belong together keep a draft
 (`useDraft`) and save from the `SaveBar`, which shows only while something changed. A saved secret is never shown: its
 field says it is saved, typing replaces it, a button removes it. Something that can be checked (a model, an address) has
 a button beside it that tries the values on screen and answers in a `Notice` right there, not after a reload. One file
-per section in `web/src/settings/`. A section starts from what it gives the person, then asks: Listening draws what each
-service does and opens its form on request, Connected apps shows what is connected, then what else can be,
+per section in `web/src/settings/`. A section starts from what it gives the person, then asks: Connected apps shows what is connected, then what else can be,
 and connecting one takes the page until its steps are done.
-
-A rule is built as "Il percorso" (proposal A of `Proposals/rule-builder`, picked on 2026-12-24 while the maintainer was
-away, over a rule written as one large sentence and one made by touching words in real articles;
-`web/src/settings/rules/`, stories in `Settings/Rules`): the article arrives, then one block for each condition, joined by a
-line with the word that joins them, then what is done as rows to turn on. What it would take is beside it, or at the end on a phone,
-where the count stays under the title. The page lists what exists first, with the way to make another at the top; without
-any, it offers four to start from. The builder has an address of its own, so Back returns to the list.
 
 ## Workbench
 
@@ -256,6 +117,3 @@ CI checks every story that is not a proposal, as OpenTodo does:
 - **Tokens.** `web/src/ui/tokens.test.ts` refuses raw colours and palette classes outside `index.css`.
 
 `make ui-check` runs the first two locally (Docker).
-
-A person is drawn by `Face` (`web/src/ui/Face.tsx`, 2026-12-24): their initials or one of five covers in a palette hue, or their
-photo. It is round; a source's initial (`SourceAvatar`) is square, so the two are never mistaken.

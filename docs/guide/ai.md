@@ -4,7 +4,7 @@ People works in full without one. With an AI of your choice it can read, answer 
 
 ## Setting it up
 
-In **Settings › AI** choose a provider: Anthropic, OpenAI, Gemini, any service that speaks OpenAI’s API, or Ollama on your own computer, where nothing leaves home. Write the model and the key, and **Try it**. The key stays on your server, encrypted.
+In **Settings › AI** choose a provider: Anthropic, OpenAI, Gemini, any service that speaks OpenAI’s API, or Ollama on your own computer, where nothing leaves home. Write the model and the key, and **Try it**. The key stays on your server, in a file only the server reads, and is never shown again.
 
 ## What it does
 

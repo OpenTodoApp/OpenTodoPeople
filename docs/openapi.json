@@ -5576,61 +5576,6 @@
         ]
       }
     },
-    "/api/v1/oidc/app": {
-      "post": {
-        "description": "No sign-in needed (a phone app fetches the sign-in it started, before it has a session). Closed on the public demo.",
-        "operationId": "postOidcApp",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "additionalProperties": false,
-                "properties": {
-                  "code": {
-                    "type": "string"
-                  },
-                  "verifier": {
-                    "type": "string"
-                  }
-                },
-                "type": "object"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "204": {
-            "description": "No Content"
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "Bad Request: `sso_stale`"
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "Forbidden: `demo`"
-          }
-        },
-        "security": [],
-        "summary": "Gives a phone app the sign-in it started, once.",
-        "tags": [
-          "Account"
-        ]
-      }
-    },
     "/api/v1/oidc/callback": {
       "get": {
         "description": "No sign-in needed (the provider sends the browser back here). Closed on the public demo.",
@@ -5659,17 +5604,6 @@
           }
         ],
         "responses": {
-          "200": {
-            "content": {
-              "text/html": {
-                "schema": {
-                  "format": "binary",
-                  "type": "string"
-                }
-              }
-            },
-            "description": "OK"
-          },
           "303": {
             "content": {
               "text/html": {
@@ -5694,32 +5628,6 @@
         },
         "security": [],
         "summary": "Where the provider sends the browser back.",
-        "tags": [
-          "Account"
-        ]
-      }
-    },
-    "/api/v1/oidc/confirm": {
-      "post": {
-        "description": "No sign-in needed (the person confirms a phone app's sign-in in a browser that is not signed in). Closed on the public demo.",
-        "operationId": "postOidcConfirm",
-        "responses": {
-          "303": {
-            "description": "See Other"
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "Forbidden: `demo`"
-          }
-        },
-        "security": [],
-        "summary": "Confirms a phone app's sign-in in the browser.",
         "tags": [
           "Account"
         ]
@@ -5941,22 +5849,6 @@
       "get": {
         "description": "No sign-in needed (signing in with the owner's provider starts before anyone is signed in). Closed on the public demo.",
         "operationId": "getOidcStart",
-        "parameters": [
-          {
-            "in": "query",
-            "name": "app_challenge",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "app_state",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
         "responses": {
           "303": {
             "content": {
@@ -5968,16 +5860,6 @@
               }
             },
             "description": "See Other"
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "Bad Request: `unclear`"
           },
           "403": {
             "content": {

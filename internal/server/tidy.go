@@ -5,7 +5,7 @@ import (
 	"strconv"
 )
 
-// Duplicates, and the history of every change with its undo (OpenSpec: tidying).
+// Duplicates, and the history of every change with its undo (OpenSpec: tidy).
 func (s *Server) tidyRoutes() {
 	s.handle("GET /api/v1/tidy", signedIn, s.tidy)
 	s.handle("POST /api/v1/tidy/apart", signedIn, s.apart)

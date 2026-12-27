@@ -2,7 +2,6 @@ package server
 
 import (
 	"fmt"
-	"net/http"
 	"strconv"
 	"strings"
 
@@ -124,9 +123,4 @@ func nonNil[T any](l []T) []T {
 		return []T{}
 	}
 	return l
-}
-
-// italian says whether a request comes from someone who reads Italian, for the few words the server writes itself.
-func italian(r *http.Request) bool {
-	return strings.HasPrefix(strings.ToLower(r.Header.Get("Accept-Language")), "it")
 }

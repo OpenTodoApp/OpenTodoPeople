@@ -451,7 +451,7 @@ func TestSearch(t *testing.T) {
 func TestPairsAndMerge(t *testing.T) {
 	ctx := t.Context()
 	s := open(t)
-	a := s.person(t, PersonEdit{Name: new("Marta Bianchi"), Place: new("Rome"), Birthday: new("1986-04-12"), Ways: &[]Way{{Kind: "phone", Value: "+39 333 123 4567"}}})
+	a := s.person(t, PersonEdit{Name: new("Marta Bianchi"), Place: new("Rome"), About: new("Plays the oboe"), Birthday: new("1986-04-12"), Ways: &[]Way{{Kind: "phone", Value: "+39 333 123 4567"}}})
 	b := s.person(t, PersonEdit{Name: new("Bianchi Marta"), Place: new("Milan"), Work: new("Acme"), Birthday: new("--04-12"), Ways: &[]Way{{Kind: "phone", Value: "3331234567"}, {Kind: "email", Value: "m@example.com"}}})
 	c := s.person(t, PersonEdit{Name: new("M. B."), Ways: &[]Way{{Kind: "email", Value: "M@example.com"}}})
 	s.moment(t, today, "both", a, b)
@@ -471,7 +471,7 @@ func TestPairsAndMerge(t *testing.T) {
 		t.Fatalf("%+v", pairs)
 	}
 	d := must[*Dossier](t)(s.Dossier(ctx, a))
-	if d.Place != "Rome" || d.Work != "Acme" || len(d.Ways) != 2 || len(d.Dates) != 1 || len(d.Ties) != 1 || d.Nickname != "" {
+	if d.Place != "Rome" || d.Work != "Acme" || d.About != "Plays the oboe\n\nMilan" || len(d.Ways) != 2 || len(d.Dates) != 1 || len(d.Ties) != 1 || d.Nickname != "" {
 		t.Errorf("%+v", d)
 	}
 	if m, _, err := s.Moments(ctx, MomentFilter{Person: a}); err != nil || len(m) != 2 {

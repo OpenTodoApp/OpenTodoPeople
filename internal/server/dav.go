@@ -48,7 +48,7 @@ func forContacts(r *http.Request) bool {
 	return r.URL.Path == davFound || strings.HasPrefix(r.URL.Path, davRoot)
 }
 
-var errAppPassword = &failure{http.StatusUnauthorized, "app_password", "Sign in with an app password, made in Settings › Contacts on your phone."}
+var errAppPassword = &failure{http.StatusUnauthorized, "app_password", "Sign in with an app password, made in Settings › Connected apps, under Contacts."}
 
 // appVisitor is who calls the routes of contacts apps. It looks at nothing but the app password; the name does not matter,
 // because there is one person here.

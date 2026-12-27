@@ -1,17 +1,17 @@
 ---
 name: ui
-description: The loop for any change a person sees in Read's web app (web/src/reader, web/src/settings, web/src/ui, index.css, words): read the rules, look at OpenTodo's code for the same thing, run the app with data, look at the screens at 1280 and 390 px in light and dark, get an independent review, and run the UI gates. Use it when designing, building, fixing or reviewing a screen, and when asked to run, screenshot or judge the interface.
+description: The loop for any change a person sees in the web app (web/src/today, web/src/people, web/src/settings, web/src/ui, index.css, i18n): read the rules, look at OpenTodo's code for the same thing, run the app with data, look at the screens at 1280 and 390 px in light and dark, get an independent review, and run the UI gates. Use it when designing, building, fixing or reviewing a screen, and when asked to run, screenshot or judge the interface.
 ---
 
 # The UI loop
 
 The bar: as good as OpenTodo, which aims at Linear and Apple Notes. Simple purpose, simple design. Cut taglines, helper
-text and secondary labels; if a screen needs them to make sense, fix the layout. Read is a system to fetch, analyse and
-organise, and to read: the screens show that, not only a pretty page.
+text and secondary labels; if a screen needs them to make sense, fix the layout. These are friends, not
+leads: no scores, no red, no counts of what was not done.
 
 ## 1. Know the rules, and copy OpenTodo
 
-- `docs/design-system.md`: tokens, primitives, the frame (sidebar), the reader, the edition, the settings, the gates.
+- `docs/design-system.md`: tokens, primitives, the frame, the screens, the settings, the gates.
 - The OpenSpec spec of the screen (`openspec/specs/<capability>/spec.md`) is its behaviour contract.
 - For anything OpenTodo already has (a sidebar, settings, a dialog, a row, an empty state), read its code
   (`web/src/ui/`, `web/src/ui/patterns/`, `web/src/app/` in OpenTodo) and port it into `web/src/ui/`. Never redraw it
@@ -23,7 +23,7 @@ organise, and to read: the screens show that, not only a pretty page.
 A new screen or pattern, or a new layout for one, is drawn first:
 
 1. Each alternative is a story in `web/src/proposals/<change>.stories.tsx` (title `Proposals/<change>`), with primitives
-   and the fixture data of `api-fixtures.ts`.
+   and the the fixture people of `web/src/app/testServer.ts`.
 2. `make proposal-shots NAME=<change>` writes them at 1280 and 390 px, light and dark, to `shots/proposals/<change>/`.
    Look at each, fix what breaks a rule, and show them to the maintainer, one option per story. Wait for the choice.
 3. Record the choice in `docs/design-system.md`. A small fix (a label, an alignment) skips this: before and after shots

@@ -71,8 +71,6 @@ type Provider struct {
 	now    func() time.Time
 	states *stateCodec
 
-	handoffs handoffs
-
 	mu        sync.Mutex
 	meta      *Metadata
 	metaAt    time.Time
@@ -83,7 +81,7 @@ type Provider struct {
 
 // New is a provider asked through client (outbound.ForSignIn). Nothing is asked before someone signs in.
 func New(c Config, client *http.Client, now func() time.Time) *Provider {
-	return &Provider{Config: c, client: client, now: now, states: newStateCodec(now), handoffs: handoffs{now: now}}
+	return &Provider{Config: c, client: client, now: now, states: newStateCodec(now)}
 }
 
 // Begin starts a sign-in: the address to send the browser to, and the cookie that must come back with it. flow says what

@@ -42,8 +42,6 @@ var apiDocs = map[string]apiDoc{
 	"POST /api/v1/demo":                     {"Account", "Gives a visitor of the public demo a server of their own for a day, with made-up people."},
 	"GET /api/v1/oidc/start":                {"Account", "Sends the browser to the owner's OpenID Connect provider."},
 	"GET /api/v1/oidc/callback":             {"Account", "Where the provider sends the browser back."},
-	"POST /api/v1/oidc/confirm":             {"Account", "Confirms a phone app's sign-in in the browser."},
-	"POST /api/v1/oidc/app":                 {"Account", "Gives a phone app the sign-in it started, once."},
 	"POST /api/v1/oidc/connect":             {"Account", "Starts connecting the provider to the account, with the password."},
 	"POST /api/v1/oidc/disconnect":          {"Account", "Disconnects the provider."},
 	"PATCH /api/v1/me":                      {"Account", "Changes the owner's name."},
