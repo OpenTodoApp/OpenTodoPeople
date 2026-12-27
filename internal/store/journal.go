@@ -345,6 +345,7 @@ const HistoryLasts = 30 * 24 * time.Hour
 
 // History lists the changes, newest first; of one person, or of all when person is 0; before an id, when it is not 0.
 func (s *Store) History(ctx context.Context, person, before int64, most int) ([]Line, error) {
+	// #nosec G202 -- visible is one of two fixed texts
 	rows, err := s.rd.QueryContext(ctx, `SELECT c.id, c.at, c.by, c.what, c.label, c.people, c.undone > 0 FROM changes c
 		WHERE (?1 = 0 OR EXISTS (SELECT 1 FROM json_each(c.people) WHERE value = ?1)) AND (?2 = 0 OR c.id < ?2)`+visible(ctx, "c")+`
 		ORDER BY c.id DESC LIMIT ?3`, person, before, most)
@@ -395,6 +396,7 @@ func (s *Store) Undo(ctx context.Context, id int64, now time.Time) (int64, error
 	err := s.inTx(ctx, func(tx *sql.Tx) error {
 		var raw, label string
 		var undone int64
+		// #nosec G202 -- visible is one of two fixed texts
 		err := tx.QueryRowContext(ctx, "SELECT c.rows, c.label, c.undone FROM changes c WHERE c.id = ?"+visible(ctx, "c"), id).Scan(&raw, &label, &undone)
 		if errors.Is(err, sql.ErrNoRows) {
 			return ErrNotFound

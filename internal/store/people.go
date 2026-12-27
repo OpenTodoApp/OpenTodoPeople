@@ -264,7 +264,7 @@ func (c *Change) addPerson(e PersonEdit, uid string) (int64, error) {
 func hueOf(name string) string {
 	h := fnv.New32a()
 	_, _ = h.Write([]byte(name))
-	return Hues[1+int(h.Sum32()%uint32(len(Hues)-1))]
+	return Hues[1+int(h.Sum32()%uint32(len(Hues)-1))] // #nosec G115 -- the length of a short fixed list
 }
 
 func deref(s *string) string {
@@ -299,6 +299,7 @@ func (c *Change) editPerson(id int64, e PersonEdit) error {
 
 // see is a person's name, or ErrNotFound when whoever acts cannot see them.
 func (c *Change) see(id int64) (name string, err error) {
+	// #nosec G202 -- visible is one of two fixed texts
 	err = c.tx.QueryRowContext(c.ctx, "SELECT p.name FROM people p WHERE p.id = ?"+visible(c.ctx, "p"), id).Scan(&name)
 	if errors.Is(err, sql.ErrNoRows) {
 		return "", ErrNotFound

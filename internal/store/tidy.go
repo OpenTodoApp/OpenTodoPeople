@@ -281,6 +281,7 @@ func (c *Change) keepPhoto(kind string, data []byte) (string, error) {
 
 // Photo reads a photo, when someone whoever acts can see has it.
 func (s *Store) Photo(ctx context.Context, h string) (kind string, data []byte, err error) {
+	// #nosec G202 -- visible is one of two fixed texts
 	err = s.rd.QueryRowContext(ctx, "SELECT f.type, f.data FROM photos f WHERE f.hash = ? AND EXISTS (SELECT 1 FROM people p WHERE p.photo = f.hash"+visible(ctx, "p")+")", h).Scan(&kind, &data)
 	if errors.Is(err, sql.ErrNoRows) {
 		err = ErrNotFound

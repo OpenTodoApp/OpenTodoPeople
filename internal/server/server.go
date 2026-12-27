@@ -509,9 +509,9 @@ func (s *Server) app(w http.ResponseWriter, r *http.Request, _ *visitor) error {
 			return err
 		}
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		_, err = w.Write(page)
+		_, err = w.Write(page) // #nosec G705 -- the page built into the binary, never what was asked
 		return err
 	}
-	http.ServeFileFS(w, r, s.App, name)
+	http.ServeFileFS(w, r, s.App, name) // #nosec G703 -- a cleaned name inside the files built into the binary
 	return nil
 }

@@ -177,6 +177,7 @@ func visibleMoment(ctx context.Context) string {
 
 func (c *Change) seeMoment(id int64) error {
 	var names sql.NullString
+	// #nosec G202 -- visible is one of two fixed texts
 	err := c.tx.QueryRowContext(c.ctx, `SELECT (SELECT group_concat(name, ', ') FROM (SELECT p.name FROM moment_people x JOIN people p ON p.id = x.person_id WHERE x.moment_id = m.id ORDER BY x.id))
 		FROM moments m WHERE m.id = ?`+visibleMoment(c.ctx), id).Scan(&names)
 	if errors.Is(err, sql.ErrNoRows) {
