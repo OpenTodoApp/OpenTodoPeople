@@ -1,16 +1,16 @@
 package main
 
 import (
-	"context"
 	"fmt"
-	"io"
-	"strings"
 	"time"
-	"unicode"
 )
 
-// showHealth prints how the server is, what is wrong first.
-func showHealth(ctx context.Context, c *client, out io.Writer) error {
+// health prints how the server is, what is wrong first.
+func health(c *command) error {
+	if _, err := c.flags(nil); err != nil {
+		return err
+	}
+	out := c.out
 	var h struct {
 		Version       string
 		UptimeSeconds int64
@@ -23,23 +23,10 @@ func showHealth(ctx context.Context, c *client, out io.Writer) error {
 		}
 		Database struct {
 			Bytes, WALBytes int64
-			Articles, Kept  int
+			People, Moments int
 		}
 		DiskFreeBytes *uint64
-		Sources       struct {
-			All, Failing, Due int
-			LagSeconds        int64
-			Troubled          []struct {
-				ID, Name, Error string
-				Failures        int
-			}
-		}
-		Search []struct {
-			Index          string
-			Items, Vectors int
-			Bytes          int64
-		}
-		Jobs []struct {
+		Jobs          []struct {
 			Name        string
 			Runs        int
 			Failures    int
@@ -49,7 +36,7 @@ func showHealth(ctx context.Context, c *client, out io.Writer) error {
 		}
 		MemoryBytes int64
 	}
-	if err := c.call(ctx, "GET", "/api/v1/health", nil, &h); err != nil {
+	if printed, err := c.ask("GET", "/health", nil, &h); err != nil || printed {
 		return err
 	}
 	state := "ready"
@@ -64,21 +51,11 @@ func showHealth(ctx context.Context, c *client, out io.Writer) error {
 	mb := func(n int64) string { return fmt.Sprintf("%.1f MB", float64(n)/(1<<20)) }
 	fmt.Fprintf(out, "%s: version %s, up %s, %s of memory\n", state, h.Version, (time.Duration(h.UptimeSeconds) * time.Second).String(), mb(h.MemoryBytes))
 	fmt.Fprintf(out, "requests: %d, %d failed; half within %.0f ms, 95%% within %.0f ms\n", h.Requests.Count, h.Requests.Failed, h.Requests.MedianMS, h.Requests.P95MS)
-	fmt.Fprintf(out, "database: %s (log %s), %d articles, %d kept", mb(h.Database.Bytes), mb(h.Database.WALBytes), h.Database.Articles, h.Database.Kept)
+	fmt.Fprintf(out, "database: %s (log %s), %d people, %d moments", mb(h.Database.Bytes), mb(h.Database.WALBytes), h.Database.People, h.Database.Moments)
 	if h.DiskFreeBytes != nil {
 		fmt.Fprintf(out, "; %.1f GB free on the disk", float64(*h.DiskFreeBytes)/(1<<30))
 	}
-	fmt.Fprintf(out, "\nsources: %d, %d failing, %d due", h.Sources.All, h.Sources.Failing, h.Sources.Due)
-	if h.Sources.LagSeconds > 60 {
-		fmt.Fprintf(out, ", the first for %s", time.Duration(h.Sources.LagSeconds)*time.Second)
-	}
 	fmt.Fprintln(out)
-	for _, s := range h.Sources.Troubled {
-		fmt.Fprintf(out, "  %s  %s: %s (%d times)\n", s.ID, oneLine(s.Name), oneLine(s.Error), s.Failures)
-	}
-	for _, i := range h.Search {
-		fmt.Fprintf(out, "search, %s: %d in %d vectors, %s\n", i.Index, i.Items, i.Vectors, mb(i.Bytes))
-	}
 	fmt.Fprintln(out, "jobs:")
 	for _, j := range h.Jobs {
 		last := "not yet"
@@ -92,9 +69,4 @@ func showHealth(ctx context.Context, c *client, out io.Writer) error {
 		fmt.Fprintln(out)
 	}
 	return nil
-}
-
-// oneLine keeps a source's own words on one line of the terminal, without control characters.
-func oneLine(s string) string {
-	return strings.Join(strings.FieldsFunc(s, func(r rune) bool { return unicode.IsSpace(r) || unicode.IsControl(r) }), " ")
 }

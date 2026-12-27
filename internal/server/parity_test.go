@@ -154,10 +154,9 @@ func TestEveryFeatureHasEveryWay(t *testing.T) {
 		t.Fatal(err)
 	}
 	commands := map[string]bool{}
-	for _, m := range regexp.MustCompile(`(?m)^\tcase ((?:"[a-z]+",? ?)+):`).FindAllStringSubmatch(string(otpe), -1) {
-		for _, c := range regexp.MustCompile(`"([a-z]+)"`).FindAllStringSubmatch(m[1], -1) {
-			commands[c[1]] = true
-		}
+	_, table, _ := strings.Cut(string(otpe), "func commands()")
+	for _, m := range regexp.MustCompile(`"([a-z]+)": [a-zA-Z]+,`).FindAllStringSubmatch(table, -1) {
+		commands[m[1]] = true
 	}
 	var gaps []string
 	seen := map[string]bool{}

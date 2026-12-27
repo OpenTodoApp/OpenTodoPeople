@@ -2,11 +2,9 @@ package main
 
 import (
 	"cmp"
-	"context"
 	"encoding/json"
-	"errors"
+	"flag"
 	"fmt"
-	"io"
 	"os"
 	"slices"
 	"strings"
@@ -15,8 +13,6 @@ import (
 
 type look struct {
 	Mode, Light, Dark, Accent string
-	SidebarFolders            bool
-	FiveAtATime, Suggestions  bool
 	Themes                    []struct{ ID, Name, Author, Kind string }
 }
 
@@ -30,23 +26,21 @@ func (l look) find(id string) (full, side string, err error) {
 	return "", "", fmt.Errorf("no theme %q: otpe theme lists them", id)
 }
 
-// theme shows how Read looks, or changes it: each word is a mode, a theme, or an
-// accent: #rrggbb, or "accent" for the theme's own. switches are what else is shown, on or off by the name the API has;
-// an empty one stays as it is.
-func theme(ctx context.Context, c *client, words []string, file, rm string, switches map[string]string, asJSON bool, out io.Writer) error {
+// theme shows how the app looks, or changes it: each word is a mode, a theme, or an accent: #rrggbb, or "accent" for the
+// theme's own.
+func theme(c *command) error {
+	var file, rm string
+	words, err := c.flags(func(fs *flag.FlagSet) {
+		fs.StringVar(&file, "file", "", "")
+		fs.StringVar(&rm, "rm", "", "")
+	})
+	if err != nil {
+		return err
+	}
+	ctx, out := c.ctx, c.out
 	const path = "/api/v1/appearance"
 	var raw json.RawMessage
-	var err error
 	change := map[string]any{}
-	for name, v := range switches {
-		switch v {
-		case "":
-		case "on", "off":
-			change[name] = v == "on"
-		default:
-			return errors.New("otpe theme: -folders, -five and -suggest are on or off")
-		}
-	}
 	switch {
 	case file != "":
 		var doc []byte
@@ -69,7 +63,7 @@ func theme(ctx context.Context, c *client, words []string, file, rm string, swit
 	if err := json.Unmarshal(raw, &l); err != nil {
 		return err
 	}
-	if len(words) > 0 || len(change) > 0 {
+	if len(words) > 0 {
 		for _, w := range words {
 			if slices.Contains([]string{"system", "light", "dark"}, w) {
 				change["mode"] = w
@@ -92,13 +86,11 @@ func theme(ctx context.Context, c *client, words []string, file, rm string, swit
 			return err
 		}
 	}
-	if asJSON {
+	if c.json {
 		_, err := fmt.Fprintf(out, "%s\n", raw)
 		return err
 	}
-	onOff := map[bool]string{true: "on", false: "off"}
-	fmt.Fprintf(out, "Mode: %s\nAccent: %s\nFolders in the sidebar: %s\nFive at a time: %s\nSuggestions: %s\n\n", l.Mode, cmp.Or(l.Accent, "the theme's"),
-		onOff[l.SidebarFolders], onOff[l.FiveAtATime], onOff[l.Suggestions])
+	fmt.Fprintf(out, "Mode: %s\nAccent: %s\n\n", l.Mode, cmp.Or(l.Accent, "the theme's"))
 	w := tabwriter.NewWriter(out, 0, 0, 2, ' ', 0)
 	for _, t := range l.Themes {
 		used := ""
