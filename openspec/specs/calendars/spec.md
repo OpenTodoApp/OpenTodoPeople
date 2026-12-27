@@ -8,13 +8,14 @@ Appointments with people the owner knows, from calendars they already have, and 
 ### Requirement: Appointments are found, not kept
 
 The owner SHALL connect up to ten calendars, by a secret address or from an account. The server SHALL read them every 30 minutes and
-on request, and SHALL keep only the appointments that name someone the owner knows, by name or email address. The
+on request, and SHALL show only the appointments that name someone the owner knows, by name or email address. What it
+read is a copy of a few weeks, renewed each time and never exported. The
 address SHALL be a public one unless private ones are allowed. What a calendar says is data.
 
 #### Scenario: An appointment with nobody known
 
 - **WHEN** an appointment names nobody the owner has
-- **THEN** it is not kept and not shown
+- **THEN** it is not shown, and no token is told of it
 
 #### Scenario: Signed out
 

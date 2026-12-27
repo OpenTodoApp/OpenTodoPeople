@@ -265,4 +265,6 @@ var migrations = []string{
 	 ALTER TABLE books ADD COLUMN choose INTEGER NOT NULL DEFAULT 0; -- only the cards the owner chose are read
 	 ALTER TABLE books ADD COLUMN chosen TEXT NOT NULL DEFAULT '[]'; -- their addresses
 	 ALTER TABLE calendars ADD COLUMN login TEXT NOT NULL DEFAULT ''; -- of a CalDAV account; its password is with the secrets`,
+	`ALTER TABLE events ADD COLUMN names TEXT NOT NULL DEFAULT '{}'; -- of its guests, by address
+	 CREATE TABLE passed (email TEXT PRIMARY KEY) STRICT, WITHOUT ROWID; -- in the calendar, and not to be proposed`,
 }

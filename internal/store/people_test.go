@@ -572,3 +572,60 @@ func TestImportOnlyAdds(t *testing.T) {
 		t.Error("one Undo does not take the import back")
 	}
 }
+
+func TestWhomToKeepClose(t *testing.T) {
+	ctx := t.Context()
+	s := open(t)
+	friends, _, err := s.AddCircle(ctx, CircleEdit{Name: new("Friends")}, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.person(t, PersonEdit{Name: new("Ada Placed"), Circles: &[]int64{friends}})
+	s.person(t, PersonEdit{Name: new("Bea Kept"), Rhythm: new(0)})
+	s.person(t, PersonEdit{Name: new("Cal Gone"), Archived: new(true)})
+	s.person(t, PersonEdit{Name: new("Dan Nothing")})
+	s.person(t, PersonEdit{Name: new("Eve Number"), Ways: &[]Way{{Kind: "phone", Value: "1"}}})
+	fay := s.person(t, PersonEdit{Name: new("Fay Met"), Ways: &[]Way{{Kind: "email", Value: "fay@example.org"}}})
+	s.person(t, PersonEdit{Name: new("Gus Hidden"), Private: new(true)})
+	crowd := []string{"a@x.org", "b@x.org", "c@x.org", "d@x.org", "e@x.org", "f@x.org", "g@x.org", "h@x.org", "i@x.org"}
+	if err := s.SaveEvents(ctx, "cal", "2026-12-01", "2027-01-31", []Event{
+		{UID: "1", Day: "2026-12-30", Title: "Tea", Emails: []string{"fay@example.org", "Hal.Known@example.org", "noreply@example.org"}, Names: map[string]string{"hal.known@example.org": "Hal"}},
+		{UID: "2", Day: "2026-12-20", Title: "Walk", Emails: []string{"hal.known@example.org", "ivy.lane+cal@example.org"}},
+		{UID: "3", Day: "2026-12-20", Title: "Town hall", Emails: crowd},
+	}, now); err != nil {
+		t.Fatal(err)
+	}
+	called := func(ctx context.Context) string {
+		list, all, err := s.LoosePeople(ctx, today, 50)
+		if err != nil || all != len(list) {
+			t.Fatal(err, all)
+		}
+		var names []string
+		for _, l := range list {
+			names = append(names, l.Name)
+		}
+		return strings.Join(names, ",")
+	}
+	if got := called(ctx); got != "Fay Met,Eve Number,Dan Nothing,Gus Hidden" {
+		t.Errorf("the owner: %s", got)
+	}
+	if got := called(As(ctx, Actor{Outside: true})); strings.Contains(got, "Gus") {
+		t.Errorf("an outsider: %s", got)
+	}
+	if list, _, _ := s.LoosePeople(ctx, today, 1); list[0].ID != fay || list[0].Next == nil || list[0].Next.Title != "Tea" {
+		t.Errorf("%+v", list)
+	}
+	got := must[[]Stranger](t)(s.Strangers(ctx, today))
+	if len(got) != 2 || got[0].Name != "Hal" || got[0].Times != 2 || got[1].Name != "Ivy Lane" {
+		t.Errorf("strangers: %+v", got)
+	}
+	if got := must[[]Stranger](t)(s.Strangers(As(ctx, Actor{Outside: true}), today)); len(got) != 0 {
+		t.Errorf("an outsider sees who is in the calendar: %+v", got)
+	}
+	if err := s.PassStranger(ctx, "Hal.Known@example.org"); err != nil {
+		t.Fatal(err)
+	}
+	if got := must[[]Stranger](t)(s.Strangers(ctx, today)); len(got) != 1 {
+		t.Errorf("proposed again: %+v", got)
+	}
+}

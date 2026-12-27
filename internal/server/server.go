@@ -492,7 +492,7 @@ func (s *Server) app(w http.ResponseWriter, r *http.Request, _ *visitor) error {
 	// The app's own addresses are its page: /share is where the phone's share menu sends a text (the manifest's share
 	// target), /theme where a theme link opens.
 	switch top, _, _ := strings.Cut(name, "/"); top {
-	case "", "people", "circles", "orbit", "places", "promises", "search", "tidy", "add", "share", "settings", "theme":
+	case "", "people", "circles", "orbit", "places", "promises", "search", "tidy", "close", "add", "share", "settings", "theme":
 		name = "index.html"
 	}
 	info, err := fs.Stat(s.App, name)

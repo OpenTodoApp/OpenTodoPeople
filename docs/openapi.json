@@ -7895,6 +7895,148 @@
         ]
       }
     },
+    "/api/v1/people/loose": {
+      "get": {
+        "description": "Signed in, with a session or a token.",
+        "operationId": "getPeopleLoose",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "all": {
+                      "type": "integer"
+                    },
+                    "people": {
+                      "items": {
+                        "properties": {
+                          "circles": {
+                            "items": {},
+                            "type": "array"
+                          },
+                          "created": {
+                            "format": "date-time",
+                            "type": "string"
+                          },
+                          "every": {
+                            "type": "integer"
+                          },
+                          "hue": {
+                            "type": "string"
+                          },
+                          "id": {
+                            "type": "integer"
+                          },
+                          "interests": {
+                            "items": {},
+                            "type": "array"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "next": {
+                            "properties": {
+                              "day": {
+                                "type": "string"
+                              },
+                              "id": {
+                                "type": "integer"
+                              },
+                              "source": {
+                                "type": "string"
+                              },
+                              "title": {
+                                "type": "string"
+                              },
+                              "with": {
+                                "items": {
+                                  "properties": {
+                                    "hue": {
+                                      "type": "string"
+                                    },
+                                    "id": {
+                                      "type": "integer"
+                                    },
+                                    "name": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "hue",
+                                    "id",
+                                    "name"
+                                  ],
+                                  "type": "object"
+                                },
+                                "type": "array"
+                              }
+                            },
+                            "required": [
+                              "day",
+                              "id",
+                              "source",
+                              "title",
+                              "with"
+                            ],
+                            "type": "object"
+                          },
+                          "rhythm": {
+                            "type": "null"
+                          },
+                          "times": {
+                            "type": "integer"
+                          },
+                          "updated": {
+                            "format": "date-time",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "circles",
+                          "created",
+                          "every",
+                          "hue",
+                          "id",
+                          "interests",
+                          "name",
+                          "next",
+                          "rhythm",
+                          "times",
+                          "updated"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "all",
+                    "people"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unauthorized: `signed_out`"
+          }
+        },
+        "summary": "Who is in no circle and has no rhythm, whom the owner meets or knows most about first, with an appointment around these days. `all` is how many there are.",
+        "tags": [
+          "People"
+        ]
+      }
+    },
     "/api/v1/people/many": {
       "post": {
         "description": "Signed in, with a session or a token.",
@@ -10567,6 +10709,154 @@
         "summary": "Whether this server is a demo and waits for its owner, how it can be signed in to and, when signed in, its version and who the owner is.",
         "tags": [
           "Server"
+        ]
+      }
+    },
+    "/api/v1/strangers": {
+      "get": {
+        "description": "Signed in, with a session or a token. A person in the app, not a token.",
+        "operationId": "getStrangers",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "strangers": {
+                      "items": {
+                        "properties": {
+                          "day": {
+                            "type": "string"
+                          },
+                          "email": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "times": {
+                            "type": "integer"
+                          },
+                          "title": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "day",
+                          "email",
+                          "name",
+                          "times",
+                          "title"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "strangers"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unauthorized: `signed_out`"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Forbidden: `humans_only`"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "Guests of the owner's appointments who are not in People.",
+        "tags": [
+          "People"
+        ]
+      }
+    },
+    "/api/v1/strangers/pass": {
+      "post": {
+        "description": "Signed in, with a session or a token. A person in the app, not a token.",
+        "operationId": "postStrangersPass",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "email": {
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Bad Request: `invalid`"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unauthorized: `signed_out`"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Forbidden: `humans_only`"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "Stops proposing one of them, by address.",
+        "tags": [
+          "People"
         ]
       }
     },

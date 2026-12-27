@@ -77,7 +77,7 @@ export function CirclesPage({ onMenu }: { onMenu: () => void }) {
 }
 
 /** Three circles most people have, to begin with one touch. */
-function Starters() {
+export function Starters() {
   const { words, act } = useApp()
   const [busy, setBusy] = useState(false)
   async function make() {

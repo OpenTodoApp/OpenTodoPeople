@@ -271,6 +271,8 @@ func (s *Store) ClosePick(ctx context.Context, task string) error {
 type Event struct {
 	UID, Day, Time, Title, Place string
 	Emails                       []string
+	// Names are those of its guests, by address, where the calendar says them.
+	Names map[string]string
 }
 
 // SaveEvents replaces what a source has between two days. What the owner said about an event stays.
@@ -279,9 +281,13 @@ func (s *Store) SaveEvents(ctx context.Context, source, from, to string, events 
 		seen := now.UnixNano()
 		for _, e := range events {
 			emails, _ := json.Marshal(orEmpty(e.Emails))
-			if _, err := tx.ExecContext(ctx, `INSERT INTO events (source, uid, day, time, title, place, emails, seen) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-				ON CONFLICT (source, uid, day) DO UPDATE SET time = excluded.time, title = excluded.title, place = excluded.place, emails = excluded.emails, seen = excluded.seen`,
-				source, clip(e.UID, 500), e.Day, e.Time, clip(e.Title, maxLine), clip(e.Place, maxLine), string(emails), seen); err != nil {
+			if e.Names == nil {
+				e.Names = map[string]string{}
+			}
+			called, _ := json.Marshal(e.Names)
+			if _, err := tx.ExecContext(ctx, `INSERT INTO events (source, uid, day, time, title, place, emails, names, seen) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+				ON CONFLICT (source, uid, day) DO UPDATE SET time = excluded.time, title = excluded.title, place = excluded.place, emails = excluded.emails, names = excluded.names, seen = excluded.seen`,
+				source, clip(e.UID, 500), e.Day, e.Time, clip(e.Title, maxLine), clip(e.Place, maxLine), string(emails), string(called), seen); err != nil {
 				return err
 			}
 		}

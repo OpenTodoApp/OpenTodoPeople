@@ -11,6 +11,7 @@ export const PAGES = [
   'promises',
   'search',
   'tidy',
+  'close',
   'settings',
 ] as const
 export type PageId = (typeof PAGES)[number]

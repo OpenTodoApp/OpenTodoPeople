@@ -33,6 +33,9 @@ export function TodayPage({ onMenu }: { onMenu: () => void }) {
               <Button size="lg" onClick={() => go('/settings/data')}>
                 <Icon name="upload" /> {words.welcome.import}
               </Button>
+              <Button size="lg" onClick={() => go('/settings/contacts')}>
+                <Icon name="users" /> {words.welcome.book}
+              </Button>
             </>
           }
         />

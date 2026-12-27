@@ -13,6 +13,8 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+
+	"github.com/OpenTodoApp/OpenTodoPeople/internal/store"
 	"time"
 )
 
@@ -621,4 +623,26 @@ func TestCalendarAccount(t *testing.T) {
 	b.must(404, "POST", "/api/v1/plans", map[string]any{"people": []any{999}, "title": "x", "day": "2027-01-03"})
 	b.must(400, "POST", "/api/v1/plans", map[string]any{"title": "x", "day": "soon"})
 	b.must(204, "DELETE", "/api/v1/calendars/"+id, nil)
+}
+
+// Who is in the calendar and not in People is proposed to the owner, and to nobody else.
+func TestWhomToKeepClose(t *testing.T) {
+	s, b := owned(t)
+	b.add("/api/v1/people", map[string]any{"name": "Marta Ferri"})
+	if err := s.Store.SaveEvents(t.Context(), "test", "2026-12-01", "2027-02-01", []store.Event{{UID: "1", Day: "2026-12-20", Title: "Coffee with Marta Ferri", Emails: []string{"zoe@example.org"}}}, s.Now()); err != nil {
+		t.Fatal(err)
+	}
+	loose := b.must(200, "GET", "/api/v1/people/loose", nil)
+	if loose["all"] != json.Number("1") && loose["all"] != 1.0 || at(loose, "people", 0, "next", "title") != "Coffee with Marta Ferri" {
+		t.Errorf("%v", loose)
+	}
+	if list := b.must(200, "GET", "/api/v1/strangers", nil); at(list, "strangers", 0, "name") != "Zoe" {
+		t.Errorf("%v", list)
+	}
+	agentOf(b).must(403, "GET", "/api/v1/strangers", nil)
+	b.must(400, "POST", "/api/v1/strangers/pass", map[string]any{"email": "zoe"})
+	b.must(204, "POST", "/api/v1/strangers/pass", map[string]any{"email": "zoe@example.org"})
+	if list := b.must(200, "GET", "/api/v1/strangers", nil); count(list["strangers"]) != 0 {
+		t.Errorf("%v", list)
+	}
 }

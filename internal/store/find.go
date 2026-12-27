@@ -369,6 +369,8 @@ func passes(d Dossier, f Filter, circle map[int64]string, fields []Field, met ma
 		switch v {
 		case "starred", "preferito":
 			return d.Starred
+		case "loose", "libero": // in no circle and with no rhythm
+			return d.loose()
 		case "private", "privato":
 			return d.Private
 		case "archived", "archiviato":

@@ -17,6 +17,10 @@ func (s *Server) peopleRoutes() {
 	s.handle("GET /api/v1/people", signedIn, s.people)
 	s.handle("POST /api/v1/people", signedIn, s.addPerson)
 	s.handle("POST /api/v1/people/many", signedIn, s.changeMany)
+	s.handle("GET /api/v1/people/loose", signedIn, s.loose)
+	// Whom the calendar knows is nobody of People's yet: only the owner sees them.
+	s.handle("GET /api/v1/strangers", signedIn.humansOnly(), s.strangers)
+	s.handle("POST /api/v1/strangers/pass", signedIn.humansOnly(), s.passStranger)
 	s.handle("GET /api/v1/people/{id}", signedIn, s.person)
 	s.handle("PATCH /api/v1/people/{id}", signedIn, s.editPerson)
 	s.handle("DELETE /api/v1/people/{id}", signedIn, s.removePerson)
@@ -41,6 +45,43 @@ func (s *Server) peopleRoutes() {
 	s.handle("POST /api/v1/fields", signedIn, adding(s, s.Store.AddField))
 	s.handle("PATCH /api/v1/fields/{id}", signedIn, editing(s, s.Store.EditField))
 	s.handle("DELETE /api/v1/fields/{id}", signedIn, removing(s, s.Store.RemoveField))
+}
+
+// loose lists who is in no circle and has no rhythm, to choose whom to keep close.
+func (s *Server) loose(w http.ResponseWriter, r *http.Request, _ *visitor) error {
+	most, err := number(r, "limit", 20, 1, 200)
+	if err != nil {
+		return err
+	}
+	list, all, err := s.Store.LoosePeople(r.Context(), s.today(r.Context()), most)
+	if err != nil {
+		return err
+	}
+	s.answer(w, http.StatusOK, map[string]any{"people": list, "all": all})
+	return nil
+}
+
+func (s *Server) strangers(w http.ResponseWriter, r *http.Request, _ *visitor) error {
+	list, err := s.Store.Strangers(r.Context(), s.today(r.Context()))
+	if err != nil {
+		return err
+	}
+	s.answer(w, http.StatusOK, map[string]any{"strangers": list})
+	return nil
+}
+
+func (s *Server) passStranger(w http.ResponseWriter, r *http.Request, _ *visitor) error {
+	var in struct {
+		Email string `json:"email"`
+	}
+	if err := read(r, &in); err != nil {
+		return err
+	}
+	if err := s.Store.PassStranger(r.Context(), in.Email); err != nil {
+		return err
+	}
+	w.WriteHeader(http.StatusNoContent)
+	return nil
 }
 
 // adding, editing and removing are the routes that only pass what they read to the store.

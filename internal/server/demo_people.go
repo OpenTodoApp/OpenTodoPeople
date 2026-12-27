@@ -60,6 +60,9 @@ func samplePeople(ctx context.Context, st *store.Store, language string, now tim
 	lena := m.person(store.PersonEdit{Name: new("Lena Hoffmann"), Work: new("Open Harbour"), Role: new(w("Accountant", "Contabile")), Place: new("Hamburg"), Timezone: new("Europe/Berlin"), Circles: new([]int64{work}), Hue: new("teal")})
 	carlo := m.person(store.PersonEdit{Name: new("Carlo Neri"), Place: new("Lisbon"), Timezone: new("Europe/Lisbon"), Circles: new([]int64{friends}), Hue: new("blue"), Interests: new([]string{w("sailing", "vela")})})
 	m.person(store.PersonEdit{Name: new("Marta Ferri"), Hue: new("slate"), Ways: new([]store.Way{{Kind: "email", Value: "marta@example.org"}})}) // for Tidy
+	// Of a contacts file, not yet in a circle.
+	m.person(store.PersonEdit{Name: new("Elisa Brandt"), Work: new("Brandt & Co."), Place: new("Milan"), Timezone: new("Europe/Rome"), Hue: new("violet"), Ways: new([]store.Way{{Kind: "phone", Value: "+39 02 5550 0188"}})})
+	m.person(store.PersonEdit{Name: new("Omar Haddad"), Role: new(w("Physiotherapist", "Fisioterapista")), Place: new("Milan"), Timezone: new("Europe/Rome"), Hue: new("blue"), Ways: new([]store.Way{{Kind: "email", Value: "omar@example.org"}})})
 
 	m.tie(marta, carlo, "partner")
 	m.tie(marta, aisha, "introduced")
@@ -130,6 +133,8 @@ func samplePeople(ctx context.Context, st *store.Store, language string, now tim
 		{UID: "1", Day: day.Add(m.today, -1), Time: "13:00", Title: w("Lunch with Nina", "Pranzo con Nina"), Place: "Milan"},
 		{UID: "2", Day: m.today, Time: "18:30", Title: w("Chess with Yusuf", "Scacchi con Yusuf"), Place: "Milan"},
 		{UID: "3", Day: day.Add(m.today, 6), Time: "20:00", Title: w("Concert with Marta and Carlo", "Concerto con Marta e Carlo"), Place: "Lisbon"},
+		{UID: "5", Day: day.Add(m.today, 3), Time: "12:30", Title: w("Lunch with Elisa Brandt", "Pranzo con Elisa Brandt"), Place: "Milan"},
+		{UID: "6", Day: day.Add(m.today, -5), Time: "09:30", Title: w("Coffee, the choir", "Caffè, il coro"), Emails: []string{"ines.moreau@example.org"}, Names: map[string]string{"ines.moreau@example.org": "Inès Moreau"}},
 		{UID: "4", Day: day.Add(m.today, 13), Time: "10:00", Title: w("Call with Priya", "Chiamata con Priya")},
 	}, now); err != nil {
 		return err

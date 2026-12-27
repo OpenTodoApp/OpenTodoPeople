@@ -29,6 +29,7 @@ type event struct {
 	except                           map[string]bool
 	replaces                         string // the day an exception to a rule stands for
 	emails                           []string
+	names                            map[string]string
 }
 
 // maxEvents is how many a calendar gives at most between two days.
@@ -57,7 +58,7 @@ func Read(data []byte, from, to string, zone *time.Location) ([]store.Event, err
 		p := parse(l)
 		switch {
 		case p.name == "BEGIN" && p.value == "VEVENT":
-			e, depth = &event{except: map[string]bool{}}, 0
+			e, depth = &event{except: map[string]bool{}, names: map[string]string{}}, 0
 		case e == nil:
 		case p.name == "BEGIN":
 			depth++
@@ -94,6 +95,9 @@ func Read(data []byte, from, to string, zone *time.Location) ([]store.Event, err
 		case p.name == "ATTENDEE" || p.name == "ORGANIZER":
 			if m, ok := strings.CutPrefix(strings.ToLower(p.value), "mailto:"); ok && !slices.Contains(e.emails, m) && len(e.emails) < 50 {
 				e.emails = append(e.emails, m)
+				if cn := strings.TrimSpace(p.params["CN"]); cn != "" && p.params["CUTYPE"] != "RESOURCE" && p.params["CUTYPE"] != "ROOM" {
+					e.names[m] = cn
+				}
 			}
 		}
 	}
@@ -110,7 +114,7 @@ func Read(data []byte, from, to string, zone *time.Location) ([]store.Event, err
 			if on < from || on > to || e.except[on] || e.replaces == "" && moved[e.uid+"/"+on] {
 				continue
 			}
-			o := store.Event{UID: e.uid, Day: on, Title: e.title, Place: e.place, Emails: e.emails}
+			o := store.Event{UID: e.uid, Day: on, Title: e.title, Place: e.place, Emails: e.emails, Names: e.names}
 			if !e.allDay {
 				o.Time = t.Format("15:04")
 			}

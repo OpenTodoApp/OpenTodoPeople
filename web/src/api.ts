@@ -70,6 +70,11 @@ const wayHere = (w: Way): Way => (w.kind === 'handle' && w.label ? { kind: w.lab
 const wayThere = (w: Way): Way => (PLAIN.includes(w.kind) ? w : { kind: 'handle', label: w.kind, value: w.value })
 const there = (e: PersonEdit): PersonEdit => (e.ways ? { ...e, ways: e.ways.map(wayThere) } : e)
 
+/** Someone in no circle and without a rhythm, with an appointment around these days. */
+export type Loose = Person & { next?: Appointment; times: number }
+/** Someone in the owner's calendar who is not here. */
+export type Stranger = { email: string; name: string; times: number; day: Day; title: string }
+
 export type ImportantDate = {
   id: number
   person: number
@@ -509,6 +514,9 @@ export const api = {
   removePerson: (x: number) => call<Changed>('DELETE', people(x)),
   /** Also from the history: it cannot be undone. */
   erasePerson: (x: number) => call<void>('DELETE', `${people(x)}/forever`),
+  loose: (limit: number) => call<{ people: Loose[]; all: number }>('GET', `/api/v1/people/loose?limit=${limit}`),
+  strangers: () => call<{ strangers: Stranger[] }>('GET', '/api/v1/strangers'),
+  passStranger: (email: string) => call<void>('POST', '/api/v1/strangers/pass', { email }),
   many: (m: Many) => call<Changed>('POST', '/api/v1/people/many', m),
   setPhoto: (x: number, photo: Blob) => call<Changed>('PUT', `${people(x)}/photo`, undefined, photo),
   removePhoto: (x: number) => call<Changed>('DELETE', `${people(x)}/photo`),

@@ -20,6 +20,8 @@ The first version.
 - **Bring everyone.** vCard, Google, Outlook, LinkedIn, any CSV, Monica, or an address book over CardDAV such as
   iCloud: everyone, or only those you choose. Merge who is there twice.
   Take it all away again as vCard, CSV or JSON.
+- **From nine hundred contacts to the forty who count.** One person at a time, those you meet first, into a circle or left alone. Who is in
+  your calendar and not in People can be added with one touch. On Android, contacts can be picked straight from the phone.
 - **On your phone's own contacts.** Sign in to your server from the contacts app of an iPhone or, with DAVx⁵, an Android.
 - **With OpenTodo and OpenTodo Read.** Promises are tasks there, done on either side. Appointments with people you know come back as
   moments, with one tap. What you kept in Read about what someone cares about is on their page.

@@ -5,6 +5,8 @@ import { CopySection } from '../offline/CopySection'
 import { useApp } from '../app/useApp'
 import { Button, Icon, Notice, Problem, Select, SettingRow, SettingsSection } from '../ui'
 import { ChooseDialog } from './ChooseDialog'
+import { go } from '../app/route'
+import { fromPhone, phoneHasContacts } from './phoneContacts'
 import type { PageProps } from './page'
 
 /** Settings › Your data: bringing people in, taking everything away, and the copies of the server. */
@@ -123,6 +125,18 @@ function Bring() {
             void look(f)
           }}
         />
+        {phoneHasContacts() && (
+          <Button
+            onClick={() =>
+              void fromPhone().then(
+                (f) => f && look(f),
+                () => setProblem(t.phoneNot),
+              )
+            }
+          >
+            <Icon name="smartphone" size="xs" /> {t.fromPhone}
+          </Button>
+        )}
         <Problem>{problem}</Problem>
         {table && (
           <div className="space-y-3">
@@ -187,6 +201,11 @@ function Bring() {
           <Notice tone="success">
             {t.done(seen.done.added, seen.done.filled, seen.done.same)}
             {seen.done.skipped?.length > 0 && ` ${t.skipped(seen.done.skipped.length)}`}
+            {seen.done.added > 0 && (
+              <Button size="sm" className="ms-2" onClick={() => go('/close')}>
+                {words.closeness.title}
+              </Button>
+            )}
           </Notice>
         )}
       </div>

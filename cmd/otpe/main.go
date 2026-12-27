@@ -37,7 +37,7 @@ Every day
 
 People
   otpe people [WORDS]       everyone, or those with the words and filters: circle:friends place:lisbon quiet:3m
-                            interest:jazz met:2024 born:april is:starred is:archived, a dash before to turn one around
+                            interest:jazz met:2024 born:april is:starred is:loose is:archived, a dash before to turn one around
   otpe person WHO           everything about someone
   otpe new NAME [FLAGS]     add someone
   otpe set WHO FLAGS        change someone. FLAGS, here and for new:

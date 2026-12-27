@@ -61,7 +61,7 @@ var (
 	limitProps  = schema{"limit": whole("At most how many: 1 to 200, default 50.")}
 )
 
-const queryWords = "Words, and filters: circle:friends, place:lisbon, work:, interest:jazz, quiet:3m (not in touch for three months), met:2024, born:april, has:birthday, is:starred, is:archived, or one of the owner's fields; a dash before turns one around."
+const queryWords = "Words, and filters: circle:friends, place:lisbon, work:, interest:jazz, quiet:3m (not in touch for three months), met:2024, born:april, has:birthday, is:starred, is:loose (in no circle, no rhythm), is:archived, or one of the owner's fields; a dash before turns one around."
 
 var mcpTools = []mcpTool{
 	{Name: "get_today", Title: "Today", Route: "GET /api/v1/today",
@@ -80,6 +80,7 @@ var mcpTools = []mcpTool{
 	{Name: "search", Title: "Search", Route: "GET /api/v1/search", Required: []string{"q"}, Description: "Finds people, moments and notes.", Props: with(limitProps, schema{"q": text(queryWords)})},
 
 	{Name: "list_people", Title: "People", Route: "GET /api/v1/people", Description: "Everyone, or whom q finds, with their circles, the day they were last in touch (last) and their rhythm in days (every). It is the way to an id.", Props: schema{"q": text(queryWords)}},
+	{Name: "people_without_circle", Title: "People in no circle", Route: "GET /api/v1/people/loose", Description: "Who is in no circle and has no rhythm, those the owner meets or knows most about first, to help them choose whom to keep close. Then change_many with addCircle, or change_person with rhythm 0 for someone who only stays. Propose a few at a time, and do not press: whoever is left simply stays.", Props: schema{"limit": whole("How many, 20 when left out.")}},
 	{Name: "get_person", Title: "One person", Route: "GET /api/v1/people/{id}", Required: []string{"id"}, Description: "Everything about someone: ways to reach them, dates, notes, ties, their last moments, the open tasks about them and what is planned with them. maybe lists ties that likely follow from the others: ask the owner before adding one. Older moments: list_moments with before.", Props: personID},
 	{Name: "add_person", Title: "Add someone", Route: "POST /api/v1/people", Required: []string{"name"}, Description: "Adds someone. alike in the answer lists people already there with the same name: tell the owner.", Props: personProps},
 	{Name: "change_person", Title: "Change someone", Route: "PATCH /api/v1/people/{id}", Required: []string{"id"}, Description: "Changes what is given and leaves the rest.", Props: with(personProps, personID)},

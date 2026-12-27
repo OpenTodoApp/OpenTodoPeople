@@ -12,7 +12,7 @@ const plain = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCa
 const family = (p: Person) => p.family || p.name.split(' ').at(-1) || p.name
 
 /** The filters that are not circles: what the search calls them. */
-const FILTERS = ['starred', 'due', 'archived'] as const
+const FILTERS = ['starred', 'due', 'loose', 'archived'] as const
 
 export function PeoplePage({ query, onMenu }: { query: URLSearchParams; onMenu: () => void }) {
   const { words, people, ready, circles, choices, act, open } = useApp()
@@ -148,6 +148,12 @@ export function PeoplePage({ query, onMenu }: { query: URLSearchParams; onMenu: 
               chip(c.name, circle === c.id, () => to(circle === c.id ? {} : { circle: c.id }), c.hue),
             )}
           </div>
+          {only === 'loose' && list.length > 0 && (
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-3 px-1">
+              <p className="min-w-0 flex-1 basis-60 text-body text-muted">{words.closeness.line}</p>
+              <Button onClick={() => go('/close')}>{words.closeness.start}</Button>
+            </div>
+          )}
           {list.length > 0 ? (
             <ul className="divide-y divide-soft overflow-hidden rounded-card border border-soft bg-surface max-lg:rounded-phone-card max-lg:border-0">
               {list.map((p) => (

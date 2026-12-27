@@ -160,7 +160,8 @@ An invitation to a calendar, a card in a shared address book, a file to import, 
 - **Mechanism:** text is drawn as text (React; no HTML is ever rendered from it) under a strict content security policy; a
   web address must be `http` or `https`; the AI gets it as `<material>` whose values are escaped, with `Guard` in every
   system prompt, and has no tools: its answer is shown, or read again as items the owner confirms
-  (`internal/ai/ai.go`, `internal/server/ask.go`); appointments become moments only when the owner says so; sizes are limited
+  (`internal/ai/ai.go`, `internal/server/ask.go`); appointments become moments only when the owner says so; guests of appointments who are not in People are shown to the owner alone, and added only by them
+  (`Strangers`, `internal/store/close.go`); sizes are limited
   (20 MB a calendar, 64 MB an address book, 40 MB a file), repeating events are bounded; photos are decoded within limits and
   drawn again (`internal/photo`); a cell that would start a formula is quoted.
 - **Verified by:** `TestRecordEscapesEverything`, `TestAskingTheAI`, `TestCaptureWithAI`, `TestCalendars`, `TestAddressBooks`,

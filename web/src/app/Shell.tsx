@@ -8,6 +8,7 @@ import { useKeys } from '../keys/useKeys'
 import { useReach } from '../offline/reach'
 import { Capture } from '../people/Capture'
 import { CirclesPage } from '../people/CirclesPage'
+import { ClosePage } from '../people/ClosePage'
 import { MomentDialog } from '../people/MomentDialog'
 import { OrbitPage } from '../people/OrbitPage'
 import { PeoplePage } from '../people/PeoplePage'
@@ -190,6 +191,8 @@ export function Shell({
         return <SearchPage query={route.query} onMenu={menu} />
       case 'tidy':
         return <TidyPage onMenu={menu} />
+      case 'close':
+        return <ClosePage />
       case 'settings':
         return (
           <Suspense fallback={<div className="flex-1" />}>
@@ -312,6 +315,7 @@ function commandsOf({ words, people, circles, open }: AppState): Command[] {
       run: () => go(pathTo(p.id)),
     })),
     { id: 'search', group: 'go', icon: 'search', label: words.search, shortcut: 'search', run: () => go('/search') },
+    { id: 'close', group: 'go', icon: 'circle-dot', label: words.closeness.title, run: () => go('/close') },
     { id: 'tidy', group: 'go', icon: 'history', label: words.nav.tidy, run: () => go('/tidy') },
     {
       id: 'settings',

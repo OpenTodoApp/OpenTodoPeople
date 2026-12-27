@@ -30,6 +30,7 @@ The connection is `https://<their server>/mcp` over Streamable HTTP with `Author
 | Something to send someone | `reading_for`: what they kept in OpenTodo Read about that person's interests |
 | Adding or correcting someone | `add_person`, `change_person`; `change_many` for a circle, starring or archiving several |
 | How people are tied to each other | `list_ties` for who knows whom, `add_tie`, `remove_tie` |
+| "Help me choose whom to keep close", after an import | `people_without_circle`, a few at a time; `change_many` with `addCircle`, or `change_person` with `rhythm: 0` for who only stays |
 | Circles and how often to be in touch with each | `list_circles`, `add_circle`, `change_circle`, `remove_circle` |
 | Their own fields, such as "Eats" | `list_fields`, `add_field`, `change_field`, `remove_field` |
 | The same person twice | `list_duplicates`, then `merge_people` or `keep_apart` for each, after their yes |
@@ -46,7 +47,7 @@ The connection is `https://<their server>/mcp` over Streamable HTTP with `Author
 | Looks | `appearance`, `set_appearance`, `add_theme`, `remove_theme` |
 | The server | `server_health`, `list_backups`, `make_backup` |
 
-`q` takes words and filters: `circle:friends`, `place:lisbon`, `work:`, `interest:jazz`, `quiet:3m`, `met:2024`, `born:april`, `has:birthday`, `is:starred`, `is:archived`, or one of their own fields (`eats:vegetarian`). A dash before one turns it around.
+`q` takes words and filters: `circle:friends`, `place:lisbon`, `work:`, `interest:jazz`, `quiet:3m`, `met:2024`, `born:april`, `has:birthday`, `is:starred`, `is:loose` (in no circle, no rhythm), `is:archived`, or one of their own fields (`eats:vegetarian`). A dash before one turns it around.
 
 ## Rules
 

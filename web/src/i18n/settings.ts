@@ -214,6 +214,8 @@ export const settingsEn = {
       keyLabel: 'Key',
     },
     data: {
+      fromPhone: 'Choose from this phone',
+      phoneNot: 'The phone did not open its contacts.',
       in: 'Bring people in',
       inLine: 'You see what is in the file before anything is written, and can undo it after.',
       choose: 'Choose a file, or drop it here',
@@ -495,6 +497,8 @@ export const settingsIt: typeof settingsEn = {
       keyLabel: 'Chiave',
     },
     data: {
+      fromPhone: 'Scegli da questo telefono',
+      phoneNot: 'Il telefono non ha aperto i contatti.',
       in: 'Porta dentro le persone',
       inLine: 'Vedi che cosa c’è nel file prima che si scriva niente, e dopo puoi annullare.',
       choose: 'Scegli un file, o lascialo qui',
