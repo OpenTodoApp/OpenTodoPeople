@@ -17,7 +17,7 @@ OpenTodo does (`docs/contributing/packages.md` in its repository).
 | `internal/day` | Days as text, also half known ones: `2019-06`, `--04-12`. |
 | `internal/contacts` | vCard, the CSV of Google, Outlook, LinkedIn and others, Monica's JSON. What a card has that we do not know is kept and given back. |
 | `internal/ical` | Reads calendars, repeating events too; writes the calendar of dates. |
-| `internal/photo` | A small square JPEG out of any picture, without its metadata. |
+| `internal/photo` | A small square JPEG out of any picture, or a photo in two sizes, without its metadata. |
 | `internal/opentodo` | A person's own OpenTodo, through its API. |
 | `internal/push` | Web Push messages, as OpenTodo writes them. |
 | `internal/outbound` | The only way out to another server: refuses private and local addresses unless `OTPE_ALLOW_PRIVATE`; a secret stays on its site. |

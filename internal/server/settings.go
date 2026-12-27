@@ -20,6 +20,7 @@ type choicesView struct {
 	Today    string   `json:"today"`
 	Sections []string `json:"sections"`
 	Moments  []string `json:"moments"`
+	Life     []string `json:"life"`
 	Services []string `json:"services"`
 	Ties     []string `json:"ties"`
 	Hues     []string `json:"hues"`
@@ -31,7 +32,7 @@ func (s *Server) choices(w http.ResponseWriter, r *http.Request, _ *visitor) err
 		return err
 	}
 	c.Kinds, c.Page = nonNil(c.Kinds), nonNil(c.Page)
-	s.answer(w, http.StatusOK, choicesView{c, s.today(r.Context()), store.Sections, store.Kinds, store.Services, store.TieKinds, store.Hues})
+	s.answer(w, http.StatusOK, choicesView{c, s.today(r.Context()), store.Sections, store.Kinds, store.LifeKinds, store.Services, store.TieKinds, store.Hues})
 	return nil
 }
 

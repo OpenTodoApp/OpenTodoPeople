@@ -9,13 +9,14 @@ Choose a file or drop it on the page. You see how many people it holds before an
 - **Contacts (.vcf)**: from a phone, iCloud, Google or a mail app.
 - **A table (.csv)**: from Google, Outlook, LinkedIn, Dex, Clay, or a spreadsheet of yours. Say what each column is; the usual ones are recognised.
 - **Monica**: its JSON export, with activities, notes, reminders and gifts.
-- **People**: the file another People made.
+- **People**: the file another People made. From the archive come the photos too.
 
 Who is here already is not added twice: only what was missing is filled in. One **Undo** takes back the whole import.
 
 ## Taking it away
 
-- **Everything**, as JSON: people, moments, notes, dates and ties.
+- **Everything, with photos**: an archive that another People reads back.
+- **Everything**, as JSON: people, moments, notes, dates and ties, without the photos.
 - **Contacts**, as vCard, for an address book.
 - **A table**, as CSV, for a spreadsheet.
 

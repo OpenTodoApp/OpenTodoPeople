@@ -43,7 +43,7 @@ var (
 		"fields": schema{"type": "object", "description": "Values of the owner's own fields (list_fields), by field id; empty removes one.", "additionalProperties": schema{"type": "string"}},
 	}
 	momentProps = schema{
-		"kind": text("met, call, video, message, email, letter, gift, other, or the id of one of the owner's own kinds (get_choices)."), "day": text("When it was: " + dayWords + " Default today."),
+		"kind": text("met, call, video, message, email, letter, gift, other, or the id of one of the owner's own kinds (get_choices). Something that changed in their life, which is not having been in touch: home (moved), job, study, love, child, loss, milestone."), "day": text("When it was: " + dayWords + " Default today. Of something in someone's life a year (2019) or a month (2019-06) will do."),
 		"time": text("As 18:30, if it matters."), "text": text("What happened or what was said, in the owner's words."), "place": text("Where."), "people": peopleIDs, "private": yes("Kept from every token and AI."),
 	}
 	noteProps = schema{
@@ -92,9 +92,10 @@ var mcpTools = []mcpTool{
 	{Name: "keep_apart", Title: "Not the same person", Route: "POST /api/v1/tidy/apart", Required: []string{"a", "b"}, Description: "Says that a pair of list_duplicates is two people.", Props: schema{"a": whole(""), "b": whole("")}},
 
 	{Name: "list_moments", Title: "Moments", Route: "GET /api/v1/moments", Description: "What happened, newest first, with everyone or one person, between two days if given. next, when there, is the before of the next page.",
-		Props: with(limitProps, schema{"person": whole("A person's id."), "from": text(dayWords), "to": text(dayWords), "before": text("The next of the page before.")})},
-	{Name: "get_moment", Title: "One moment", Route: "GET /api/v1/moments/{id}", Required: []string{"id"}, Description: "One moment, with who was there.", Props: sameID},
-	{Name: "add_moment", Title: "Write down a moment", Route: "POST /api/v1/moments", Required: []string{"people"}, Description: "Writes down that the owner met, called or wrote to someone.", Props: momentProps},
+		Props: with(limitProps, schema{"person": whole("A person's id."), "from": text(dayWords), "to": text(dayWords), "before": text("The next of the page before."), "life": yes("Only what changed in people's lives; false for only the times they were in touch."), "photos": yes("Only those with photos.")})},
+	{Name: "memories", Title: "In other years", Route: "GET /api/v1/memories", Description: "Moments of around this day in other years, to recall one or to write to someone about it. Losses and people who died are left out.", Props: with(limitProps, schema{"day": text(dayWords + " Default today.")})},
+	{Name: "get_moment", Title: "One moment", Route: "GET /api/v1/moments/{id}", Required: []string{"id"}, Description: "One moment, with who was there and how many photos it has.", Props: sameID},
+	{Name: "add_moment", Title: "Write down a moment", Route: "POST /api/v1/moments", Required: []string{"people"}, Description: "Writes down that the owner met, called or wrote to someone, or what changed in someone's life: a move, a job, a wedding, a child.", Props: momentProps},
 	{Name: "change_moment", Title: "Change a moment", Route: "PATCH /api/v1/moments/{id}", Required: []string{"id"}, Description: "Changes what is given and leaves the rest.", Props: with(momentProps, sameID)},
 	{Name: "remove_moment", Title: "Remove a moment", Route: "DELETE /api/v1/moments/{id}", Required: []string{"id"}, Destructive: true, Description: "Removes a moment; undo brings it back.", Props: sameID},
 	{Name: "list_notes", Title: "Notes", Route: "GET /api/v1/notes", Description: "Promises, things to remember, to talk about next time, and gift ideas, about everyone or one person.",

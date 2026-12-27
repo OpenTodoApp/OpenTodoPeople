@@ -50,7 +50,7 @@ var (
 )
 
 // journaled are the tables a Change writes, in the order their rows can be deleted.
-var journaled = []string{"ways", "circle_people", "field_values", "ties", "dates", "task_links", "moment_people", "notes", "moments", "circles", "fields", "people"}
+var journaled = []string{"ways", "circle_people", "field_values", "ties", "dates", "task_links", "moment_people", "moment_photos", "notes", "moments", "circles", "fields", "people"}
 
 type image map[string]any
 
@@ -172,6 +172,10 @@ func (c *Change) touch(table string, id int64, im image) {
 		if v, ok := whole(im["person_id"]); ok {
 			c.people[v] = true
 		}
+		if v, ok := whole(im["moment_id"]); ok {
+			c.stale[find{"moment", v}] = true
+		}
+	case "moment_photos":
 		if v, ok := whole(im["moment_id"]); ok {
 			c.stale[find{"moment", v}] = true
 		}
@@ -480,13 +484,16 @@ func numbers(im image) image {
 	return out
 }
 
+// unused are the photos that nobody, no moment and no change that can be undone has.
+const unused = `hash NOT IN (SELECT photo FROM people) AND hash NOT IN (SELECT photo FROM moment_photos) AND hash NOT IN (SELECT small FROM moment_photos)
+	AND NOT EXISTS (SELECT 1 FROM changes WHERE instr(rows, photos.hash) > 0)`
+
 // Forget removes what is left of changes older than HistoryLasts, and photos nobody has any more.
 func (s *Store) Forget(ctx context.Context, now time.Time) error {
 	if _, err := s.db.ExecContext(ctx, "DELETE FROM changes WHERE at < ?", now.Add(-HistoryLasts).Unix()); err != nil {
 		return err
 	}
-	_, err := s.db.ExecContext(ctx, `DELETE FROM photos WHERE added_at < ? AND hash NOT IN (SELECT photo FROM people)
-		AND NOT EXISTS (SELECT 1 FROM changes WHERE instr(rows, photos.hash) > 0)`, now.Add(-time.Hour).Unix())
+	_, err := s.db.ExecContext(ctx, `DELETE FROM photos WHERE added_at < ? AND `+unused, now.Add(-time.Hour).Unix())
 	return err
 }
 

@@ -288,7 +288,7 @@ func export(c *command) error {
 	}
 	if format == "" {
 		format = "vcf"
-		for _, f := range []string{"csv", "json"} {
+		for _, f := range []string{"csv", "json", "zip"} {
 			if strings.HasSuffix(to, "."+f) {
 				format = f
 			}

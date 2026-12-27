@@ -267,4 +267,16 @@ var migrations = []string{
 	 ALTER TABLE calendars ADD COLUMN login TEXT NOT NULL DEFAULT ''; -- of a CalDAV account; its password is with the secrets`,
 	`ALTER TABLE events ADD COLUMN names TEXT NOT NULL DEFAULT '{}'; -- of its guests, by address
 	 CREATE TABLE passed (email TEXT PRIMARY KEY) STRICT, WITHOUT ROWID; -- in the calendar, and not to be proposed`,
+	`CREATE TABLE moment_photos ( -- what was seen: each twice, whole and small, in photos
+	   id INTEGER PRIMARY KEY AUTOINCREMENT,
+	   moment_id INTEGER NOT NULL REFERENCES moments(id),
+	   photo TEXT NOT NULL,
+	   small TEXT NOT NULL,
+	   width INTEGER NOT NULL,
+	   height INTEGER NOT NULL
+	 ) STRICT;
+	 CREATE INDEX moment_photos_moment ON moment_photos(moment_id);
+	 -- A page whose parts were chosen before there was this one shows it too.
+	 UPDATE settings SET value = CAST(json_insert(CAST(value AS TEXT), '$.page[#]', 'life') AS BLOB)
+	   WHERE name = 'choices' AND json_type(CAST(value AS TEXT), '$.page') = 'array'`,
 }

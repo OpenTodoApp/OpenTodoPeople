@@ -217,7 +217,14 @@ func (s *Server) whole(ctx context.Context, id int64, n, moments int, circles ma
 	for _, f := range fields {
 		line(f.Name, d.Fields[f.ID])
 	}
-	list, _, err := s.Store.Moments(ctx, store.MomentFilter{Person: id, Most: moments})
+	life, _, err := s.Store.Moments(ctx, store.MomentFilter{Person: id, Life: new(true), Most: 30})
+	if err != nil {
+		return rec, err
+	}
+	for _, m := range life {
+		line("In their life, "+m.Day+" "+lifeWords[m.Kind], strings.TrimSpace(m.Text+" "+m.Place)+".")
+	}
+	list, _, err := s.Store.Moments(ctx, store.MomentFilter{Person: id, Life: new(false), Most: moments})
 	if err != nil {
 		return rec, err
 	}
@@ -227,6 +234,9 @@ func (s *Server) whole(ctx context.Context, id int64, n, moments int, circles ma
 	rec.Text = b.String()
 	return rec, nil
 }
+
+// lifeWords say to the AI what the kinds of someone's life are.
+var lifeWords = map[string]string{"home": "moved", "job": "work", "study": "studies", "love": "love", "child": "a child", "loss": "a loss", "milestone": "a milestone"}
 
 // aboutOne is the material about one person, for whom the AI is asked.
 func (s *Server) aboutOne(r *http.Request) (string, error) {
@@ -323,8 +333,8 @@ func (s *Server) captureWithAI(ctx context.Context, text string, known *names.Kn
 	}
 	out, err := s.complete(ctx, m, ai.Prompt{
 		System: `You read a note someone wrote about people they know, and split it into things to keep. Answer with a JSON array only, no other text:
-[{"kind": "moment" | "promise" | "remember" | "next" | "gift" | "birthday", "people": ["names as written"], "text": "", "day": "YYYY-MM-DD" or "", "time": "HH:MM" or "", "moment": "met" | "call" | "video" | "message" | "email" | "letter" | "gift" | "other", "who": "me" | "them", "on": "YYYY-MM-DD" or "--MM-DD"}]
-"moment" is something that happened together; "promise" something to do for them, or that they will do ("who" says which); "remember" a fact about them; "next" something to talk about next time; "gift" an idea for a present; "birthday" gives "on".
+[{"kind": "moment" | "promise" | "remember" | "next" | "gift" | "birthday", "people": ["names as written"], "text": "", "day": "YYYY-MM-DD" or "", "time": "HH:MM" or "", "moment": "met" | "call" | "video" | "message" | "email" | "letter" | "gift" | "other" | "home" | "job" | "study" | "love" | "child" | "loss" | "milestone", "who": "me" | "them", "on": "YYYY-MM-DD" or "--MM-DD"}]
+"moment" is something that happened together; or, with "home" (moved), "job", "study", "love" (together, married), "child", "loss" or "milestone", something that changed in their life; "promise" something to do for them, or that they will do ("who" says which); "remember" a fact about them; "next" something to talk about next time; "gift" an idea for a present; "birthday" gives "on".
 Keep the person's own words and language in "text", short. Leave "day" out when the note has none. Never invent. Today is ` + today + " (" + day.Weekday(today).String() + ").",
 		Ask: "Sentence: " + text, Quick: true, Task: ai.TaskCapture,
 	})
@@ -370,7 +380,7 @@ Keep the person's own words and language in "text", short. Leave "day" out when 
 		switch x.Kind {
 		case "moment":
 			it.Moment = "met"
-			if slices.Contains(store.Kinds, x.Moment) {
+			if slices.Contains(store.Kinds, x.Moment) || store.IsLife(x.Moment) {
 				it.Moment = x.Moment
 			}
 			it.Day = cmp.Or(it.Day, today)

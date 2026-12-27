@@ -281,7 +281,7 @@ func (s *Store) filtered(ctx context.Context, q Query, fields []Field, today str
 			if !day.Partial(f.Value) {
 				return nil, invalid("met: takes a year, a month or a day: met:2024, met:2024-06")
 			}
-			err := each(ctx, s.rd, "SELECT DISTINCT x.person_id FROM moments m JOIN moment_people x ON x.moment_id = m.id WHERE m.day LIKE ? || '%'"+visibleMoment(ctx), []any{f.Value}, func(scan func(...any) error) error {
+			err := each(ctx, s.rd, "SELECT DISTINCT x.person_id FROM moments m JOIN moment_people x ON x.moment_id = m.id WHERE m.day LIKE ? || '%' AND m.kind NOT IN (SELECT value FROM json_each(?))"+visibleMoment(ctx), []any{f.Value, lifeJSON}, func(scan func(...any) error) error {
 				var id int64
 				err := scan(&id)
 				met[id] = true

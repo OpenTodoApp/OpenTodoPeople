@@ -466,6 +466,9 @@ func (c *Change) removePerson(id int64) error {
 		return err
 	}
 	for _, m := range alone {
+		if err := c.removeWhere("moment_photos", "moment_id = ?", m); err != nil {
+			return err
+		}
 		if err := c.remove("moments", m); err != nil {
 			return err
 		}
@@ -491,8 +494,7 @@ func (s *Store) Erase(ctx context.Context, id int64, now time.Time) error {
 		} else if n == 0 && gone {
 			return ErrNotFound
 		}
-		_, err = tx.ExecContext(ctx, `DELETE FROM photos WHERE hash NOT IN (SELECT photo FROM people)
-			AND NOT EXISTS (SELECT 1 FROM changes WHERE instr(rows, photos.hash) > 0)`)
+		_, err = tx.ExecContext(ctx, "DELETE FROM photos WHERE "+unused)
 		return err
 	})
 }

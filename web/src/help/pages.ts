@@ -11,6 +11,7 @@ export const PAGES = [
   'circles',
   'orbit',
   'places',
+  'diary',
   'search',
   'tidy',
   'privacy',

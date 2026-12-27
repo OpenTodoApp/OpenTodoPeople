@@ -1,6 +1,16 @@
 import { useRef, useState, type ReactNode } from 'react'
-import { api, OPEN, Refusal, type Dossier, type ImportantDate, type Note, type NoteKind, type PersonView } from '../api'
-import { between, dateOf, lang, near, rhythm, shortDay, timeThere, yearDay } from '../app/day'
+import {
+  api,
+  OPEN,
+  Refusal,
+  type Dossier,
+  type ImportantDate,
+  type Moment,
+  type Note,
+  type NoteKind,
+  type PersonView,
+} from '../api'
+import { between, dateOf, lang, near, rhythm, said, shortDay, timeThere, yearDay } from '../app/day'
 import { useLoad } from '../app/data'
 import { Page, Part } from '../app/Page'
 import { go } from '../app/route'
@@ -10,7 +20,7 @@ import { Button, Chip, Dialog, Icon, Menu, Problem } from '../ui'
 import { Avatar } from './Avatar'
 import { Capture } from './Capture'
 import { DateDialog } from './DateDialog'
-import { out, reach, talk, tieName, wayIcon, wayName } from './kinds'
+import { momentIcon, momentName, out, reach, talk, tieName, wayIcon, wayName } from './kinds'
 import { OpenPart, TaskDialog } from './Matters'
 import { MomentDialog } from './MomentDialog'
 import { PlanDialog } from './PlanDialog'
@@ -19,11 +29,14 @@ import { NoteDialog, NoteRow } from './NoteRow'
 import { MergeDialog, TieDialog } from './Others'
 import { PersonDialog } from './PersonDialog'
 import { PhotoDialog } from './PhotoDialog'
+import { MomentPhotos } from './Photos'
+import { useOlder } from './useOlder'
 import { Written } from './Written'
 
 type Open =
   | 'edit'
   | 'moment'
+  | 'life'
   | 'tie'
   | 'merge'
   | 'erase'
@@ -246,6 +259,7 @@ function Shown({ view }: { view: PersonView }) {
       {chosen && <PhotoDialog person={p} file={chosen} onClose={() => setChosen(null)} />}
       {open === 'edit' && <PersonDialog person={p} onClose={close} />}
       {open === 'moment' && <MomentDialog people={[p]} onClose={close} />}
+      {open === 'life' && <MomentDialog people={[p]} life onClose={close} />}
       {open === 'tie' && <TieDialog person={p} onClose={close} />}
       {open === 'task' && <TaskDialog person={p} onClose={close} />}
       {open === 'plan' && <PlanDialog person={p} onClose={close} />}
@@ -413,6 +427,8 @@ function Section({ name, view, open }: { name: string; view: PersonView; open: (
       return notes('gift', words.sections.gifts)
     case 'moments':
       return <Moments view={view} action={add(words.moment.add, 'moment')} />
+    case 'life':
+      return <Life view={view} action={add(words.life.add, 'life')} />
     case 'dates':
       return (
         <Part title={words.sections.dates} action={add(words.dates.add, {})} plain={!p.dates.length}>
@@ -566,15 +582,57 @@ function Notes({ title, notes, action }: { title: string; notes: Note[]; action:
   )
 }
 
-function Moments({ view, action }: { view: PersonView; action: ReactNode }) {
-  const { words, fail } = useApp()
+/** What changed in their life, the last first, along a line. */
+function Life({ view, action }: { view: PersonView; action: ReactNode }) {
+  const { words, choices, today } = useApp()
+  const [editing, setEditing] = useState<Moment>()
   const id = view.person.id
-  const [older, setOlder] = useState<{ of: string; moments: PersonView['moments']; next?: string } | null>(null)
-  // What was read before the first page changed starts again.
-  const of = `${view.moments.at(-1)?.id} ${view.next}`
-  const more = older?.of === of ? older : null
-  const next = more ? more.next : view.next
-  const all = [...view.moments, ...(more?.moments ?? [])]
+  return (
+    <Part title={words.sections.life} action={action} plain>
+      {view.life.length > 0 && (
+        <ol className="px-1">
+          {view.life.map((m, i) => {
+            const others = m.with.filter((w) => w.id !== id)
+            return (
+              <li key={m.id} className="relative">
+                {i < view.life.length - 1 && (
+                  <span aria-hidden className="absolute start-[1.375rem] top-9 bottom-0 w-px bg-(--ot-line)" />
+                )}
+                <button
+                  type="button"
+                  onClick={() => setEditing(m)}
+                  className="flex w-full cursor-pointer items-start gap-3 rounded-control px-2 py-2 text-start hover:bg-hover"
+                >
+                  <span className="mt-0.5 grid size-7 shrink-0 place-items-center rounded-full bg-sunken text-muted">
+                    <Icon name={momentIcon(m.kind)} size="xs" />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-body wrap-anywhere text-default">
+                      {m.text || momentName(m.kind, words, choices)}
+                    </span>
+                    <span className="block text-meta text-muted">
+                      {[said(m.day, today), m.place, others.map((w) => w.name).join(', ')].filter(Boolean).join(' · ')}
+                      {m.private && <Icon name="lock" size="xs" label={words.private.label} className="ms-1 inline" />}
+                    </span>
+                  </span>
+                </button>
+                <div className="ps-12">
+                  <MomentPhotos moment={m} />
+                </div>
+              </li>
+            )
+          })}
+        </ol>
+      )}
+      {editing && <MomentDialog moment={editing} onClose={() => setEditing(undefined)} />}
+    </Part>
+  )
+}
+
+function Moments({ view, action }: { view: PersonView; action: ReactNode }) {
+  const { words } = useApp()
+  const id = view.person.id
+  const { all, more } = useOlder(view, { person: id, life: false, limit: 50 })
   return (
     <Part title={words.sections.moments} action={action} plain={!all.length}>
       {all.length > 0 ? (
@@ -584,15 +642,11 @@ function Moments({ view, action }: { view: PersonView; action: ReactNode }) {
               <MomentRow key={m.id} moment={m} of={id} />
             ))}
           </ul>
-          {next && (
+          {more && (
             <button
               type="button"
               className="w-full cursor-pointer px-4 py-2.5 text-start text-meta text-muted hover:bg-hover"
-              onClick={() =>
-                void api
-                  .moments({ person: id, before: next, limit: 50 })
-                  .then((r) => setOlder({ of, moments: [...(more?.moments ?? []), ...r.moments], next: r.next }), fail)
-              }
+              onClick={more}
             >
               {words.person.older}
             </button>

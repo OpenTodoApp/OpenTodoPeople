@@ -1,12 +1,13 @@
 import { useState } from 'react'
 import type { Moment } from '../api'
-import { near, shortDay } from '../app/day'
+import { near, said, shortDay } from '../app/day'
 import { go } from '../app/route'
 import { useApp } from '../app/useApp'
 import { Icon } from '../ui'
 import { Avatar } from './Avatar'
 import { momentIcon, momentName } from './kinds'
 import { MomentDialog } from './MomentDialog'
+import { MomentPhotos } from './Photos'
 
 /** A moment in a list: what it was, with whom when more than one, when, and its words whole. */
 export function MomentRow({ moment: m, of }: { moment: Moment; of?: number }) {
@@ -21,8 +22,11 @@ export function MomentRow({ moment: m, of }: { moment: Moment; of?: number }) {
       <div className="min-w-0 flex-1">
         <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-meta text-muted">
           <span className="font-medium text-default">{momentName(m.kind, words, choices)}</span>
-          <time dateTime={m.day} data-tip={shortDay(m.day, today) + (m.time ? ` ${m.time}` : '')}>
-            {near(m.day, today)}
+          <time
+            dateTime={m.day}
+            data-tip={m.day.length === 10 ? shortDay(m.day, today) + (m.time ? ` ${m.time}` : '') : undefined}
+          >
+            {m.day.length === 10 ? near(m.day, today) : said(m.day, today)}
           </time>
           {m.place && <span>{m.place}</span>}
           {others.map((w) => (
@@ -38,6 +42,7 @@ export function MomentRow({ moment: m, of }: { moment: Moment; of?: number }) {
           {m.private && <Icon name="lock" size="xs" label={words.private.label} />}
         </p>
         {m.text && <p className="mt-1 text-body wrap-anywhere whitespace-pre-line text-default">{m.text}</p>}
+        <MomentPhotos moment={m} />
       </div>
       <button
         type="button"

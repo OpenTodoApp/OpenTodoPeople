@@ -47,6 +47,18 @@ func TestMake(t *testing.T) {
 	if r, _, b, _ := im.At(Size/2, 20).RGBA(); r < b {
 		t.Error("the left is not at the top after a quarter turn")
 	}
+	// The whole of it, upright, twice.
+	whole, small, w, h, err := Pair(held)
+	if err != nil || w != 600 || h != 800 || bytes.Contains(whole, []byte("SECRET")) {
+		t.Fatalf("%dx%d %v", w, h, err)
+	}
+	im, _, err = image.Decode(bytes.NewReader(small))
+	if err != nil || im.Bounds().Dx() != 360 || im.Bounds().Dy() != Small {
+		t.Fatalf("%v %v", im.Bounds(), err)
+	}
+	if r, _, b, _ := im.At(180, 20).RGBA(); r < b {
+		t.Error("the left is not at the top after a quarter turn")
+	}
 	for _, bad := range [][]byte{nil, []byte("<svg onload=alert(1)>"), plain[:100]} {
 		if _, err := Make(bad); err == nil {
 			t.Errorf("read %q", bad)

@@ -123,7 +123,7 @@ what People itself had sent.
 
 ## 7. Not now, and never
 
-**Later:** native apps, a browser extension, the home's dates with Family, photos of moments, finding people by meaning.
+**Later:** native apps, a browser extension, the home's dates with Family, finding people by meaning.
 
 **Never:** reading your messages or email, looking people up on the web, guessing gender or pronouns, scores, streaks,
 rankings, sending anything to anyone in your name, telemetry.

@@ -236,6 +236,13 @@ func TestWhatIsPrivateIsNotThereForOthers(t *testing.T) {
 		return id
 	}
 	private := must2(s.AddMoment(me, MomentEdit{Day: &on, Text: &text, Private: new(true), People: &[]int64{marta}}, today, now))
+	picture, _, err := s.AddMomentPhoto(me, private, "image/jpeg", []byte("whole zebra"), []byte("small zebra"), 4, 3, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	must2(s.AddMoment(me, MomentEdit{Kind: new("home"), Day: new("2019"), Text: new("to the zebras"), Private: new(true), People: &[]int64{marta}}, today, now))
+	yearAgo := "2025-12-27"
+	must2(s.AddMoment(me, MomentEdit{Day: &yearAgo, Text: new("zebra day"), Private: new(true), People: &[]int64{marta}}, today, now))
 	note := must2(s.AddNote(me, marta, NoteEdit{Text: new("a zebra"), Private: new(true)}, now))
 	must2(s.AddTie(me, marta, secret, "friend", now))
 	if err := s.SaveTasks(me, []OpenTask{{ID: "t1", Title: "Ask Zebedee", Kind: "talk"}, {ID: "t2", Title: "With Marta", Kind: "waiting", Labels: []string{"zebedee"}}, {ID: "t3", Title: "A present", Kind: "do"}}); err != nil {
@@ -246,7 +253,7 @@ func TestWhatIsPrivateIsNotThereForOthers(t *testing.T) {
 		all := []any{must[[]Dossier](t)(s.Dossiers(ctx)), must[[]Line](t)(s.History(ctx, 0, 0, 100)), must[*Found](t)(s.Find(ctx, "ze", today, 50)),
 			must[[]Note](t)(s.Notes(ctx, NoteFilter{Done: true})), must[[]Coming](t)(s.ComingDates(ctx, today, 30)), must[*Today](t)(s.Today(ctx, today)),
 			must[[]Moment](t)(s.AllMoments(ctx)), must[[]Pair](t)(s.Pairs(ctx)), must[[]Line](t)(s.ChangesSince(other, 0, 100)),
-			must[[]OpenTask](t)(s.Tasks(ctx, TaskFilter{})), must[[]Matters](t)(s.Matters(ctx)), must[[]MaybeTie](t)(s.MaybeTies(ctx, marta))}
+			must[[]OpenTask](t)(s.Tasks(ctx, TaskFilter{})), must[[]Matters](t)(s.Matters(ctx)), must[[]MaybeTie](t)(s.MaybeTies(ctx, marta)), must[[]Moment](t)(s.Memories(ctx, today, 9))}
 		b, _ := json.Marshal(all)
 		return string(b)
 	}
@@ -271,6 +278,8 @@ func TestWhatIsPrivateIsNotThereForOthers(t *testing.T) {
 		"moment": func() error { _, err := s.EditMoment(other, private, MomentEdit{Text: new("x")}, now); return err }(),
 		"note":   func() error { _, err := s.EditNote(other, note, NoteEdit{Text: new("x")}, now); return err }(),
 		"task":   func() error { _, err := s.LinkTask(other, marta, "t3", true, now); return err }(),
+		"photo":  func() error { _, err := s.RemoveMomentPhoto(other, picture, now); return err }(),
+		"see":    func() error { _, _, err := s.Photo(other, hexHash([]byte("whole zebra"))); return err }(),
 		"read":   func() error { _, err := s.Dossier(other, secret); return err }(),
 	} {
 		if !errors.Is(err, ErrNotFound) {

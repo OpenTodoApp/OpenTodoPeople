@@ -179,6 +179,8 @@ type personView struct {
 	Moments []store.Moment `json:"moments"`
 	// Next reads the moments before these, as before of GET /api/v1/moments.
 	Next string `json:"next,omitempty"`
+	// Life is what changed in their life, the last first; moments are the times they were in touch.
+	Life []store.Moment `json:"life"`
 	// Months is how many moments each of the last twelve months had, as 2026-12.
 	Months map[string]int `json:"months"`
 	// Tasks are the open ones of the owner's OpenTodo about them.
@@ -195,10 +197,13 @@ func (s *Server) personOn(ctx context.Context, id int64) (*personView, error) {
 		return nil, err
 	}
 	v := &personView{Person: d, Appointments: []store.Appointment{}}
-	if v.Moments, v.Next, err = s.Store.Moments(ctx, store.MomentFilter{Person: id, Most: 30}); err != nil {
+	if v.Moments, v.Next, err = s.Store.Moments(ctx, store.MomentFilter{Person: id, Life: new(false), Most: 30}); err != nil {
 		return nil, err
 	}
-	v.Moments = nonNil(v.Moments)
+	if v.Life, _, err = s.Store.Moments(ctx, store.MomentFilter{Person: id, Life: new(true), Most: 100}); err != nil {
+		return nil, err
+	}
+	v.Moments, v.Life = nonNil(v.Moments), nonNil(v.Life)
 	today := s.today(ctx)
 	if v.Months, err = s.Store.Months(ctx, id, day.Add(today, -365)); err != nil {
 		return nil, err

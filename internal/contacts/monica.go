@@ -124,6 +124,10 @@ func ReadMonica(data []byte) ([]store.Import, error) {
 	return all, nil
 }
 
+// monicaLife are Monica's life events under the kinds there are here; the others are milestones.
+var monicaLife = map[string]string{"new_job": "job", "retirement": "job", "new_school": "study", "study_abroad": "study", "new_relationship": "love", "engagement": "love", "marriage": "love",
+	"expecting_a_baby": "child", "new_child": "child", "loss_of_a_loved_one": "loss", "moved": "home", "bought_a_home": "home"}
+
 func monicaContact(t monicaThing) store.Import {
 	c := store.Import{UID: t.UUID}
 	set := func(to **string, v string) {
@@ -193,6 +197,15 @@ func monicaContact(t monicaThing) store.Import {
 				note("gift", strings.TrimSpace(v.text("name")+" "+v.text("comment")))
 			case "debt":
 				note("remember", v.text("reason"))
+			case "life_event":
+				if on := v.text("happened_at"); len(on) >= 10 {
+					on, text := on[:10], strings.TrimSpace(v.text("name")+"\n"+v.text("note"))
+					kind, known := monicaLife[v.text("type")]
+					if !known {
+						kind = "milestone"
+					}
+					c.Moments = append(c.Moments, store.MomentEdit{Kind: &kind, Day: &on, Text: &text})
+				}
 			case "call":
 				if on := v.text("called_at"); len(on) >= 10 {
 					on, kind, text := on[:10], "call", v.text("content")

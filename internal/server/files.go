@@ -1,16 +1,21 @@
 package server
 
 import (
+	"archive/zip"
 	"bytes"
+	"context"
 	"encoding/csv"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/OpenTodoApp/OpenTodoPeople/internal/contacts"
+	"github.com/OpenTodoApp/OpenTodoPeople/internal/photo"
 	"github.com/OpenTodoApp/OpenTodoPeople/internal/store"
 )
 
@@ -21,11 +26,13 @@ func (s *Server) fileRoutes() {
 	s.handle("GET /api/v1/export", signedIn, s.export)
 }
 
-var errFile = &failure{http.StatusBadRequest, "file", "This file could not be read. Send a vCard (.vcf), a CSV from Google, Outlook, LinkedIn or a sheet, or Monica's JSON."}
+var errFile = &failure{http.StatusBadRequest, "file", "This file could not be read. Send a vCard (.vcf), a CSV from Google, Outlook, LinkedIn or a sheet, Monica's JSON, or what People itself exported (.zip or .json)."}
 
 // importFile reads a file of contacts. With preview it says what it would do and keeps nothing; columns says what each
 // column of a CSV is, in order, when the guess is wrong; only keeps some of them, by their place in the names of the preview.
 func (s *Server) importFile(w http.ResponseWriter, r *http.Request, _ *visitor) error {
+	// An archive with every photo takes longer than a request has.
+	_ = http.NewResponseController(w).SetReadDeadline(time.Now().Add(10 * time.Minute)) // of the network, not of the owner's day
 	raw, err := io.ReadAll(r.Body)
 	if err != nil {
 		return err
@@ -33,14 +40,21 @@ func (s *Server) importFile(w http.ResponseWriter, r *http.Request, _ *visitor) 
 	q := r.URL.Query()
 	preview := q.Get("preview") == "1" || q.Get("preview") == "true"
 	var list []store.Import
+	var archive *store.Archive // of another People
 	var table *contacts.Table
 	kind := "vcard"
 	switch start := bytes.TrimLeft(raw, "\ufeff \r\n\t"); {
 	case bytes.Contains(bytes.ToUpper(raw[:min(len(raw), 4096)]), []byte("BEGIN:VCARD")):
 		list, err = contacts.ReadCards(raw)
+	case bytes.HasPrefix(raw, []byte("PK\x03\x04")):
+		kind = "people"
+		archive, err = unzipped(raw)
 	case bytes.HasPrefix(start, []byte("{")):
-		kind = "monica"
-		list, err = contacts.ReadMonica(raw)
+		kind = "people"
+		if archive, err = contacts.ReadOwn(raw, func(string) []byte { return nil }); err != nil {
+			kind = "monica"
+			list, err = contacts.ReadMonica(raw)
+		}
 	default:
 		if table, err = contacts.ReadTable(raw); err != nil {
 			break
@@ -64,12 +78,22 @@ func (s *Server) importFile(w http.ResponseWriter, r *http.Request, _ *visitor) 
 		s.Log.Info("a file of contacts could not be read", "kind", kind)
 		return errFile
 	}
+	own := archive != nil
+	if !own {
+		archive = &store.Archive{People: list}
+	}
 	if only := q.Get("only"); only != "" {
-		if list, err = pickImports(list, only); err != nil {
+		if err := pickImports(archive, only); err != nil {
 			return errFile
 		}
 	}
-	done, err := s.Store.ImportPeople(r.Context(), list, "people.imported", preview, s.Now())
+	list = archive.People
+	if own {
+		if err := s.prepare(r.Context(), archive, preview); err != nil {
+			return err
+		}
+	}
+	done, err := s.Store.ImportArchive(r.Context(), archive, "people.imported", preview, s.Now())
 	if err != nil {
 		return err
 	}
@@ -94,7 +118,8 @@ func (s *Server) importFile(w http.ResponseWriter, r *http.Request, _ *visitor) 
 }
 
 // pickImports keeps the ones at some places of a list, written as 0-4,8.
-func pickImports(list []store.Import, only string) ([]store.Import, error) {
+func pickImports(a *store.Archive, only string) error {
+	list := a.People
 	at := map[int]int{} // where each goes
 	var kept []store.Import
 	for part := range strings.SplitSeq(only, ",") {
@@ -105,7 +130,7 @@ func pickImports(list []store.Import, only string) ([]store.Import, error) {
 			to, err = strconv.Atoi(b)
 		}
 		if err != nil || from < 0 || to < from || to >= len(list) {
-			return nil, errFile
+			return errFile
 		}
 		for i := from; i <= to; i++ {
 			if _, twice := at[i]; !twice {
@@ -123,10 +148,103 @@ func pickImports(list []store.Import, only string) ([]store.Import, error) {
 		}
 		kept[i].Ties = ties
 	}
-	return kept, nil
+	a.People = kept
+	for i := range a.Moments {
+		var with []int
+		for _, x := range a.Moments[i].With {
+			if to, ok := at[x]; ok {
+				with = append(with, to)
+			}
+		}
+		a.Moments[i].With = with
+	}
+	return nil
 }
 
-var errFormat = &failure{http.StatusBadRequest, "format", "The format is vcf, csv or json."}
+// Of an archive: how large everything in it may be once open, and how many files. A small one can say it is huge.
+const (
+	mostArchived = 1 << 30
+	mostFiles    = 50_000
+)
+
+// unzipped reads the archive of another People: its JSON and the photos beside it. Nothing of it is written to the disk,
+// and only the names an export has are looked for.
+func unzipped(raw []byte) (*store.Archive, error) {
+	z, err := zip.NewReader(bytes.NewReader(raw), int64(len(raw)))
+	if err != nil || len(z.File) > mostFiles {
+		return nil, errFile
+	}
+	files := map[string]*zip.File{}
+	for _, f := range z.File {
+		files[f.Name] = f
+	}
+	left := int64(mostArchived)
+	open := func(name string, most int64) []byte {
+		f := files[name]
+		if f == nil {
+			return nil
+		}
+		r, err := f.Open()
+		if err != nil {
+			return nil
+		}
+		defer func() { _ = r.Close() }()
+		most = min(most, left)
+		data, err := io.ReadAll(io.LimitReader(r, most+1))
+		if err != nil || int64(len(data)) > most {
+			return nil
+		}
+		left -= int64(len(data))
+		return data
+	}
+	return contacts.ReadOwn(open("people.json", maxImport*4), func(hash string) []byte { return open("photos/"+hash+".jpg", maxPhoto) })
+}
+
+// prepare makes the pictures of an archive again, as any that is sent, and adds the owner's own kinds of moment that
+// are not here. To look at it does neither.
+func (s *Server) prepare(ctx context.Context, a *store.Archive, preview bool) error {
+	c, err := s.Store.Choices(ctx)
+	if err != nil {
+		return err
+	}
+	had := len(c.Kinds)
+	for _, k := range a.Kinds {
+		if !c.HasKind(k.ID) {
+			c.Kinds = append(c.Kinds, k)
+		}
+	}
+	if len(c.Kinds) > had && !preview {
+		if _, err := s.Store.SetChoices(ctx, c); err != nil && !errors.As(err, new(store.Invalid)) {
+			return err
+		}
+	}
+	if preview {
+		return nil
+	}
+	for i := range a.People {
+		p := &a.People[i]
+		if len(p.Photo) == 0 {
+			continue
+		}
+		made, err := photo.Make(p.Photo)
+		if err != nil {
+			made = nil
+		}
+		p.Photo, p.PhotoType = made, photo.Type
+	}
+	for _, m := range a.Moments {
+		for i := range m.Photos {
+			p := &m.Photos[i]
+			if p.Whole, p.Small, p.Width, p.Height, err = photo.Pair(p.Whole); err != nil {
+				p.Small = nil // not a picture: it is left out
+			}
+			p.Type = photo.Type
+		}
+	}
+	return nil
+}
+
+var errFormat = &failure{http.StatusBadRequest, "format", "The format is vcf, csv, json or zip."}
 
 // export writes everyone, and with json everything, for elsewhere.
 func (s *Server) export(w http.ResponseWriter, r *http.Request, _ *visitor) error {
@@ -163,11 +281,19 @@ func (s *Server) export(w http.ResponseWriter, r *http.Request, _ *visitor) erro
 		if err := writeCSV(&out, all, name); err != nil {
 			return err
 		}
-	case "json":
+	case "json", "zip":
 		kind = "application/json; charset=utf-8"
 		fields, err := s.Store.Fields(ctx)
 		if err != nil {
 			return err
+		}
+		choices, err := s.Store.Choices(ctx)
+		if err != nil {
+			return err
+		}
+		cards := map[int64]string{} // by which another People knows them again
+		for _, p := range all {
+			cards[p.ID] = p.UID
 		}
 		moments, err := s.Store.AllMoments(ctx)
 		if err != nil {
@@ -175,9 +301,15 @@ func (s *Server) export(w http.ResponseWriter, r *http.Request, _ *visitor) erro
 		}
 		e := json.NewEncoder(&out)
 		e.SetIndent("", "  ")
-		if err := e.Encode(map[string]any{"app": "OpenTodo People", "version": s.Version, "exportedAt": s.Now().UTC(), "circles": nonNil(circles),
+		if err := e.Encode(map[string]any{"app": "OpenTodo People", "version": s.Version, "exportedAt": s.Now().UTC(), "circles": nonNil(circles), "cards": cards, "kinds": nonNil(choices.Kinds),
 			"fields": nonNil(fields), "people": nonNil(all), "moments": nonNil(moments)}); err != nil {
 			return err
+		}
+		if format == "zip" {
+			kind = "application/zip"
+			if out, err = s.zipped(ctx, out.Bytes(), all, moments); err != nil {
+				return err
+			}
 		}
 	default:
 		return errFormat
@@ -187,6 +319,47 @@ func (s *Server) export(w http.ResponseWriter, r *http.Request, _ *visitor) erro
 	h.Set("Content-Disposition", `attachment; filename="people-`+s.today(ctx)+"."+format+`"`)
 	_, err = w.Write(out.Bytes()) // #nosec G705 -- a download, never shown as a page
 	return err
+}
+
+// zipped puts the JSON of everything in an archive, with the photos beside it under the names it calls them.
+func (s *Server) zipped(ctx context.Context, everything []byte, all []store.Dossier, moments []store.Moment) (bytes.Buffer, error) {
+	var out bytes.Buffer
+	z := zip.NewWriter(&out)
+	file := func(name string, method uint16, data []byte) error {
+		w, err := z.CreateHeader(&zip.FileHeader{Name: name, Method: method, Modified: s.Now()})
+		if err == nil {
+			_, err = w.Write(data)
+		}
+		return err
+	}
+	if err := file("people.json", zip.Deflate, everything); err != nil {
+		return out, err
+	}
+	done := map[string]bool{"": true}
+	add := func(hash string) error {
+		if done[hash] {
+			return nil
+		}
+		done[hash] = true
+		_, data, err := s.Store.Photo(ctx, hash)
+		if err != nil {
+			return err
+		}
+		return file("photos/"+hash+".jpg", zip.Store, data)
+	}
+	for _, p := range all {
+		if err := add(p.Photo); err != nil {
+			return out, err
+		}
+	}
+	for _, m := range moments {
+		for _, p := range m.Photos {
+			if err := add(p.Photo); err != nil {
+				return out, err
+			}
+		}
+	}
+	return out, z.Close()
 }
 
 func circleList(ids []int64, name map[int64]string) []string {

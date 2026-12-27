@@ -142,3 +142,56 @@ func TestEveryPlainTool(t *testing.T) {
 		t.Errorf("the history says who: %v", at(h, 0))
 	}
 }
+
+// What one People exported, another reads back: everything, with the photos (OpenSpec: files, "Another server").
+func TestFromOnePeopleToAnother(t *testing.T) {
+	_, from := owned(t)
+	circle := from.add("/api/v1/circles", map[string]any{"name": "Climbing", "hue": "green", "rhythm": 30})
+	field := from.add("/api/v1/fields", map[string]any{"name": "Eats", "kind": "text"})
+	kinds := from.must(200, "PATCH", "/api/v1/choices", map[string]any{"kinds": []any{map[string]any{"name": "Climbed"}}})
+	marta := from.add("/api/v1/people", map[string]any{"name": "Marta", "birthday": "--12-20", "circles": []int64{num(circle)}, "fields": map[string]string{field: "Fish"}, "rhythm": 14, "private": true})
+	twin := from.add("/api/v1/people", map[string]any{"name": "Marta"})
+	from.must(200, "PUT", "/api/v1/people/"+marta+"/photo", string(squarePNG(t, 300)))
+	from.add("/api/v1/people/"+marta+"/ties", map[string]any{"person": num(twin), "kind": "sibling"})
+	from.add("/api/v1/people/"+twin+"/notes", map[string]any{"kind": "promise", "text": "The keys", "who": "them"})
+	both := []int64{num(marta), num(twin)}
+	climb := from.add("/api/v1/moments", map[string]any{"kind": at(kinds, "kinds", 0, "id"), "text": "The long one", "people": both})
+	from.must(201, "POST", "/api/v1/moments/"+climb+"/photos", string(squarePNG(t, 500)))
+	from.add("/api/v1/moments", map[string]any{"kind": "home", "day": "2019", "people": both})
+	w, _ := from.call("GET", "/api/v1/export?format=zip", nil)
+	archive := w.Body.String()
+
+	_, to := owned(t)
+	if got := to.must(200, "POST", "/api/v1/import?preview=1", archive); got["kind"] != "people" || at(got, "done", "added") != 2.0 {
+		t.Fatalf("preview: %v", got)
+	}
+	if n := count(to.must(200, "GET", "/api/v1/people", nil)["people"]); n != 0 {
+		t.Fatal("a preview kept someone")
+	}
+	done := to.must(200, "POST", "/api/v1/import", archive)
+	for range 2 {
+		list := to.must(200, "GET", "/api/v1/people?q=circle:climbing", nil)["people"]
+		p := to.must(200, "GET", "/api/v1/people/"+jsonNumber(at(list, 0, "id")), nil)
+		if count(list) != 1 || at(p, "person", "private") != true || at(p, "person", "photo") == nil || count(at(p, "person", "dates")) != 1 || count(at(p, "person", "ties")) != 1 || at(p, "person", "rhythm") != 14.0 ||
+			count(p["life"]) != 1 || count(p["moments"]) != 1 || count(at(p, "moments", 0, "with")) != 2 || count(at(p, "moments", 0, "photos")) != 1 || !strings.Contains(jsonText(at(p, "person", "fields")), "Fish") {
+			t.Fatalf("Marta there: %v", p)
+		}
+		if all := to.must(200, "GET", "/api/v1/people", nil)["people"]; count(all) != 2 {
+			t.Fatalf("everyone there: %v", all)
+		}
+		if again := to.must(200, "POST", "/api/v1/import", archive); at(again, "done", "same") != 2.0 {
+			t.Errorf("twice: %v", again["done"])
+		}
+	}
+	if c := to.must(200, "GET", "/api/v1/circles", nil)["circles"]; at(c, 0, "rhythm") != 30.0 || at(c, 0, "hue") != "green" {
+		t.Errorf("the circle: %v", c)
+	}
+	to.must(200, "POST", "/api/v1/history/"+jsonNumber(at(done, "done", "change"))+"/undo", nil)
+	if n := count(to.must(200, "GET", "/api/v1/people", nil)["people"]); n != 0 {
+		t.Errorf("undone: %d", n)
+	}
+	// Only one of them, and what is not an export.
+	to.must(200, "POST", "/api/v1/import?only=1", archive)
+	to.must(400, "POST", "/api/v1/import", archive[:len(archive)/2])
+	to.must(400, "POST", "/api/v1/import", `{"app":"OpenTodo People","people":[]}`)
+}

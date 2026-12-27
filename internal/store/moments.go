@@ -25,6 +25,18 @@ type Moment struct {
 	// Origin is where it came from: calendar, opentodo, import, or nothing when written here.
 	Origin string `json:"origin,omitempty"`
 	With   []Who  `json:"with"`
+	// Life says that it is something that changed in their life, and not a time they were in touch.
+	Life   bool      `json:"life,omitempty"`
+	Photos []Picture `json:"photos,omitempty"`
+}
+
+// Picture is a photo of a moment: Photo and Small are the same one, whole and small, at /api/v1/photos.
+type Picture struct {
+	ID     int64  `json:"id"`
+	Photo  string `json:"photo"`
+	Small  string `json:"small"`
+	Width  int    `json:"width"`
+	Height int    `json:"height"`
 }
 
 // Who is a person by name.
@@ -52,6 +64,15 @@ var clock = regexp.MustCompile(`^([01]\d|2[0-3]):[0-5]\d$`)
 // Kinds of moment the app has a word for.
 var Kinds = []string{"met", "call", "video", "message", "email", "letter", "gift", "other"}
 
+// LifeKinds are what changes in someone's life. They are kept as moments, of which often only the year is known, and do
+// not count as having been in touch.
+var LifeKinds = []string{"home", "job", "study", "love", "child", "loss", "milestone"}
+
+const lifeJSON = `["home","job","study","love","child","loss","milestone"]`
+
+// IsLife says whether a kind of moment is one of someone's life.
+func IsLife(kind string) bool { return slices.Contains(LifeKinds, kind) }
+
 func (s *Store) momentColumns(ctx context.Context, e MomentEdit) (image, error) {
 	im := image{}
 	if e.Kind != nil {
@@ -65,8 +86,8 @@ func (s *Store) momentColumns(ctx context.Context, e MomentEdit) (image, error) 
 		im["kind"] = *e.Kind
 	}
 	if e.Day != nil {
-		if !day.Valid(*e.Day) {
-			return nil, invalid("the day is written 2026-12-27")
+		if !day.Partial(*e.Day) {
+			return nil, invalid("the day is written 2026-12-27; of something in someone's life, 2026-12 or 2026 will do")
 		}
 		im["day"] = *e.Day
 	}
@@ -127,7 +148,22 @@ func (c *Change) addMoment(im image, people []int64, origin string) (int64, erro
 	if err != nil {
 		return 0, err
 	}
+	if err := c.checkDay(id); err != nil {
+		return 0, err
+	}
 	return id, c.setMomentPeople(id, people)
+}
+
+// checkDay refuses a moment without its whole day, unless it is of someone's life.
+func (c *Change) checkDay(id int64) error {
+	var kind, on string
+	if err := c.tx.QueryRowContext(c.ctx, "SELECT kind, day FROM moments WHERE id = ?", id).Scan(&kind, &on); err != nil {
+		return err
+	}
+	if len(on) < 10 && !IsLife(kind) {
+		return invalid("the day is written 2026-12-27")
+	}
+	return nil
 }
 
 func (c *Change) setMomentPeople(id int64, people []int64) error {
@@ -183,7 +219,15 @@ func (c *Change) seeMoment(id int64) error {
 	if errors.Is(err, sql.ErrNoRows) {
 		return ErrNotFound
 	}
+	if err != nil {
+		return err
+	}
 	c.label = names.String
+	// Whatever changes of a moment is about those who are in it: it is private if one of them is, and goes with them.
+	with, err := c.ids("SELECT person_id FROM moment_people WHERE moment_id = ?", id)
+	for _, p := range with {
+		c.people[p] = true
+	}
 	return err
 }
 
@@ -197,7 +241,10 @@ func (s *Store) EditMoment(ctx context.Context, id int64, e MomentEdit, now time
 		if err := c.seeMoment(id); err != nil {
 			return err
 		}
-		if err := c.update("moments", id, im); err != nil || e.People == nil {
+		if err := c.update("moments", id, im); err != nil {
+			return err
+		}
+		if err := c.checkDay(id); err != nil || e.People == nil {
 			return err
 		}
 		return c.setMomentPeople(id, *e.People)
@@ -213,8 +260,69 @@ func (s *Store) RemoveMoment(ctx context.Context, id int64, now time.Time) (int6
 		if err := c.removeWhere("moment_people", "moment_id = ?", id); err != nil {
 			return err
 		}
+		if err := c.removeWhere("moment_photos", "moment_id = ?", id); err != nil {
+			return err
+		}
 		return c.remove("moments", id)
 	})
+}
+
+// MostPhotos is how many photos a moment can have.
+const MostPhotos = 20
+
+// AddMomentPhoto gives a moment a photo, whole and small, both already made.
+func (s *Store) AddMomentPhoto(ctx context.Context, moment int64, kind string, whole, small []byte, width, height int, now time.Time) (id, change int64, err error) {
+	change, err = s.change(ctx, now, "moment.changed", func(c *Change) error {
+		if err := c.lookAt(moment); err != nil {
+			return err
+		}
+		has, err := c.ids("SELECT id FROM moment_photos WHERE moment_id = ?", moment)
+		if err != nil {
+			return err
+		}
+		if len(has) >= MostPhotos {
+			return invalid("a moment has at most %d photos", MostPhotos)
+		}
+		id, err = c.photoOf(moment, kind, whole, small, width, height)
+		return err
+	})
+	return id, change, err
+}
+
+func (c *Change) photoOf(moment int64, kind string, whole, small []byte, width, height int) (int64, error) {
+	im := image{"moment_id": moment, "width": width, "height": height}
+	var err error
+	if im["photo"], err = c.keepPhoto(kind, whole); err != nil {
+		return 0, err
+	}
+	if im["small"], err = c.keepPhoto(kind, small); err != nil {
+		return 0, err
+	}
+	return c.insert("moment_photos", im)
+}
+
+// RemoveMomentPhoto takes a photo from the moment that has it.
+func (s *Store) RemoveMomentPhoto(ctx context.Context, id int64, now time.Time) (int64, error) {
+	return s.change(ctx, now, "moment.changed", func(c *Change) error {
+		var moment int64
+		if err := c.tx.QueryRowContext(ctx, "SELECT moment_id FROM moment_photos WHERE id = ?", id).Scan(&moment); errors.Is(err, sql.ErrNoRows) {
+			return ErrNotFound
+		} else if err != nil {
+			return err
+		}
+		if err := c.lookAt(moment); err != nil {
+			return err
+		}
+		return c.remove("moment_photos", id)
+	})
+}
+
+// lookAt is seeMoment for a change of something of it whose own row does not say that the moment is private.
+func (c *Change) lookAt(moment int64) error {
+	if err := c.seeMoment(moment); err != nil {
+		return err
+	}
+	return c.tx.QueryRowContext(c.ctx, "SELECT private FROM moments WHERE id = ?", moment).Scan(&c.private)
 }
 
 // MomentFilter says which moments to read.
@@ -222,6 +330,8 @@ type MomentFilter struct {
 	Person   int64
 	ID       int64
 	From, To string // days, both in it
+	Life     *bool  // only those of someone's life, or only the others
+	Photos   bool   // only those with photos
 	// Before reads the next page: "day/id" of the last one read.
 	Before string
 	Most   int
@@ -248,21 +358,33 @@ func (s *Store) Moments(ctx context.Context, f MomentFilter) (all []Moment, next
 	if f.To != "" {
 		and("m.day <= ?", f.To)
 	}
+	if f.Life != nil {
+		and("(m.kind IN (SELECT value FROM json_each(?))) = ?", lifeJSON, *f.Life)
+	}
+	if f.Photos {
+		and("EXISTS (SELECT 1 FROM moment_photos i WHERE i.moment_id = m.id)")
+	}
 	if on, id, ok := strings.Cut(f.Before, "/"); ok {
 		and("(m.day, m.id) < (?, CAST(? AS INTEGER))", on, id)
 	}
 	args = append(args, f.Most+1)
 	err = each(ctx, s.rd, `SELECT m.id, m.kind, m.day, m.time, m.text, m.place, m.private, m.origin,
 		(SELECT json_group_array(json_object('id', id, 'name', name, 'photo', photo, 'hue', hue)) FROM
-			(SELECT p.id, p.name, p.photo, p.hue FROM moment_people x JOIN people p ON p.id = x.person_id WHERE x.moment_id = m.id ORDER BY x.id))
+			(SELECT p.id, p.name, p.photo, p.hue FROM moment_people x JOIN people p ON p.id = x.person_id WHERE x.moment_id = m.id ORDER BY x.id)),
+		(SELECT json_group_array(json_object('id', id, 'photo', photo, 'small', small, 'width', width, 'height', height)) FROM
+			(SELECT * FROM moment_photos i WHERE i.moment_id = m.id ORDER BY i.id))
 		FROM moments m WHERE 1 = 1`+where+" ORDER BY m.day DESC, m.id DESC LIMIT ?", args, func(scan func(...any) error) error {
 		var m Moment
-		var with string
-		if err := scan(&m.ID, &m.Kind, &m.Day, &m.Time, &m.Text, &m.Place, &m.Private, &m.Origin, &with); err != nil {
+		var with, photos string
+		if err := scan(&m.ID, &m.Kind, &m.Day, &m.Time, &m.Text, &m.Place, &m.Private, &m.Origin, &with, &photos); err != nil {
+			return err
+		}
+		m.Life = IsLife(m.Kind)
+		if err := errors.Join(json.Unmarshal([]byte(with), &m.With), json.Unmarshal([]byte(photos), &m.Photos)); err != nil {
 			return err
 		}
 		all = append(all, m)
-		return json.Unmarshal([]byte(with), &all[len(all)-1].With)
+		return nil
 	})
 	if err == nil && len(all) > f.Most {
 		all = all[:f.Most]
@@ -299,4 +421,50 @@ func (s *Store) Months(ctx context.Context, person int64, from string) (map[stri
 		all[month] = n
 		return err
 	})
+}
+
+// FirstMoment is the day of the first moment there is, "" when there is none.
+func (s *Store) FirstMoment(ctx context.Context) (string, error) {
+	var first string
+	err := s.rd.QueryRowContext(ctx, "SELECT coalesce(min(m.day), '') FROM moments m WHERE 1 = 1"+visibleMoment(ctx)).Scan(&first) // #nosec G202 -- one of two fixed texts
+	return first, err
+}
+
+// around is how many days before and after a day its memories are looked for: life is not that punctual.
+const around = 3
+
+// Memories are moments of these days in other years, those with a photo and nearest to the day first. What would hurt
+// to be reminded of without having asked is left out: a loss, and whoever died, was archived or put aside for good.
+func (s *Store) Memories(ctx context.Context, today string, most int) ([]Moment, error) {
+	var days []string
+	for i := -around; i <= around; i++ {
+		days = append(days, day.Add(today, i)[5:])
+	}
+	raw, _ := json.Marshal(days)
+	// #nosec G202 -- one of two fixed texts
+	ids, err := func() (ids []int64, err error) {
+		err = each(ctx, s.rd, `SELECT m.id FROM moments m WHERE length(m.day) = 10 AND substr(m.day, 6) IN (SELECT value FROM json_each(?1)) AND m.day < ?2
+			AND m.kind != 'loss' AND (m.text != '' OR EXISTS (SELECT 1 FROM moment_photos WHERE moment_id = m.id))
+			AND NOT EXISTS (SELECT 1 FROM moment_people y JOIN people q ON q.id = y.person_id WHERE y.moment_id = m.id AND (q.died_on != '' OR q.archived = 1 OR q.rest_until > ?3))`+
+			visibleMoment(ctx)+`
+			ORDER BY EXISTS (SELECT 1 FROM moment_photos WHERE moment_id = m.id) DESC,
+				abs(julianday(substr(?2, 1, 4) || substr(m.day, 5)) - julianday(?2)), m.day DESC, m.id LIMIT ?4`,
+			[]any{string(raw), day.Add(today, -180), day.Add(today, 3650), most}, func(scan func(...any) error) error {
+				var id int64
+				err := scan(&id)
+				ids = append(ids, id)
+				return err
+			})
+		return ids, err
+	}()
+	all := []Moment{}
+	for _, id := range ids {
+		m, err := s.MomentByID(ctx, id)
+		if err != nil {
+			return nil, err
+		}
+		all = append(all, *m)
+	}
+	slices.SortStableFunc(all, func(a, b Moment) int { return strings.Compare(b.Day, a.Day) })
+	return all, err
 }

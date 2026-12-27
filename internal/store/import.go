@@ -31,6 +31,31 @@ type ImportTie struct {
 	Kind string
 }
 
+// Archive is everything another People kept: its people, and what is not of one of them alone.
+type Archive struct {
+	People  []Import
+	Circles []Circle
+	// Fields are those the Fields of its people speak of, by their id there.
+	Fields  []Field
+	Moments []ArchivedMoment
+	// Kinds are the owner's own kinds of moment, for whoever imports it to add first.
+	Kinds []Kind
+}
+
+// ArchivedMoment is a moment with people of the same archive, by their place there.
+type ArchivedMoment struct {
+	MomentEdit
+	With   []int
+	Photos []MadePhoto
+}
+
+// MadePhoto is a photo of a moment as it is kept, twice. One without Small is not made yet, and is not kept.
+type MadePhoto struct {
+	Type          string
+	Whole, Small  []byte
+	Width, Height int
+}
+
 // Imported says what an import did, or would do.
 type Imported struct {
 	Added int `json:"added"`
@@ -48,6 +73,18 @@ var errDry = errors.New("only trying")
 // card, email address, or name when nothing says otherwise) only gains what they did not have: nothing is overwritten.
 // When dry, nothing is kept and only the count is told.
 func (s *Store) ImportPeople(ctx context.Context, list []Import, what string, dry bool, now time.Time) (*Imported, error) {
+	return s.ImportArchive(ctx, &Archive{People: list}, what, dry, now)
+}
+
+// ImportArchive is ImportPeople with the circles, the fields and the moments of all of them.
+func (s *Store) ImportArchive(ctx context.Context, a *Archive, what string, dry bool, now time.Time) (*Imported, error) {
+	list := a.People
+	images := make([]image, len(a.Moments))
+	for i, m := range a.Moments {
+		if im, err := s.momentColumns(ctx, m.MomentEdit); err == nil && m.Kind != nil && m.Day != nil && (len(*m.Day) == 10 || IsLife(*m.Kind)) {
+			images[i] = im // one that cannot be read is left out
+		}
+	}
 	done := &Imported{Skipped: []string{}}
 	if len(list) > 20_000 {
 		return nil, invalid("at most 20000 people at once")
@@ -69,9 +106,14 @@ func (s *Store) ImportPeople(ctx context.Context, list []Import, what string, dr
 	}
 	done.Change, err = s.change(ctx, now, what, func(c *Change) error {
 		circles := map[string]int64{}
+		fields, err := c.importOrder(a, circles)
+		if err != nil {
+			return err
+		}
 		ids := make([]int64, len(list))
 		for i := range list {
 			im := &list[i]
+			im.Fields = translated(im.Fields, fields)
 			rows := len(c.rows)
 			known := match1(im, byUID, byMail, byName)
 			id, err := c.importOne(im, known, circles)
@@ -103,6 +145,9 @@ func (s *Store) ImportPeople(ctx context.Context, list []Import, what string, dr
 				}
 			}
 		}
+		if err := c.importMoments(a, images, ids, dry); err != nil {
+			return err
+		}
 		c.label = strconv.Itoa(done.Added + done.Filled)
 		if dry {
 			return errDry
@@ -113,6 +158,110 @@ func (s *Store) ImportPeople(ctx context.Context, list []Import, what string, dr
 		err = nil
 	}
 	return done, err
+}
+
+// importOrder makes the circles and the fields of an archive that are not here, and says which field here each one is.
+func (c *Change) importOrder(a *Archive, circles map[string]int64) (map[int64]int64, error) {
+	for _, x := range a.Circles {
+		had := len(c.rows)
+		id, err := c.circleNamed(x.Name, circles)
+		if err != nil {
+			return nil, err
+		}
+		if len(c.rows) == had || id == 0 {
+			continue // it was here: it stays as it is
+		}
+		im, err := CircleEdit{Hue: &x.Hue, Rhythm: &x.Rhythm}.columns()
+		if err != nil {
+			return nil, err
+		}
+		if err := c.update("circles", id, im); err != nil {
+			return nil, err
+		}
+	}
+	fields := map[int64]int64{}
+	for _, f := range a.Fields {
+		ids, err := c.ids("SELECT id FROM fields WHERE name = ? AND kind = ?", f.Name, f.Kind)
+		if err != nil {
+			return nil, err
+		}
+		if len(ids) == 0 {
+			taken, err := c.ids("SELECT id FROM fields WHERE name = ?", f.Name)
+			if err != nil {
+				return nil, err
+			}
+			if len(taken) > 0 || !slices.Contains(FieldKinds, f.Kind) {
+				continue // the same name for something else: it is left out
+			}
+			im, err := FieldEdit{Name: &f.Name, Options: &f.Options}.columns()
+			if err != nil {
+				return nil, err
+			}
+			im["kind"] = f.Kind
+			var position int
+			if err := c.tx.QueryRowContext(c.ctx, "SELECT coalesce(max(position), -1) + 1 FROM fields").Scan(&position); err != nil {
+				return nil, err
+			}
+			im["position"] = position
+			id, err := c.insert("fields", im)
+			if err != nil {
+				return nil, err
+			}
+			ids = []int64{id}
+		}
+		fields[f.ID] = ids[0]
+	}
+	return fields, nil
+}
+
+func translated(has *map[int64]string, fields map[int64]int64) *map[int64]string {
+	if has == nil {
+		return nil
+	}
+	out := map[int64]string{}
+	for id, v := range *has {
+		if here, ok := fields[id]; ok {
+			out[here] = v
+		}
+	}
+	return &out
+}
+
+// importMoments writes the moments of an archive that are not here, with their photos, once whoever is in them is.
+func (c *Change) importMoments(a *Archive, images []image, ids []int64, dry bool) error {
+	what := c.what
+	for i, m := range a.Moments {
+		var with []int64
+		for _, i := range m.With {
+			if i >= 0 && i < len(ids) && ids[i] != 0 {
+				with = append(with, ids[i])
+			}
+		}
+		if len(with) == 0 || images[i] == nil {
+			continue
+		}
+		had, err := c.ids("SELECT m.id FROM moments m JOIN moment_people x ON x.moment_id = m.id WHERE x.person_id = ? AND m.day = ? AND m.text = ?", with[0], *m.Day, strings.TrimSpace(deref(m.Text)))
+		if err != nil {
+			return err
+		}
+		if len(had) > 0 {
+			continue
+		}
+		id, err := c.addMoment(images[i], with, "import")
+		if err != nil {
+			return err
+		}
+		for _, p := range m.Photos[:min(len(m.Photos), MostPhotos)] {
+			if dry || len(p.Small) == 0 {
+				continue
+			}
+			if _, err := c.photoOf(id, p.Type, p.Whole, p.Small, p.Width, p.Height); err != nil {
+				return err
+			}
+		}
+	}
+	c.what = what
+	return nil
 }
 
 func match1(im *Import, byUID, byMail map[string]*Dossier, byName map[string][]*Dossier) *Dossier {

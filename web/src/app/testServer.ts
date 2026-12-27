@@ -31,6 +31,7 @@ export const choices: Choices = {
   today: TODAY,
   hellos: 3,
   before: 14,
+  memories: true,
   timezone: 'Europe/Rome',
   digest: '08:30',
   ahead: 0,
@@ -53,6 +54,7 @@ export const day: Today = {
   appointments: [],
   suggested: [],
   matters: [],
+  memories: [],
 }
 
 const answers: Record<string, unknown> = {

@@ -27,6 +27,7 @@ export const settingsEn = {
       many: (n: number) => (n === 0 ? 'None' : n === 1 ? 'One' : `Up to ${n}`),
       before: 'Dates that come',
       beforeLine: 'When a birthday or an anniversary shows up in Today. Each date can have its own.',
+      memoriesLine: 'A moment or two of these days in the years before. Never a loss, nor who died.',
       whose: 'When and how',
       zoneHere: (zone: string) => `This device is in ${zone.replaceAll('_', ' ')}.`,
       language: 'Language of notifications and calendar',
@@ -220,7 +221,7 @@ export const settingsEn = {
       inLine: 'You see what is in the file before anything is written, and can undo it after.',
       choose: 'Choose a file, or drop it here',
       kinds:
-        'Contacts (.vcf), a table (.csv) from Google, LinkedIn, Dex or Clay, Monica’s export, or People’s own (.json)',
+        'Contacts (.vcf), a table (.csv) from Google, LinkedIn, Dex or Clay, Monica’s export, or what People itself exported (.zip, .json)',
       columns: 'Say what each column is. What you leave out is not taken.',
       columnIs: (name: string) => `What ${name} is`,
       leave: 'Leave out',
@@ -261,7 +262,8 @@ export const settingsEn = {
       out: 'Take it away',
       outLine: 'Everything here is yours. It is in formats other apps read.',
       formats: {
-        json: ['Everything', 'JSON: people, moments, notes, dates and ties. People can read it back.'],
+        zip: ['Everything, with photos', 'An archive: the JSON below and each photo. Another People reads it back.'],
+        json: ['Everything', 'JSON: people, moments, notes, dates and ties. Without the photos.'],
         vcf: ['Contacts', 'vCard: for the address book of a phone or a mail app.'],
         csv: ['A table', 'CSV: one line for each person, for a spreadsheet.'],
       },
@@ -306,6 +308,7 @@ export const settingsIt: typeof settingsEn = {
       many: (n) => (n === 0 ? 'Nessuno' : n === 1 ? 'Uno' : `Fino a ${n}`),
       before: 'Date in arrivo',
       beforeLine: 'Quando un compleanno o un anniversario compare in Oggi. Ogni data può avere il suo.',
+      memoriesLine: 'Un momento o due di questi giorni negli anni passati. Mai una perdita, né chi è morto.',
       whose: 'Quando e come',
       zoneHere: (zone) => `Questo dispositivo è in ${zone.replaceAll('_', ' ')}.`,
       language: 'Lingua di notifiche e calendario',
@@ -503,7 +506,7 @@ export const settingsIt: typeof settingsEn = {
       inLine: 'Vedi che cosa c’è nel file prima che si scriva niente, e dopo puoi annullare.',
       choose: 'Scegli un file, o lascialo qui',
       kinds:
-        'Contatti (.vcf), una tabella (.csv) da Google, LinkedIn, Dex o Clay, l’esportazione di Monica, o di People (.json)',
+        'Contatti (.vcf), una tabella (.csv) da Google, LinkedIn, Dex o Clay, l’esportazione di Monica, o quella di People (.zip, .json)',
       columns: 'Di’ che cos’è ogni colonna. Quello che lasci fuori non viene preso.',
       columnIs: (name) => `Che cos’è ${name}`,
       leave: 'Lascia fuori',
@@ -548,7 +551,8 @@ export const settingsIt: typeof settingsEn = {
       out: 'Porta via tutto',
       outLine: 'Tutto quello che c’è qui è tuo. È in formati che altre app leggono.',
       formats: {
-        json: ['Tutto', 'JSON: persone, momenti, note, date e legami. People lo può rileggere.'],
+        zip: ['Tutto, con le foto', 'Un archivio: il JSON qui sotto e ogni foto. Un altro People lo rilegge.'],
+        json: ['Tutto', 'JSON: persone, momenti, note, date e legami. Senza le foto.'],
         vcf: ['Contatti', 'vCard: per la rubrica di un telefono o di un programma di posta.'],
         csv: ['Una tabella', 'CSV: una riga per persona, per un foglio di calcolo.'],
       },

@@ -52,8 +52,11 @@ People
   otpe search WORDS         people, moments and notes
 
 What happened, what to remember
-  otpe moments [WHO] [-from DAY] [-to DAY] [-n 20]   what happened, the last first
-  otpe moment WHO… [-kind met|call|video|message|email|letter|gift|other] [-day DAY] [-text TEXT] [-place PLACE]
+  otpe moments [WHO] [-from DAY] [-to DAY] [-n 20]   what happened, the last first; -life only what changed in their
+                            lives, -photos only those with photos
+  otpe memories [-day DAY]  what happened around this day in other years
+  otpe moment WHO… [-kind met|call|video|message|email|letter|gift|other] [-day DAY] [-text TEXT] [-place PLACE] [-photo FILE]
+      (-kind home|job|study|love|child|loss|milestone is something that changed in their life: -day 2019 will do)
   otpe moment -edit ID [FLAGS] | -rm ID
   otpe notes [WHO] [-kind promise|remember|next|gift] [-of me|them] [-done]
   otpe note WHO TEXT [-kind remember] [-day DAY] [-topic WORD] [-of them]   something to remember, talk about, do or give
@@ -86,7 +89,7 @@ With your AI (when you set one up)
 
 In and out
   otpe import FILE [-preview] [-columns a,b,…]   a vCard, a CSV or Monica's JSON; it only adds, and undo takes it back
-  otpe export [-format vcf|csv|json] [-o FILE]
+  otpe export [-format vcf|csv|json|zip] [-o FILE]
   otpe links [-now]         calendars, address books and OpenTodo Read, and how reading them went; -now reads them now
   otpe opentodo [-sync] [-projects] [-set NAME=on|off,…]   the link with OpenTodo
 
@@ -162,7 +165,7 @@ func commands() map[string]func(*command) error {
 	return map[string]func(*command) error{
 		"today": today, "add": add, "rest": rest,
 		"people": people, "person": person, "new": newPerson, "set": setPerson, "rm": removePerson, "many": many, "tie": tie, "search": search,
-		"moments": moments, "moment": moment, "notes": notes, "matters": matters, "tasks": tasks, "ties": ties, "note": note, "done": done, "dates": dates, "date": date, "appointments": appointments, "plan": plan,
+		"moments": moments, "moment": moment, "memories": memories, "notes": notes, "matters": matters, "tasks": tasks, "ties": ties, "note": note, "done": done, "dates": dates, "date": date, "appointments": appointments, "plan": plan,
 		"circles": circles, "fields": fields, "tidy": tidy, "merge": merge, "history": history, "undo": undo,
 		"ask": ask, "brief": brief, "draft": draft, "reading": reading, "ai": showAI,
 		"import": importFile, "export": export, "links": links, "opentodo": openTodo,

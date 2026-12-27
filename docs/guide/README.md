@@ -11,6 +11,7 @@ What each part of People is for and how to use it. The question mark beside a ti
 - [Circles](circles.md)
 - [Orbit](orbit.md)
 - [Places](places.md)
+- [Diary](diary.md)
 - [Search](search.md)
 - [Tidy and history](tidy.md)
 - [Privacy](privacy.md)

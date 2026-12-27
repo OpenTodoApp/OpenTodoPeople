@@ -13,12 +13,22 @@ export const momentIcons: Record<string, IconName> = {
   letter: 'send',
   gift: 'gift',
   other: 'circle-dot',
+  home: 'house',
+  job: 'briefcase',
+  study: 'graduation-cap',
+  love: 'heart',
+  child: 'baby',
+  loss: 'cloud',
+  milestone: 'flag',
 }
 export const momentIcon = (kind: string): IconName => momentIcons[kind] ?? 'circle-dot'
 
+/** What changes in someone's life: kept as a moment that is not having been in touch. */
+export const LIFE = ['home', 'job', 'study', 'love', 'child', 'loss', 'milestone'] as const
+
 /** A kind of moment by its name: one the app knows, or one of the person's own. */
 export function momentName(kind: string, words: Words, choices?: Choices): string {
-  const known = words.moments as Record<string, string>
+  const known = { ...words.moments, ...words.life.kinds } as Record<string, string>
   return known[kind] ?? choices?.kinds.find((k) => k.id === kind)?.name ?? words.moments.other
 }
 

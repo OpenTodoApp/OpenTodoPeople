@@ -17,7 +17,7 @@ export function Data(props: PageProps) {
     <>
       <Bring />
       <SettingsSection title={t.out} description={t.outLine}>
-        {(['json', 'vcf', 'csv'] as const).map((f) => (
+        {(['zip', 'json', 'vcf', 'csv'] as const).map((f) => (
           <SettingRow
             key={f}
             label={t.formats[f][0]}
@@ -118,7 +118,7 @@ function Bring() {
           type="file"
           hidden
           aria-label={t.choose}
-          accept=".vcf,.csv,.tsv,.json,text/vcard,text/csv,application/json"
+          accept=".vcf,.csv,.tsv,.json,.zip,text/vcard,text/csv,application/json,application/zip"
           onChange={(e) => {
             const f = e.target.files?.[0]
             e.target.value = ''

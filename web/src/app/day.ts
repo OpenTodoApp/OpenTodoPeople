@@ -48,6 +48,15 @@ export const shortDay = (day: Day, today: Day) =>
     ...(day.slice(0, 4) !== today.slice(0, 4) && { year: 'numeric' }),
   })
 
+/** A day of which perhaps only the month or the year is known: 2019, June 2019, 27 Dec. */
+export const said = (day: Day, today: Day) => (day.length === 10 ? shortDay(day, today) : monthOf(day))
+
+/** December 2026; or 2026, when that is all there is. */
+export function monthOf(day: Day): string {
+  const [y, m] = day.split('-').map(Number)
+  return m ? capital(new Date(y, m - 1, 1).toLocaleDateString(lang(), { month: 'long', year: 'numeric' })) : String(y)
+}
+
 /** Near a day by its name, then in days, weeks, months and years: "yesterday", "3 weeks ago", "in 5 days". */
 export function near(day: Day, today: Day): string {
   const n = between(today, day)

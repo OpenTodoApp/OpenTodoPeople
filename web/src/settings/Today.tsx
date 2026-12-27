@@ -1,6 +1,6 @@
 import { api, type ChoicesEdit } from '../api'
 import { useApp } from '../app/useApp'
-import { Select, SettingRow, SettingsSection } from '../ui'
+import { Select, SettingRow, SettingsSection, Switch } from '../ui'
 
 const DAYS = [0, 1, 3, 7, 14, 21, 30]
 
@@ -44,6 +44,19 @@ export function Today() {
                 ))}
             </Select>
           }
+        />
+        <SettingRow
+          label={words.day.memories}
+          description={t.memoriesLine}
+          control={
+            <Switch
+              checked={choices.memories}
+              onChange={(memories) => choose({ memories })}
+              label={words.day.memories}
+              hideLabel
+            />
+          }
+          inline
         />
       </SettingsSection>
       <SettingsSection title={t.whose}>

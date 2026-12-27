@@ -1,4 +1,5 @@
-// Package photo makes a small square picture of someone out of any picture, and nothing else of it: what a camera writes
+// Package photo makes a small square picture of someone, or a smaller copy of the whole, out of any picture, and nothing
+// else of it: what a camera writes
 // beside the picture, such as where it was taken, does not stay.
 package photo
 
@@ -52,31 +53,73 @@ func Make(data []byte) ([]byte, error) {
 	return w.Bytes(), err
 }
 
-// turn puts a square picture upright, as its camera said it was held.
+// Whole and Small are the longest sides of the two pictures Pair makes.
+const (
+	Whole = 1600
+	Small = 480
+)
+
+// Pair reads a picture and returns all of it twice, as large as a screen shows it and small for a list, upright, with
+// the width and height of the first.
+func Pair(data []byte) (whole, small []byte, width, height int, err error) {
+	c, _, err := image.DecodeConfig(bytes.NewReader(data))
+	if err != nil || c.Width < 1 || c.Height < 1 || c.Width*c.Height > MaxPixels {
+		return nil, nil, 0, 0, ErrNot
+	}
+	src, _, err := image.Decode(bytes.NewReader(data))
+	if err != nil {
+		return nil, nil, 0, 0, ErrNot
+	}
+	how := orientation(data)
+	encode := func(side int) ([]byte, image.Rectangle, error) {
+		b := src.Bounds()
+		long := max(b.Dx(), b.Dy())
+		side = min(side, long)
+		out := image.NewRGBA(image.Rect(0, 0, max(1, b.Dx()*side/long), max(1, b.Dy()*side/long)))
+		draw.Draw(out, out.Bounds(), image.NewUniform(color.White), image.Point{}, draw.Src)
+		xdraw.CatmullRom.Scale(out, out.Bounds(), src, b, draw.Over, nil)
+		upright := turn(out, how)
+		var w bytes.Buffer
+		err := jpeg.Encode(&w, upright, &jpeg.Options{Quality: 82})
+		return w.Bytes(), upright.Bounds(), err
+	}
+	small, _, err = encode(Small)
+	if err != nil {
+		return nil, nil, 0, 0, err
+	}
+	whole, size, err := encode(Whole)
+	return whole, small, size.Dx(), size.Dy(), err
+}
+
+// turn puts a picture upright, as its camera said it was held.
 func turn(in *image.RGBA, how int) image.Image {
 	if how < 2 || how > 8 {
 		return in
 	}
-	n := in.Bounds().Dx()
-	out := image.NewRGBA(in.Bounds())
-	for y := range n {
-		for x := range n {
+	w, h := in.Bounds().Dx(), in.Bounds().Dy()
+	size := image.Rect(0, 0, w, h)
+	if how > 4 { // on its side
+		size = image.Rect(0, 0, h, w)
+	}
+	out := image.NewRGBA(size)
+	for y := range size.Dy() {
+		for x := range size.Dx() {
 			a, b := x, y // where the pixel comes from
 			switch how {
 			case 2:
-				a = n - 1 - x
+				a = w - 1 - x
 			case 3:
-				a, b = n-1-x, n-1-y
+				a, b = w-1-x, h-1-y
 			case 4:
-				b = n - 1 - y
+				b = h - 1 - y
 			case 5:
 				a, b = y, x
 			case 6:
-				a, b = y, n-1-x
+				a, b = y, h-1-x
 			case 7:
-				a, b = n-1-y, n-1-x
+				a, b = w-1-y, h-1-x
 			case 8:
-				a, b = n-1-y, x
+				a, b = w-1-y, x
 			}
 			out.SetRGBA(x, y, in.RGBAAt(a, b))
 		}

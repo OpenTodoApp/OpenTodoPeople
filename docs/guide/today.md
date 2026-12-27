@@ -22,3 +22,4 @@ The choice is made once a day and does not grow: who is not greeted today does n
 - **Seeing today**: the appointments with people you know, and under each what is open with them. Touch it to have it in front [when you talk](matters.md).
 - **Coming up**: birthdays, anniversaries and other dates of the next days.
 - **Promises**: what you said you would do, for a day that is near.
+- **In other years**: a moment or two of these days in the years before. See [diary](diary.md).

@@ -21,7 +21,9 @@ type Hello struct {
 	// Moment is the last one, to start from, and Next what the owner wants to speak of.
 	Moment *Moment `json:"moment"`
 	Next   []Note  `json:"next"`
-	Task   string  `json:"task,omitempty"`
+	// Life is what changed for them not long ago, to ask about.
+	Life *Moment `json:"life,omitempty"`
+	Task string  `json:"task,omitempty"`
 }
 
 // Appointment is something in a calendar with people the owner knows.
@@ -52,6 +54,8 @@ type Today struct {
 	Matters []Matters `json:"matters"`
 	// Suggested are appointments past, to keep as moments with a tap.
 	Suggested []Appointment `json:"suggested"`
+	// Memories are a few moments of these days in other years.
+	Memories []Moment `json:"memories"`
 }
 
 // Today reads a day, choosing whom to propose the first time.
@@ -96,7 +100,11 @@ func (s *Store) Today(ctx context.Context, today string) (*Today, error) {
 			return nil, err
 		}
 	}
-	return t, nil
+	t.Memories = []Moment{}
+	if c.Memories {
+		t.Memories, err = s.Memories(ctx, today, 2)
+	}
+	return t, err
 }
 
 // Hellos lists whom a day proposes, choosing them the first time it is asked, and extra more when asked. It says whether
@@ -167,9 +175,16 @@ func (s *Store) Hellos(ctx context.Context, today string, most, extra int) ([]He
 		if h.State == "open" && h.Last >= today {
 			h.State = "done"
 		}
-		last, _, err := s.Moments(ctx, MomentFilter{Person: p.id, Most: 1})
+		last, _, err := s.Moments(ctx, MomentFilter{Person: p.id, Life: new(false), Most: 1})
 		if err != nil {
 			return nil, false, err
+		}
+		life, _, err := s.Moments(ctx, MomentFilter{Person: p.id, Life: new(true), From: day.Add(today, -120), To: today, Most: 1})
+		if err != nil {
+			return nil, false, err
+		}
+		if len(life) > 0 {
+			h.Life = &life[0]
 		}
 		if len(last) > 0 {
 			h.Moment = &last[0]

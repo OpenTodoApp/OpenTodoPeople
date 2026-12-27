@@ -162,10 +162,11 @@ An invitation to a calendar, a card in a shared address book, a file to import, 
   system prompt, and has no tools: its answer is shown, or read again as items the owner confirms
   (`internal/ai/ai.go`, `internal/server/ask.go`); appointments become moments only when the owner says so; guests of appointments who are not in People are shown to the owner alone, and added only by them
   (`Strangers`, `internal/store/close.go`); sizes are limited
-  (20 MB a calendar, 64 MB an address book, 40 MB a file), repeating events are bounded; photos are decoded within limits and
-  drawn again (`internal/photo`); a cell that would start a formula is quoted.
+  (20 MB a calendar, 64 MB an address book, 40 MB a file), repeating events are bounded; photos, those of moments and those in an archive too, are decoded within limits and
+  drawn again, so the place where they were taken is not kept (`internal/photo`); an archive of another People is limited in size, both
+  packed and open (`internal/server/files.go`), and its names are never paths on the disk; a cell that would start a formula is quoted.
 - **Verified by:** `TestRecordEscapesEverything`, `TestAskingTheAI`, `TestCaptureWithAI`, `TestCalendars`, `TestAddressBooks`,
-  `TestExportedSheetsRunNothing`, `TestPhotosOfPeople`, `TestMake` (`internal/photo`), `TestReadCards`, `TestReadTables`.
+  `TestExportedSheetsRunNothing`, `TestPhotosOfPeople`, `TestFromOnePeopleToAnother`, `TestMake` (`internal/photo`), `TestReadCards`, `TestReadTables`.
 - **Not defended:** a title can still mislead whoever reads it, and an agent connected over MCP has tools of its own: the MCP
   server says that texts are data, and the agent's maker decides how well it listens. The history and Undo are the remedy.
 

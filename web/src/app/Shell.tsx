@@ -9,6 +9,7 @@ import { useReach } from '../offline/reach'
 import { Capture } from '../people/Capture'
 import { CirclesPage } from '../people/CirclesPage'
 import { ClosePage } from '../people/ClosePage'
+import { DiaryPage } from '../people/DiaryPage'
 import { MomentDialog } from '../people/MomentDialog'
 import { OrbitPage } from '../people/OrbitPage'
 import { PeoplePage } from '../people/PeoplePage'
@@ -151,6 +152,7 @@ export function Shell({
     goToday: () => go('/'),
     goPeople: () => go('/people'),
     goPromises: () => go('/promises'),
+    goDiary: () => go('/diary'),
     goOrbit: () => go('/orbit'),
     goCircles: () => go('/circles'),
     goPlaces: () => go('/places'),
@@ -187,6 +189,8 @@ export function Shell({
         return <PlacesPage onMenu={menu} />
       case 'promises':
         return <PromisesPage query={route.query} onMenu={menu} />
+      case 'diary':
+        return <DiaryPage query={route.query} onMenu={menu} />
       case 'search':
         return <SearchPage query={route.query} onMenu={menu} />
       case 'tidy':

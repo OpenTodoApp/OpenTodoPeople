@@ -39,7 +39,7 @@ on the page of Today.
 ### Requirement: The rest of the day
 
 Today SHALL show appointments of the day with people the owner knows, and under each what is open with them, the dates coming up, the owner's promises whose
-day is near, and appointments that ended and wait for a yes. A part with nothing SHALL not show. Then it SHALL say
+day is near, appointments that ended and wait for a yes, and what happened around this day in other years. A part with nothing SHALL not show. Then it SHALL say
 that this is all.
 
 #### Scenario: A quiet day

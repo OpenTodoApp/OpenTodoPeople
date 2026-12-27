@@ -39,7 +39,9 @@ The address and the token are kept in `otpe/config.json` in the user's config fo
 | Everything about someone | `otpe person WHO` |
 | Adding, correcting or removing someone | `otpe new NAME -place CITY`, `otpe set WHO -work X`, `otpe rm WHO`; several at once `otpe many WHO WHO -into CIRCLE` |
 | How two people are tied | `otpe ties` for who knows whom; `otpe tie marta partner carlo` |
-| What happened | `otpe moments WHO -from 2026-01-01`; write one with `otpe moment WHO -kind call -text "…"` |
+| What happened | `otpe moments WHO -from 2026-01-01`; write one with `otpe moment WHO -kind call -text "…"`, with a picture `-photo FILE` |
+| What changed in someone's life | `otpe moments WHO -life`; write it with `otpe moment WHO -kind home -day 2019 -text "To Lisbon"` (home, job, study, love, child, loss, milestone) |
+| This day in other years | `otpe memories` |
 | Promises, things to remember, gift ideas | `otpe notes WHO -kind promise`; `otpe note WHO "…" -kind gift`; `otpe done ID` |
 | What is open with someone: what they wait for, what to talk about, what they owe | `otpe matters WHO`; `otpe matters` for everyone |
 | Tasks in their OpenTodo about someone | `otpe tasks -about`; `otpe tasks -done ID`; `otpe tasks -for WHO ID` says whom one is about, `-not WHO ID` that it is not |

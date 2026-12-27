@@ -32,6 +32,8 @@ type aMoment struct {
 	ID                           int64
 	Kind, Day, Time, Text, Place string
 	With                         []named
+	Life                         bool
+	Photos                       []struct{ ID int64 }
 }
 
 type aNote struct {

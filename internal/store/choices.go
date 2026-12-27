@@ -18,7 +18,7 @@ type Kind struct {
 }
 
 // Sections are the parts of a person's page, in the order they come unless the owner chose another.
-var Sections = []string{"next", "promises", "remember", "moments", "dates", "ties", "gifts", "fields", "reading"}
+var Sections = []string{"next", "promises", "remember", "moments", "life", "dates", "ties", "gifts", "fields", "reading"}
 
 // Choices are how the owner likes things.
 type Choices struct {
@@ -26,6 +26,8 @@ type Choices struct {
 	Hellos int `json:"hellos"`
 	// Before is how many days before a date to say so.
 	Before int `json:"before"`
+	// Memories says whether a day recalls what happened around it in other years.
+	Memories bool `json:"memories"`
 	// Timezone is the owner's, as Europe/Rome; empty is the server's.
 	Timezone string `json:"timezone"`
 	// Digest is the hour of the one notification of a day, as 08:00; empty is none.
@@ -43,7 +45,7 @@ type Choices struct {
 }
 
 func defaults() Choices {
-	return Choices{Hellos: 3, Before: 7, Digest: "08:30", Kinds: []Kind{}, Page: slices.Clone(Sections), Sort: "name", Language: "en"}
+	return Choices{Hellos: 3, Before: 7, Memories: true, Digest: "08:30", Kinds: []Kind{}, Page: slices.Clone(Sections), Sort: "name", Language: "en"}
 }
 
 const choicesSetting = "choices"
@@ -129,7 +131,7 @@ func (s *Store) SetChoices(ctx context.Context, c Choices) (Choices, error) {
 
 // HasKind says whether there is such a kind of moment.
 func (c Choices) HasKind(id string) bool {
-	return slices.Contains(Kinds, id) || slices.ContainsFunc(c.Kinds, func(k Kind) bool { return k.ID == id })
+	return slices.Contains(Kinds, id) || IsLife(id) || slices.ContainsFunc(c.Kinds, func(k Kind) bool { return k.ID == id })
 }
 
 // Zone is the owner's time zone.
@@ -145,7 +147,7 @@ func (c Choices) Zone() *time.Location {
 // silentKinds are those that do not count as having been in touch, as JSON.
 func (s *Store) silentKinds(ctx context.Context) (string, error) {
 	c, err := s.Choices(ctx)
-	silent := []string{"other"}
+	silent := append([]string{"other"}, LifeKinds...)
 	for _, k := range c.Kinds {
 		if k.Silent {
 			silent = append(silent, k.ID)

@@ -2,9 +2,11 @@ package server
 
 import (
 	"context"
+	"strconv"
 	"time"
 
 	"github.com/OpenTodoApp/OpenTodoPeople/internal/day"
+	"github.com/OpenTodoApp/OpenTodoPeople/internal/photo"
 	"github.com/OpenTodoApp/OpenTodoPeople/internal/store"
 )
 
@@ -18,7 +20,7 @@ func samplePeople(ctx context.Context, st *store.Store, language string, now tim
 		return en
 	}
 	m := &sampler{ctx: ctx, st: st, now: now.AddDate(-1, 0, 0), today: day.Of(now)}
-	c := store.Choices{Hellos: 3, Before: 14, Digest: "08:30", Sort: "name", Language: language, Page: store.Sections,
+	c := store.Choices{Hellos: 3, Before: 14, Memories: true, Digest: "08:30", Sort: "name", Language: language, Page: store.Sections,
 		Kinds: []store.Kind{{ID: "k-climb", Name: w("Climbed together", "Arrampicata")}}}
 	if _, err := st.SetChoices(ctx, c); err != nil {
 		return err
@@ -75,10 +77,8 @@ func samplePeople(ctx context.Context, st *store.Store, language string, now tim
 	m.moment(26, "call", w("She is moving the studio to a bigger place by the river. Worried about the kiln.", "Sposta lo studio in uno spazio più grande vicino al fiume. In pensiero per il forno."), "", marta)
 	m.moment(61, "met", w("Dinner and two hours of records. She plays the sax again.", "Cena e due ore di dischi. Ha ripreso a suonare il sax."), "Lisbon", marta, carlo)
 	m.moment(118, "message", w("Sent me the photos of the new glazes.", "Mi ha mandato le foto dei nuovi smalti."), "", marta)
-	m.moment(172, "met", w("A weekend on Carlo's boat. Seasick, happy.", "Un weekend sulla barca di Carlo. Mal di mare, felici."), "Cascais", marta, carlo)
 	m.moment(240, "video", "", "", marta)
 	m.moment(301, "met", w("Helped carry the wheel up four floors.", "L'ho aiutata a portare il tornio al quarto piano."), "Lisbon", marta)
-	m.moment(24, "k-climb", w("Outdoors for the first time this year. He led the last pitch.", "Prima volta in parete quest'anno. Ha tirato lui l'ultimo tiro."), "Portland", tom)
 	m.moment(47, "message", w("The exhibition is confirmed for spring.", "La mostra è confermata per la primavera."), "", tom)
 	m.moment(95, "met", w("Coffee at the station between two trains.", "Un caffè in stazione tra due treni."), "London", tom)
 	m.moment(150, "call", "", "", tom)
@@ -87,7 +87,6 @@ func samplePeople(ctx context.Context, st *store.Store, language string, now tim
 	m.moment(10, "met", w("Sunday lunch. Mum's knee is better.", "Pranzo della domenica. Il ginocchio di mamma va meglio."), "Bologna", giulia, elena)
 	m.moment(17, "call", "", "", giulia)
 	m.moment(31, "message", "", "", giulia)
-	m.moment(44, "met", w("Planted the balcony together.", "Abbiamo piantato il balcone insieme."), "Bologna", giulia)
 	m.moment(9, "call", w("Tickets for the opera in the spring?", "Biglietti per l'opera in primavera?"), "", elena)
 	m.moment(24, "met", "", "Bologna", elena)
 	m.moment(38, "call", "", "", elena)
@@ -103,6 +102,22 @@ func samplePeople(ctx context.Context, st *store.Store, language string, now tim
 	m.moment(39, "met", w("Showed me the plans for the school.", "Mi ha mostrato i progetti della scuola."), "Milan", nina)
 	m.moment(5, "met", w("Left me a pot of lentils on the doormat.", "Mi ha lasciato una pentola di lenticchie sullo zerbino."), "Milan", yusuf)
 	m.moment(290, "call", "", "", lena)
+
+	// What changed in their lives, and a few photos.
+	years := func(n int, kind, text, place string, people ...int64) {
+		m.life(m.today[:4], n, kind, text, place, people...)
+	}
+	m.moment(20, "home", w("The studio is by the river now", "Lo studio ora è sul fiume"), "Lisbon", marta)
+	years(8, "home", w("From Bologna to Lisbon", "Da Bologna a Lisbona"), "Lisbon", marta)
+	years(5, "milestone", w("Opened Studio Ferri", "Ha aperto lo Studio Ferri"), "", marta)
+	years(3, "love", w("She and Carlo, on a boat of course", "Lei e Carlo, in barca naturalmente"), "Cascais", marta, carlo)
+	m.moment(47, "job", w("Lead engineer on the night lines", "Capo progetto sulle linee notturne"), "", tom)
+	years(6, "child", "Ada", "", jonas)
+	years(2, "home", w("Bought the flat with the balcony", "Ha comprato la casa con il balcone"), "Bologna", giulia)
+	m.photo(m.moment(172, "met", w("A weekend on Carlo's boat. Seasick, happy.", "Un weekend sulla barca di Carlo. Mal di mare, felici."), "Cascais", marta, carlo), "sea")
+	m.photo(m.moment(44, "met", w("Planted the balcony together.", "Abbiamo piantato il balcone insieme."), "Bologna", giulia), "balcony")
+	m.photo(m.moment(24, "k-climb", w("Outdoors for the first time this year. He led the last pitch.", "Prima volta in parete quest'anno. Ha tirato lui l'ultimo tiro."), "Portland", tom), "hills")
+	m.photo(m.moment(366, "met", w("She showed me the river from the roof. We stayed until the lights came on.", "Mi ha mostrato il fiume dal tetto. Siamo rimasti finché si sono accese le luci."), "Lisbon", marta, tom), "river")
 
 	due := func(n int) *string { return new(day.Add(m.today, n)) }
 	m.note(marta, store.NoteEdit{Kind: new("promise"), Text: new(w("Send her the book about Lisbon tiles", "Mandarle il libro sugli azulejos")), Day: due(2)})
@@ -192,9 +207,25 @@ func (m *sampler) tie(a, b int64, kind string) {
 	m.keep(id, err)
 }
 
-func (m *sampler) moment(ago int, kind, text, place string, people ...int64) {
+func (m *sampler) moment(ago int, kind, text, place string, people ...int64) int64 {
 	on := day.Add(m.today, -ago)
 	id, _, err := m.st.AddMoment(m.ctx, store.MomentEdit{Kind: &kind, Day: &on, Text: &text, Place: &place, People: &people}, m.today, m.now)
+	return m.keep(id, err)
+}
+
+// life is something of which only the year is known.
+func (m *sampler) life(year string, ago int, kind, text, place string, people ...int64) {
+	n, _ := strconv.Atoi(year)
+	id, _, err := m.st.AddMoment(m.ctx, store.MomentEdit{Kind: &kind, Day: new(strconv.Itoa(n - ago)), Text: &text, Place: &place, People: &people}, m.today, m.now)
+	m.keep(id, err)
+}
+
+func (m *sampler) photo(moment int64, name string) {
+	p, ok := demoPictures()[name]
+	if !ok || m.err != nil {
+		return
+	}
+	id, _, err := m.st.AddMomentPhoto(m.ctx, moment, photo.Type, p.whole, p.small, p.width, p.height, m.now)
 	m.keep(id, err)
 }
 

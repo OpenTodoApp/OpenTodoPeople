@@ -1,15 +1,16 @@
 import { useState } from 'react'
 import { api, type Appointment, type Coming, type Hello, type Matters, type Today } from '../api'
-import { Near, near, rhythm, title, yearDay } from '../app/day'
+import { Near, near, rhythm, said, title, yearDay } from '../app/day'
 import { Empty, Page, Part } from '../app/Page'
 import { useLoad } from '../app/data'
 import { go } from '../app/route'
 import { useApp } from '../app/useApp'
 import { Avatar, Avatars } from '../people/Avatar'
 import { Capture } from '../people/Capture'
-import { momentIcon, out, talk, wayName } from '../people/kinds'
+import { momentIcon, momentName, out, talk, wayName } from '../people/kinds'
 import { MattersBeside } from '../people/Matters'
 import { MomentDialog } from '../people/MomentDialog'
+import { MomentRow } from '../people/MomentRow'
 import { NoteRow } from '../people/NoteRow'
 import { Button, Icon, Problem } from '../ui'
 
@@ -53,7 +54,12 @@ export function TodayPage({ onMenu }: { onMenu: () => void }) {
 function Day({ day }: { day: Today }) {
   const { words, act } = useApp()
   const open = day.hellos.filter((h) => h.state === 'open')
-  const quiet = !day.dates.length && !day.promises.length && !day.appointments.length && !day.suggested.length
+  const quiet =
+    !day.dates.length &&
+    !day.promises.length &&
+    !day.appointments.length &&
+    !day.suggested.length &&
+    !day.memories.length
   return (
     <div className="mt-8">
       {day.suggested.length > 0 && (
@@ -116,6 +122,15 @@ function Day({ day }: { day: Today }) {
           </ul>
         </Part>
       )}
+      {day.memories.length > 0 && (
+        <Part title={words.day.memories}>
+          <ul className="divide-y divide-soft">
+            {day.memories.map((m) => (
+              <MomentRow key={m.id} moment={m} />
+            ))}
+          </ul>
+        </Part>
+      )}
       {!open.length && quiet && !day.hellos.length && (
         <p className="py-16 text-center text-body text-muted">{words.day.nothing}</p>
       )}
@@ -128,13 +143,13 @@ function Day({ day }: { day: Today }) {
 
 /** Someone to say hello to: why today, what to bring up, how to reach them, and what was done about it. */
 export function HelloRow({ hello: h }: { hello: Hello }) {
-  const { words, today, act } = useApp()
+  const { words, today, act, choices } = useApp()
   const [writing, setWriting] = useState(false)
   // How to reach them is asked with the person: the day says only who.
   const { data } = useLoad(h.state === 'open' ? `person ${h.id}` : '', () => api.person(h.id))
   const ways = talk(data?.person.ways ?? []).slice(0, 2)
   const since = h.last ? words.day.last(near(h.last, today)) : words.day.never
-  const said = (kind: string) => void act(api.addMoment({ people: [h.id], kind, day: today }), words.day.said(h.name))
+  const wrote = (kind: string) => void act(api.addMoment({ people: [h.id], kind, day: today }), words.day.said(h.name))
 
   if (h.state !== 'open')
     return (
@@ -171,6 +186,18 @@ export function HelloRow({ hello: h }: { hello: Hello }) {
             {since}
             {h.every > 0 && ` · ${rhythm(h.every, words)}`}
           </p>
+          {h.life && (
+            <p className="mt-1.5 flex items-start gap-1.5 text-body text-default">
+              <Icon name={momentIcon(h.life.kind)} size="xs" className="mt-1 text-accent" />
+              <span className="min-w-0 wrap-anywhere">
+                {h.life.text || momentName(h.life.kind, words, choices)}
+                <span className="text-muted">
+                  {' · '}
+                  {h.life.day.length === 10 ? near(h.life.day, today) : said(h.life.day, today)}
+                </span>
+              </span>
+            </p>
+          )}
           {h.next.slice(0, 2).map((n) => (
             <p key={n.id} className="mt-1.5 flex items-start gap-1.5 text-body text-default">
               <Icon name="message-square" size="xs" className="mt-1 text-accent" />
@@ -180,7 +207,7 @@ export function HelloRow({ hello: h }: { hello: Hello }) {
         </div>
       </div>
       <div className="mt-3 flex flex-wrap items-center gap-2 lg:ps-15">
-        <Button size="sm" className="max-lg:min-h-10" onClick={() => said('message')}>
+        <Button size="sm" className="max-lg:min-h-10" onClick={() => wrote('message')}>
           <Icon name="check" size="xs" className="text-success" /> {words.day.didIt}
         </Button>
         {ways.map(({ way, href }) => (

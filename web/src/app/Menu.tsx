@@ -10,6 +10,7 @@ export const places: Place[] = [
   { id: 'today', icon: 'sun', label: (w) => w.nav.today },
   { id: 'people', icon: 'users-round', label: (w) => w.nav.people },
   { id: 'promises', icon: 'handshake', label: (w) => w.nav.promises },
+  { id: 'diary', icon: 'notebook-pen', label: (w) => w.nav.diary },
   { id: 'orbit', icon: 'orbit', label: (w) => w.nav.orbit },
   { id: 'circles', icon: 'circle-dot', label: (w) => w.nav.circles },
   { id: 'places', icon: 'map-pin', label: (w) => w.nav.places },

@@ -143,6 +143,20 @@ export type Moment = {
   private?: boolean
   origin?: string
   with: Who[]
+  /** Something that changed in their life, and not a time they were in touch: its day may be only a year or a month. */
+  life?: boolean
+  photos?: Picture[]
+}
+/** A photo of a moment, whole and small. */
+export type Picture = { id: number; photo: string; small: string; width: number; height: number }
+export type MomentsAsked = {
+  person?: number
+  before?: string
+  limit?: number
+  from?: string
+  to?: string
+  life?: boolean
+  photos?: boolean
 }
 export type Appointment = {
   id: number
@@ -156,6 +170,8 @@ export type Appointment = {
 export type PersonView = {
   person: Dossier
   moments: Moment[]
+  /** What changed in their life, the last first. */
+  life: Moment[]
   /** Where the older moments go on. */
   next?: string
   /** How many moments each month, as 2026-11. */
@@ -164,7 +180,13 @@ export type PersonView = {
   tasks: OpenTask[]
   maybe: MaybeTie[]
 }
-export type Hello = Person & { state: 'open' | 'done' | 'later'; moment?: Moment; next: Note[]; task?: string }
+export type Hello = Person & {
+  state: 'open' | 'done' | 'later'
+  moment?: Moment
+  next: Note[]
+  life?: Moment
+  task?: string
+}
 export type Today = {
   day: Day
   hellos: Hello[]
@@ -176,6 +198,8 @@ export type Today = {
   suggested: Appointment[]
   /** What is open with those of the appointments. */
   matters: Matters[]
+  /** Moments of these days in other years. */
+  memories: Moment[]
 }
 export type Circle = { id: number; name: string; hue: Hue; rhythm: number; people: number }
 export type FieldKind = 'text' | 'number' | 'date' | 'yesno' | 'choice' | 'link'
@@ -263,6 +287,7 @@ export type Choices = {
   today: Day
   hellos: number
   before: number
+  memories: boolean
   timezone: string
   digest: string
   /** How many minutes before an appointment to say what is open with them; 0 never. */
@@ -279,7 +304,7 @@ export type Choices = {
   hues: Hue[]
 }
 export type ChoicesEdit = Partial<
-  Pick<Choices, 'hellos' | 'before' | 'timezone' | 'digest' | 'ahead' | 'language' | 'sort' | 'page'> & {
+  Pick<Choices, 'hellos' | 'before' | 'memories' | 'timezone' | 'digest' | 'ahead' | 'language' | 'sort' | 'page'> & {
     kinds: (Omit<OwnKind, 'id'> & { id?: string })[]
   }
 >
@@ -533,13 +558,15 @@ export const api = {
   reading: (x: number) => call<{ articles: Article[]; problem?: string }>('GET', `${people(x)}/reading`),
 
   // What happens and what to keep in mind
-  moments: (p: { person?: number; before?: string; limit?: number }) => {
+  moments: (p: MomentsAsked) => {
     const q = new URLSearchParams(Object.entries(p).map(([k, v]) => [k, String(v)]))
-    return call<{ moments: Moment[]; next?: string }>('GET', `/api/v1/moments?${q}`)
+    return call<{ moments: Moment[]; next?: string; first?: Day }>('GET', `/api/v1/moments?${q}`)
   },
   addMoment: (m: MomentEdit) => call<Changed>('POST', '/api/v1/moments', m),
   editMoment: (x: number, m: MomentEdit) => call<Changed>('PATCH', `/api/v1/moments/${x}`, m),
   removeMoment: (x: number) => call<Changed>('DELETE', `/api/v1/moments/${x}`),
+  addMomentPhoto: (x: number, photo: Blob) => call<Changed>('POST', `/api/v1/moments/${x}/photos`, undefined, photo),
+  removeMomentPhoto: (x: number) => call<Changed>('DELETE', `/api/v1/moments/photos/${x}`),
   notes: (p: { kind?: NoteKind; done?: boolean }) => {
     const q = new URLSearchParams(Object.entries(p).map(([k, v]) => [k, String(v)]))
     return call<{ notes: Note[] }>('GET', `/api/v1/notes?${q}`)

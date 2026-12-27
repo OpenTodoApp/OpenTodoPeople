@@ -34,8 +34,9 @@ whole name, SHALL get only what was missing. One Undo SHALL take back the whole 
 
 ### Requirement: Export takes everything
 
-The owner SHALL take away everything as JSON, contacts as vCard, and a table as CSV. The JSON SHALL be readable by
-another People. A cell of the table SHALL not start a formula. An export asked with a token SHALL leave out what is
+The owner SHALL take away everything as an archive with the photos, everything but the photos as JSON, contacts as
+vCard, and a table as CSV. The archive and the JSON SHALL be readable by another People, which SHALL draw the photos
+again and limit what an archive may hold. A cell of the table SHALL not start a formula. An export asked with a token SHALL leave out what is
 private.
 
 #### Scenario: Another server

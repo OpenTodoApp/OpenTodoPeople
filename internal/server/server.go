@@ -129,9 +129,10 @@ type visitor struct {
 type handler func(w http.ResponseWriter, r *http.Request, v *visitor) error
 
 const (
-	maxBody   = 256 << 10
-	maxImport = 40 << 20 // a file of contacts, with their photos
-	maxPhoto  = 12 << 20
+	maxBody    = 256 << 10
+	maxImport  = 40 << 20 // a file of contacts, with their photos
+	maxPhoto   = 12 << 20
+	maxArchive = 300 << 20 // an export of People with its photos
 )
 
 // New makes the server.
@@ -282,10 +283,14 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		switch {
 		case r.URL.Path == "/api/v1/me/picture":
 			limit = maxPicture
-		case strings.HasPrefix(r.URL.Path, "/api/v1/people/") && strings.HasSuffix(r.URL.Path, "/photo"):
+		case strings.HasPrefix(r.URL.Path, "/api/v1/people/") && strings.HasSuffix(r.URL.Path, "/photo"),
+			strings.HasPrefix(r.URL.Path, "/api/v1/moments/") && strings.HasSuffix(r.URL.Path, "/photos"):
 			limit = maxPhoto
 		case r.URL.Path == "/api/v1/import":
 			limit = maxImport
+			if !s.Demo { // an archive with every photo, over a slow line
+				limit = maxArchive
+			}
 		case forContacts(r):
 			limit = maxPhoto
 		}
@@ -492,7 +497,7 @@ func (s *Server) app(w http.ResponseWriter, r *http.Request, _ *visitor) error {
 	// The app's own addresses are its page: /share is where the phone's share menu sends a text (the manifest's share
 	// target), /theme where a theme link opens.
 	switch top, _, _ := strings.Cut(name, "/"); top {
-	case "", "people", "circles", "orbit", "places", "promises", "search", "tidy", "close", "add", "share", "settings", "theme":
+	case "", "people", "circles", "orbit", "places", "promises", "search", "diary", "tidy", "close", "add", "share", "settings", "theme":
 		name = "index.html"
 	}
 	info, err := fs.Stat(s.App, name)

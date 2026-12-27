@@ -24,6 +24,7 @@ func today(c *command) error {
 			someone
 			State  string
 			Moment *aMoment
+			Life   *aMoment
 			Next   []aNote
 		}
 		More                    bool
@@ -33,6 +34,7 @@ func today(c *command) error {
 			ID               int64
 			Day, Time, Title string
 		}
+		Memories []aMoment
 	}
 	method, path := "GET", "/today"
 	if more {
@@ -68,6 +70,9 @@ func today(c *command) error {
 			if h.Moment != nil && h.Moment.Text != "" {
 				_ = c.say("       %s", oneLine(h.Moment.Text))
 			}
+			if h.Life != nil {
+				_ = c.say("       %s, in their life: %s", h.Life.Day, oneLine(strings.TrimSpace(h.Life.Kind+" "+h.Life.Text)))
+			}
 			for _, n := range h.Next {
 				_ = c.say("       ask: %s", oneLine(n.Text))
 			}
@@ -84,6 +89,11 @@ func today(c *command) error {
 	if head("Did these happen? otpe appointments -keep ID, or -drop ID", len(d.Suggested)) {
 		for _, a := range d.Suggested {
 			_ = c.say("  %d  %s %s", a.ID, a.Day, oneLine(a.Title))
+		}
+	}
+	if head("In other years", len(d.Memories)) {
+		if err := c.listMoments(d.Memories); err != nil {
+			return err
 		}
 	}
 	if quiet {
@@ -226,23 +236,54 @@ func (c *command) listMoments(list []aMoment) error {
 		for _, p := range m.With {
 			with = append(with, p.Name)
 		}
-		row(w, m.ID, m.Day, m.Kind, strings.Join(with, ", "), strings.TrimSpace(m.Text+inWords(" · ", m.Place)))
+		row(w, m.ID, m.Day, m.Kind, strings.Join(with, ", "), strings.TrimSpace(m.Text+inWords(" · ", m.Place)+photos(len(m.Photos))))
 	}
 	return w.Flush()
 }
 
+func photos(n int) string {
+	switch n {
+	case 0:
+		return ""
+	case 1:
+		return " · 1 photo"
+	}
+	return fmt.Sprintf(" · %d photos", n)
+}
+
+func memories(c *command) error {
+	var on string
+	if _, err := c.flags(func(fs *flag.FlagSet) { fs.StringVar(&on, "day", "", "") }); err != nil {
+		return err
+	}
+	var got struct{ Moments []aMoment }
+	if printed, err := c.ask("GET", "/memories?day="+url.QueryEscape(on), nil, &got); err != nil || printed {
+		return err
+	}
+	return c.listMoments(got.Moments)
+}
+
 func moments(c *command) error {
 	var from, to string
+	var life, seen bool
 	var n int
 	words, err := c.flags(func(fs *flag.FlagSet) {
 		fs.StringVar(&from, "from", "", "")
 		fs.StringVar(&to, "to", "", "")
 		fs.IntVar(&n, "n", 20, "")
+		fs.BoolVar(&life, "life", false, "")
+		fs.BoolVar(&seen, "photos", false, "")
 	})
 	if err != nil {
 		return err
 	}
 	q := url.Values{"limit": {strconv.Itoa(n)}, "from": {from}, "to": {to}}
+	if life {
+		q.Set("life", "1")
+	}
+	if seen {
+		q.Set("photos", "1")
+	}
 	if len(words) > 0 {
 		id, _, err := c.whom(strings.Join(words, " "))
 		if err != nil {
@@ -260,7 +301,9 @@ func moments(c *command) error {
 func moment(c *command) error {
 	body := map[string]any{}
 	var edit, rm int64
+	var photo string
 	words, err := c.flags(func(fs *flag.FlagSet) {
+		fs.StringVar(&photo, "photo", "", "")
 		for _, name := range []string{"kind", "day", "time", "text", "place"} {
 			fs.Func(name, "", func(v string) error { body[name] = v; return nil })
 		}
@@ -280,12 +323,35 @@ func moment(c *command) error {
 		}
 	}
 	if edit != 0 && len(body) > 0 {
-		return c.change("PATCH", fmt.Sprintf("/moments/%d", edit), body, "Changed")
+		if err := c.change("PATCH", fmt.Sprintf("/moments/%d", edit), body, "Changed"); err != nil || photo == "" {
+			return err
+		}
+	}
+	if edit != 0 && photo != "" {
+		return c.addPhoto(edit, photo)
 	}
 	if edit != 0 || len(words) == 0 {
 		return c.usage("moment WHO… [-kind call] [-day 2026-12-31] [-text TEXT]")
 	}
-	return c.change("POST", "/moments", body, "Written down, with "+names)
+	if photo == "" {
+		return c.change("POST", "/moments", body, "Written down, with "+names)
+	}
+	var made struct{ ID int64 }
+	if err := c.call(c.ctx, "POST", "/api/v1/moments", body, &made); err != nil {
+		return err
+	}
+	if err := c.say("Written down, with %s (id %d)", names, made.ID); err != nil {
+		return err
+	}
+	return c.addPhoto(made.ID, photo)
+}
+
+func (c *command) addPhoto(moment int64, name string) error {
+	var a struct{ Change, ID int64 }
+	if err := c.upload(c.ctx, fmt.Sprintf("/api/v1/moments/%d/photos", moment), name, &a); err != nil {
+		return err
+	}
+	return c.say("Added the photo. To take it back: otpe undo %d", a.Change)
 }
 
 func (c *command) listNotes(list []aNote, names bool) error {
