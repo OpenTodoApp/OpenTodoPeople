@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Checks every way to install Read in deploy/: each names an image that exists, only variables the server reads, port
+# Checks every way to install People in deploy/: each names an image that exists, only variables the server reads, port
 # 8080 and /data, and parses as its platform reads it. A tool that is missing skips its check, except in CI.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -62,7 +62,7 @@ if have docker; then
   for file in compose.yaml coolify.yaml deploy/coolify/opentodo-people.yaml deploy/{synology,truenas}/compose.yaml \
     deploy/casaos/docker-compose.yml deploy/dokploy/opentodo-people/docker-compose.yml deploy/runtipi/opentodo-people/docker-compose.yml; do
     # The platforms fill these in.
-    AppID=read APP_DATA_DIR=/tmp OTPE_SETUP_CODE=x SERVICE_URL_READ=x SERVICE_URL_OPENTODOREAD=x SERVICE_PASSWORD_SETUP=x \
+    AppID=people APP_DATA_DIR=/tmp OTPE_SETUP_CODE=x SERVICE_URL_PEOPLE=x SERVICE_URL_OPENTODOPEOPLE=x SERVICE_PASSWORD_SETUP=x \
       docker compose -f "$file" config -q || wrong "$file"
   done
 fi
@@ -72,7 +72,7 @@ if have helm; then
   for with in "" "--set ingress.enabled=true,ingress.tls[0].secretName=tls" "--set httpRoute.enabled=true,httpRoute.parentRefs[0].name=gateway" \
     "--set persistence.enabled=false,setupCode.generate=false"; do
     # shellcheck disable=SC2086 # the options are words
-    helm template read "$chart" --kube-version 1.34.0 $with >/dev/null || wrong "$chart $with"
+    helm template people "$chart" --kube-version 1.34.0 $with >/dev/null || wrong "$chart $with"
   done
 fi
 if have shellcheck; then shellcheck scripts/*.sh scripts/release/*.sh deploy/systemd/*.sh deploy/homeassistant/opentodo-people/run.sh || failed=1; fi

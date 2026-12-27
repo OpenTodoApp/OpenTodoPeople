@@ -9,8 +9,8 @@ section: web
 priority: optional
 maintainer: OpenTodo <info@open-todo.app>
 description: |-
-  OpenTodo People, a self-hosted reader.
-  Everything you follow, down to five articles a day, and a memory of what you keep.
+  OpenTodo People, a self-hosted personal CRM.
+  The people who matter, remembered: moments, dates and promises, and who to write to today.
   The server runs as the service opentodopeople; otpe is its command line.
 vendor: OpenTodo
 homepage: https://people.open-todo.app

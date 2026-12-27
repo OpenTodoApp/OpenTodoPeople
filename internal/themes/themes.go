@@ -99,10 +99,6 @@ func Code(err error) string {
 	return ""
 }
 
-// Migrate brings a document of an older known format to the current one (design
-// D2). There is only format 1, so it returns the document unchanged.
-func Migrate(doc []byte) []byte { return doc }
-
 func sortedKeys(m map[string]any) []string {
 	keys := make([]string, 0, len(m))
 	for k := range m {

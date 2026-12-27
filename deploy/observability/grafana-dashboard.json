@@ -25,7 +25,7 @@
   "panels": [
     {
       "id": 1,
-      "title": "Fetcher's last round",
+      "title": "Since the last backup",
       "type": "stat",
       "datasource": {
         "type": "prometheus",
@@ -50,14 +50,14 @@
             "type": "prometheus",
             "uid": "${source}"
           },
-          "expr": "time() - otpe_job_last_run_seconds{job=\"fetch\"}",
+          "expr": "time() - otpe_job_last_run_seconds{job=\"backup\"}",
           "legendFormat": ""
         }
       ]
     },
     {
       "id": 2,
-      "title": "Sources failing",
+      "title": "People",
       "type": "stat",
       "datasource": {
         "type": "prometheus",
@@ -82,7 +82,7 @@
             "type": "prometheus",
             "uid": "${source}"
           },
-          "expr": "otpe_sources{state=\"failing\"}",
+          "expr": "otpe_people",
           "legendFormat": ""
         }
       ]
@@ -244,99 +244,6 @@
       }
     },
     {
-      "id": 7,
-      "title": "Fetches, by result",
-      "type": "timeseries",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "${source}"
-      },
-      "gridPos": {
-        "x": 0,
-        "y": 12,
-        "w": 12,
-        "h": 8
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "opm",
-          "custom": {
-            "lineWidth": 2,
-            "fillOpacity": 8,
-            "showPoints": "never"
-          }
-        },
-        "overrides": []
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${source}"
-          },
-          "expr": "sum by (result) (rate(otpe_fetch_duration_seconds_count[$__rate_interval])) * 60",
-          "legendFormat": "{{result}}"
-        }
-      ],
-      "options": {
-        "legend": {
-          "showLegend": true,
-          "placement": "bottom"
-        },
-        "tooltip": {
-          "mode": "multi"
-        }
-      }
-    },
-    {
-      "id": 8,
-      "title": "Fetching is behind by",
-      "type": "timeseries",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "${source}"
-      },
-      "gridPos": {
-        "x": 12,
-        "y": 12,
-        "w": 12,
-        "h": 8
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "s",
-          "custom": {
-            "lineWidth": 2,
-            "fillOpacity": 8,
-            "showPoints": "never"
-          }
-        },
-        "overrides": []
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${source}"
-          },
-          "expr": "otpe_fetch_lag_seconds",
-          "legendFormat": ""
-        }
-      ],
-      "description": "How long the source that waits most has been due.",
-      "options": {
-        "legend": {
-          "showLegend": false,
-          "placement": "bottom"
-        },
-        "tooltip": {
-          "mode": "multi"
-        }
-      }
-    },
-    {
       "id": 9,
       "title": "Jobs, 95%",
       "type": "timeseries",
@@ -346,7 +253,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 20,
+        "y": 12,
         "w": 12,
         "h": 8
       },
@@ -392,7 +299,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 20,
+        "y": 12,
         "w": 12,
         "h": 8
       },
@@ -438,7 +345,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 28,
+        "y": 20,
         "w": 8,
         "h": 8
       },
@@ -484,7 +391,7 @@
       },
       "gridPos": {
         "x": 8,
-        "y": 28,
+        "y": 20,
         "w": 8,
         "h": 8
       },
@@ -508,15 +415,6 @@
           },
           "expr": "process_resident_memory_bytes",
           "legendFormat": "process"
-        },
-        {
-          "refId": "B",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${source}"
-          },
-          "expr": "otpe_vector_index_bytes",
-          "legendFormat": "index: {{index}}"
         }
       ],
       "options": {
@@ -539,7 +437,7 @@
       },
       "gridPos": {
         "x": 16,
-        "y": 28,
+        "y": 20,
         "w": 8,
         "h": 8
       },
@@ -578,7 +476,7 @@
     },
     {
       "id": 14,
-      "title": "New articles in an hour",
+      "title": "Moments written down in a day",
       "type": "timeseries",
       "datasource": {
         "type": "prometheus",
@@ -586,7 +484,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 36,
+        "y": 28,
         "w": 8,
         "h": 8
       },
@@ -608,7 +506,7 @@
             "type": "prometheus",
             "uid": "${source}"
           },
-          "expr": "increase(otpe_articles_added_total[1h])",
+          "expr": "delta(otpe_moments[1d])",
           "legendFormat": ""
         }
       ],
@@ -632,7 +530,7 @@
       },
       "gridPos": {
         "x": 8,
-        "y": 36,
+        "y": 28,
         "w": 8,
         "h": 8
       },
@@ -678,7 +576,7 @@
       },
       "gridPos": {
         "x": 16,
-        "y": 36,
+        "y": 28,
         "w": 8,
         "h": 8
       },

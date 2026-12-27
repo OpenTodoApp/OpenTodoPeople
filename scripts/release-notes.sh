@@ -13,7 +13,7 @@ cat <<NOTES
 
 **Install**
 
-- Docker: \`docker run -d -p 8080:8080 -v read:/data ghcr.io/opentodoapp/opentodopeople:$version\`, or the
+- Docker: \`docker run -d -p 8082:8080 -v people:/data ghcr.io/opentodoapp/opentodopeople:$version\`, or the
   \`compose.yaml\` below: \`docker compose up -d\`. To update: \`docker compose pull && docker compose up -d\`.
 - Debian, Ubuntu, Fedora: \`opentodopeople_${version}_<arch>.deb\` or \`.rpm\` below, then
   \`sudo systemctl enable --now opentodopeople\`.

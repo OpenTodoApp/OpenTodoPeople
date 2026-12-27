@@ -1,4 +1,4 @@
-# A Prometheus that watches Read. docs/observability.md
+# A Prometheus that watches People. docs/observability.md
 global:
   scrape_interval: 30s
 
@@ -9,6 +9,6 @@ scrape_configs:
     scheme: https
     authorization:
       # The value of OTPE_METRICS_TOKEN, in a file only Prometheus can read.
-      credentials_file: /etc/prometheus/read-token
+      credentials_file: /etc/prometheus/people-token
     static_configs:
       - targets: [people.example.com]

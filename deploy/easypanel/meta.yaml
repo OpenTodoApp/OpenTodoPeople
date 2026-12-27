@@ -1,5 +1,5 @@
 name: OpenTodo People
-description: "A self-hosted reader: everything you follow, down to five articles a day, and a memory of what you keep."
+description: "A self-hosted personal CRM: the people who matter, remembered."
 instructions:
   Open the domain of the service. The first visit asks for a code to make your
   account; it is OTPE_SETUP_CODE in the service's Environment tab. If you change
@@ -31,18 +31,18 @@ schema:
     appServiceImage:
       type: string
       title: App Service Image
-      default: ghcr.io/opentodoapp/opentodopeople:0.9.0
+      default: ghcr.io/opentodoapp/opentodopeople:0.1.0
 benefits:
-  - title: Five a Day
-    description: Rules you can read pick a few articles, and the rest waits.
-  - title: A Memory
-    description: What you keep stays, with highlights and notes, searched by meaning.
+  - title: Who to Write to Today
+    description: A short list each day, with the reason beside each name.
+  - title: Nothing Forgotten
+    description: Moments, dates, promises and gifts, person by person.
 features:
-  - title: Many Sources
-    description: Feeds, sites, newsletters and podcasts, with OPML in and out.
+  - title: Your Contacts and Calendars
+    description: Contacts on the phone through CardDAV, calendars, vCard and CSV.
   - title: For Agents Too
     description: A REST API, an MCP server and a command line.
 tags:
-  - RSS
-  - Reader
+  - CRM
+  - Contacts
   - Self-Hosted

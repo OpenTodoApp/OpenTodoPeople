@@ -1,4 +1,4 @@
-// Copies OpenTodo's themes and theme code into Read, so that both apps read the same documents and give them the same
+// Copies OpenTodo's themes and theme code into People, so that both apps read the same documents and give them the same
 // colours. Nothing it writes is edited by hand. Needs a checkout of OpenTodo with web/node_modules installed:
 //
 //   node scripts/sync-themes.mjs ../OpenTodo

@@ -1,13 +1,13 @@
 {
   "id": "opentodo-people",
   "name": "OpenTodo People",
-  "version": "0.9.0",
-  "description": "A self-hosted reader: everything you follow, down to five articles a day, and a memory of what you keep.",
+  "version": "0.1.0",
+  "description": "A self-hosted personal CRM: the people who matter, remembered.",
   "logo": "opentodo-people.svg",
   "links": {
     "github": "https://github.com/OpenTodoApp/OpenTodoPeople",
     "website": "https://people.open-todo.app",
     "docs": "https://github.com/OpenTodoApp/OpenTodoPeople/blob/main/docs/install.md#dokploy"
   },
-  "tags": ["rss", "reader", "self-hosted"]
+  "tags": ["crm", "contacts", "self-hosted"]
 }

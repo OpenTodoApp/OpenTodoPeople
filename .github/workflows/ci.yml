@@ -21,7 +21,7 @@ jobs:
           TITLE: ${{ github.event.pull_request.title }}
         run: |
           grep -qE '^(feat|fix|perf|refactor|docs|test|build|ci|chore)(\([a-z0-9-]+\))?!?: .+' <<<"$TITLE" || {
-            echo "::error::The title must look like 'feat(sources): import OPML'"; exit 1; }
+            echo "::error::The title must look like 'feat(people): import vCards'"; exit 1; }
   web:
     name: Web (check, test)
     runs-on: ubuntu-latest
@@ -90,79 +90,6 @@ jobs:
           done
           ./scripts/release/linux-packages.sh 0.0.1 dist
       - run: ./scripts/check-packages.sh dist/opentodopeople_0.0.1_amd64.deb
-  android:
-    name: Android app (test, lint, build)
-    runs-on: ubuntu-latest
-    timeout-minutes: 40
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-        with:
-          # Microsoft's build, its signature checked: Eclipse's was cut off after the break-in of 2026-12-24.
-          distribution: microsoft
-          java-version: 21.0.13+1 # Microsoft's 21.0.13.1
-          verify-signature: true
-      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
-        with:
-          packages: "platforms;android-36 build-tools;36.0.0"
-      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
-      - run: node --test scripts/release/*.test.mjs
-      - run: make android
-      - name: The release's signing, with a key made for this run
-        run: |
-          export KEYSTORE_PASSWORD='a\b #=c' KEY_ALIAS=read
-          export KEY_PASSWORD=$KEYSTORE_PASSWORD
-          keytool -genkeypair -storetype PKCS12 -keystore "$RUNNER_TEMP/ci.p12" -storepass:env KEYSTORE_PASSWORD \
-            -alias read -keyalg RSA -keysize 3072 -validity 1 -dname CN=ci
-          KEYSTORE_BASE64=$(base64 "$RUNNER_TEMP/ci.p12") ./scripts/release/android-sign.sh 0.0.1 "$RUNNER_TEMP/signed"
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: opentodopeople-android-debug
-          path: mobile/android/app/build/outputs/apk/debug/app-debug.apk
-  # The iOS app: Xcode and a simulator, so a macOS runner. No Apple account here: the last step is the first half of
-  # the TestFlight upload, an unsigned archive signed ad hoc with the entitlements, so that path is checked on every
-  # change.
-  # macOS runners are scarce: GitHub drops a queued job after about 20 minutes. So the iOS job runs only when a
-  # change can reach the iPhone app, and never inside a release (release.yml builds the app again for TestFlight).
-  ios-changes:
-    name: iOS app (does this change reach it?)
-    if: ${{ !startsWith(github.ref, 'refs/tags/') }}
-    runs-on: ubuntu-latest
-    outputs:
-      ios: ${{ steps.diff.outputs.ios }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-          fetch-depth: 0
-      - id: diff
-        env:
-          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
-          HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
-        run: |
-          if ! git cat-file -e "$BASE^{commit}" 2>/dev/null; then echo "ios=true" >>"$GITHUB_OUTPUT"; exit 0; fi
-          if git diff --name-only "$BASE...$HEAD" | grep -vE '^mobile/ios/store/|\.md$' | grep -qE '^(mobile/ios/|scripts/release/(ios|appstore)|web/src/appShell|Makefile$|\.github/workflows/(ci|ios-[a-z-]+)\.yml$)'; then
-            echo "ios=true" >>"$GITHUB_OUTPUT"
-          else
-            echo "ios=false" >>"$GITHUB_OUTPUT"
-            echo "### iOS app: not built, this change does not reach it" >>"$GITHUB_STEP_SUMMARY"
-          fi
-  ios:
-    name: iOS app (test, build, archive)
-    needs: ios-changes
-    if: needs.ios-changes.outputs.ios == 'true'
-    runs-on: xcode-27  # the iOS 27 SDK, which Apple asks for from April 2027
-    timeout-minutes: 45
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - run: brew install xcodegen
-      - run: scripts/release/ios-testflight.sh xcode
-      - run: make ios
-      - run: make ios-archive
   specs:
     name: Specs
     runs-on: ubuntu-latest

@@ -1,8 +1,8 @@
 // Package observe says how the server is doing, to whoever runs it: counters and timings in the text format Prometheus
 // reads, what each background job did last, and, when the owner names a collector, traces over OTLP. It is written by
 // hand rather than with the Prometheus and OpenTelemetry libraries, which bring dozens of packages for the little
-// Read needs. Nothing leaves the server unless the owner asks for it, and no metric or span names an article, a source,
-// a search or a person.
+// People needs. Nothing leaves the server unless the owner asks for it, and no metric or span names a person, a place or
+// a search.
 package observe
 
 import (
@@ -48,7 +48,7 @@ type series struct {
 	counts []uint64
 }
 
-// seconds are the buckets of every duration: from what a cached answer takes to what a slow feed or a model does.
+// seconds are the buckets of every duration: from what a cached answer takes to what a slow calendar or a model does.
 var seconds = []float64{0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10, 30, 60}
 
 // Counter adds a metric that only goes up. Its name ends in _total.

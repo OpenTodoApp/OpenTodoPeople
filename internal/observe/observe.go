@@ -16,8 +16,7 @@ type Observer struct {
 	// Started is when the server started.
 	Started time.Time
 
-	requests, fetches, jobs, models *Vec
-	added, tokens, tools            *Vec
+	requests, jobs, models, tokens, tools *Vec
 
 	now   func() time.Time
 	mu    sync.Mutex
@@ -44,8 +43,6 @@ func New(now func() time.Time, t *Tracer) *Observer {
 	o := &Observer{Tracer: t, Started: now(), now: now, known: map[string]*Job{}}
 	o.requests = o.Seconds("otpe_http_request_duration_seconds", "Requests answered, by route and status.", "route", "status")
 	o.tools = o.Counter("otpe_mcp_calls_total", "Tools called by agents over MCP, by tool and result.", "tool", "result")
-	o.fetches = o.Seconds("otpe_fetch_duration_seconds", "Sources asked for what is new, by result: ok, not_modified or error.", "result")
-	o.added = o.Counter("otpe_articles_added_total", "New articles kept from sources.")
 	o.jobs = o.Seconds("otpe_job_duration_seconds", "Runs of the background jobs, by job and result: ok or error.", "job", "result")
 	o.models = o.Seconds("otpe_ai_request_duration_seconds", "Requests to the AI model the owner configured, by task and result: ok or error.", "task", "result")
 	o.tokens = o.Counter("otpe_ai_tokens_total", "Tokens the AI model counted, by task and direction: in or out.", "task", "direction")
@@ -67,8 +64,8 @@ func result(err error) string {
 	return "ok"
 }
 
-// Request records an answered request. route is the pattern it matched, never its address, which may name what a
-// person reads.
+// Request records an answered request. route is the pattern it matched, never its address, which may name whom a
+// person looks at.
 func (o *Observer) Request(route, status string, took time.Duration) {
 	if o != nil {
 		o.requests.Observe(took, route, status)
@@ -79,20 +76,6 @@ func (o *Observer) Request(route, status string, took time.Duration) {
 func (o *Observer) Tool(name string, err error) {
 	if o != nil {
 		o.tools.Add(1, name, result(err))
-	}
-}
-
-// Fetch records one source asked, with its result (ok, not_modified, error).
-func (o *Observer) Fetch(result string, took time.Duration) {
-	if o != nil {
-		o.fetches.Observe(took, result)
-	}
-}
-
-// Added records new articles.
-func (o *Observer) Added(n int) {
-	if o != nil {
-		o.added.Add(float64(n))
 	}
 }
 
@@ -203,14 +186,4 @@ func (o *Observer) RequestTotals() (count, failed uint64, half, most time.Durati
 	count, _ = o.requests.Totals(nil)
 	failed, _ = o.requests.Totals(func(v []string) bool { return v[1] >= "500" })
 	return count, failed, o.requests.Quantile(0.5, nil), o.requests.Quantile(0.95, nil)
-}
-
-// FetchTotals are the fetches since the start, and those that failed.
-func (o *Observer) FetchTotals() (count, failed uint64) {
-	if o == nil {
-		return 0, 0
-	}
-	count, _ = o.fetches.Totals(nil)
-	failed, _ = o.fetches.Totals(func(v []string) bool { return v[0] == "error" })
-	return count, failed
 }

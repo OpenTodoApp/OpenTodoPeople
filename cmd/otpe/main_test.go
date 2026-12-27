@@ -105,7 +105,7 @@ func TestADayWithOtpe(t *testing.T) {
 
 	has(t, says(t, "add", "Coffee with Marta yesterday, she is moving to Porto; remind me to send her the book on Friday"), "Marta Ferri", "Saved")
 	has(t, says(t, "moments", "marta"), "met", "Porto")
-	has(t, says(t, "notes", "marta", "-kind", "promise"), "send her the book")
+	has(t, says(t, "notes", "marta", "-kind", "promise"), "Send her the book")
 	has(t, fails(t, "add", "had a nice walk by the river"), "-with")
 	says(t, "add", "had a nice walk by the river", "-with", "tom")
 	has(t, says(t, "moment", "tom", "marta", "-kind", "call", "-text", "The three of us"), "Tom Okafor, Marta Ferri")

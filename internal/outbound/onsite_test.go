@@ -38,7 +38,7 @@ func TestAKeyNeverFollowsARedirectElsewhere(t *testing.T) {
 			return a.Status, string(a.Body)
 		},
 	}
-	for name, client := range map[string]*http.Client{"model": ForModel("test"), "sound": ForSound("test"), "collector": ForCollector("test")} {
+	for name, client := range map[string]*http.Client{"model": ForModel("test"), "collector": ForCollector("test")} {
 		ways[name] = func(address string) (int, string) {
 			req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, address, strings.NewReader("text"))
 			if err != nil {
@@ -75,6 +75,8 @@ func TestOnItsSite(t *testing.T) {
 		{"https://api.example.com/", "http://api.example.com/", false},
 		{"https://example.com/", "https://sub.example.com/", false},
 		{"https://example.com/", "https://example.com:8443/", false},
+		{"https://example.com:443/", "https://EXAMPLE.com/", true},
+		{"http://example.com:8080/", "https://example.com/", false},
 	} {
 		from, _ := url.Parse(c.from)
 		to, _ := url.Parse(c.to)

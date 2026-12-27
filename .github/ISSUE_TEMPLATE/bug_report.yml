@@ -5,7 +5,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Thanks for reporting! Please never paste passwords, tokens, setup codes or AI keys here.
+        Thanks for reporting! Please never paste passwords, tokens, setup codes or AI keys here, nor anything about real people: invent the names.
   - type: textarea
     id: what
     attributes:
@@ -21,12 +21,6 @@ body:
         1. Open …
         2. Tap …
         3. See …
-  - type: input
-    id: source
-    attributes:
-      label: The source, if it is about one
-      description: The address of the feed or site, when a source is not read as it should be.
-      placeholder: https://example.com/feed.xml
   - type: input
     id: version
     attributes:
@@ -56,5 +50,5 @@ body:
     id: logs
     attributes:
       label: Logs or console output
-      description: Server log lines (`docker logs`) or browser console errors, with anything private removed.
+      description: Server log lines (`docker logs`) or browser console errors, with anything private removed, names of people first.
       render: text

@@ -2,7 +2,7 @@
 # Change the path to a dataset owned by apps (568). Guide: https://github.com/OpenTodoApp/OpenTodoPeople/blob/main/docs/install.md#truenas
 services:
   opentodo-people:
-    image: ghcr.io/opentodoapp/opentodopeople:0.9.0
+    image: ghcr.io/opentodoapp/opentodopeople:0.1.0
     user: "568:568"
     restart: unless-stopped
     ports:

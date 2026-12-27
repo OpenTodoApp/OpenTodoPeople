@@ -28,8 +28,8 @@ darwin_arm=$(platform darwin-arm64) darwin_intel=$(platform darwin-amd64)
 linux_arm=$(platform linux-arm64) linux_intel=$(platform linux-amd64)
 cat >"$out/homebrew-tap/Formula/opentodo-people.rb" <<RB
 # $note
-class OpentodoRead < Formula
-  desc "Self-hosted reader: everything you follow, down to five articles a day"
+class OpentodoPeople < Formula
+  desc "Self-hosted personal CRM: the people who matter, remembered"
   homepage "https://people.open-todo.app"
   version "$version"
   license "AGPL-3.0-only"
@@ -88,7 +88,7 @@ windows() {
 }
 x64=$(windows amd64) arm=$(windows arm64)
 jq -n --arg note "$note" --arg v "$version" --argjson x64 "$x64" --argjson arm "$arm" \
-  '{"##": $note, version: $v, description: "Self-hosted reader: everything you follow, down to five articles a day",
+  '{"##": $note, version: $v, description: "Self-hosted personal CRM: the people who matter, remembered",
     homepage: "https://people.open-todo.app", license: "AGPL-3.0-only", architecture: {"64bit": $x64, arm64: $arm},
     bin: ["opentodopeople.exe", "otpe.exe"], persist: "data", env_set: {OTPE_DATA_DIR: "$dir\\data"}}' \
   >"$out/scoop-bucket/bucket/opentodo-people.json"

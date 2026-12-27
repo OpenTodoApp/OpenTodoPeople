@@ -1,4 +1,4 @@
-# Ways to install Read
+# Ways to install People
 
 One folder per platform, in the platform's own format. What people do with them is in [docs/install.md](../docs/install.md).
 `make deploy` (part of `make check` and of CI) checks them all: the image, the variables (only ones the server reads),
@@ -25,7 +25,7 @@ a version changes name the release; `make release-prepare VERSION=x.y.z` moves t
 | `easypanel` | version | A pull request to `easypanel-io/templates` | A pull request |
 | `caprover` | version | A pull request to `caprover/one-click-apps` | A pull request |
 
-None of the outside stores has Read yet.
+None of the outside stores has People yet.
 
 ## The project's own stores
 

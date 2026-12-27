@@ -1,4 +1,4 @@
-# The design workbench on GitHub Pages, as OpenTodo's: foundations, primitives, the reader's pieces and the proposals,
+# The design workbench on GitHub Pages, as OpenTodo's: foundations, primitives, the app's pieces and the proposals,
 # built from main. Fixture data only. Needs Settings → Pages → Source: GitHub Actions, once.
 name: Workbench on Pages
 

@@ -13,7 +13,7 @@ imagePullSecrets: []
 env:
   # The https address people open. Empty with an Ingress that has tls: https://<ingress.host>.
   OTPE_PUBLIC_URL: ""
-  # "true" lets Read fetch feeds from the cluster's network.
+  # "true" lets People read calendars and address books, and reach an OpenTodo, on the cluster's network.
   OTPE_ALLOW_PRIVATE: "false"
 
 # More environment entries in Kubernetes form, such as values from your own Secrets.

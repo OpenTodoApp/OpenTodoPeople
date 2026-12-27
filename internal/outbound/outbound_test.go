@@ -7,7 +7,6 @@ import (
 	"net/netip"
 	"strings"
 	"testing"
-	"time"
 )
 
 func TestPublic(t *testing.T) {
@@ -39,27 +38,18 @@ func TestRefusesLocalAddresses(t *testing.T) {
 	}
 }
 
-func TestLimitsAndConditionalRequests(t *testing.T) {
+func TestLimits(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Header.Get("If-None-Match") == `"1"` {
-			w.WriteHeader(http.StatusNotModified)
-			return
-		}
 		if r.URL.Path == "/big" {
 			_, _ = w.Write([]byte(strings.Repeat("x", 2000)))
 			return
 		}
-		w.Header().Set("ETag", `"1"`)
 		_, _ = w.Write([]byte("hello"))
 	}))
 	defer srv.Close()
 	c := New("test", true)
 	a, err := c.Get(t.Context(), Request{URL: srv.URL})
-	if err != nil || string(a.Body) != "hello" || a.ETag != `"1"` {
-		t.Fatalf("%+v %v", a, err)
-	}
-	a, err = c.Get(t.Context(), Request{URL: srv.URL, ETag: a.ETag})
-	if err != nil || a.Status != 304 || a.Body != nil {
+	if err != nil || string(a.Body) != "hello" {
 		t.Fatalf("%+v %v", a, err)
 	}
 	if _, err := c.Get(t.Context(), Request{URL: srv.URL + "/big", Limit: 100}); !errors.Is(err, ErrTooLarge) {
@@ -79,38 +69,7 @@ func TestRedirectIsChecked(t *testing.T) {
 	}
 }
 
-func TestMovedAndRetryAfter(t *testing.T) {
-	mux := http.NewServeMux()
-	mux.HandleFunc("/a", func(w http.ResponseWriter, r *http.Request) { http.Redirect(w, r, "/b", http.StatusPermanentRedirect) })
-	mux.HandleFunc("/b", func(w http.ResponseWriter, r *http.Request) { http.Redirect(w, r, "/c", http.StatusMovedPermanently) })
-	mux.HandleFunc("/t", func(w http.ResponseWriter, r *http.Request) { http.Redirect(w, r, "/c", http.StatusTemporaryRedirect) })
-	mux.HandleFunc("/m", func(w http.ResponseWriter, r *http.Request) { http.Redirect(w, r, "/t", http.StatusMovedPermanently) })
-	mux.HandleFunc("/c", func(w http.ResponseWriter, _ *http.Request) {
-		w.Header().Set("Retry-After", "120")
-		_, _ = w.Write([]byte("ok"))
-	})
-	srv := httptest.NewServer(mux)
-	defer srv.Close()
-	c := New("test", true)
-	for path, want := range map[string]bool{"/a": true, "/t": false, "/m": false, "/c": false} {
-		a, err := c.Get(t.Context(), Request{URL: srv.URL + path})
-		if err != nil || a.Moved != want || a.URL.Path != "/c" {
-			t.Errorf("%s: moved %v at %v (%v), want moved %v", path, a.Moved, a.URL, err, want)
-		}
-		if got := RetryAfter(a.RetryAfter, time.Now()); got != 2*time.Minute {
-			t.Errorf("%s: retry after %v", path, got)
-		}
-	}
-	now := time.Date(2027, 1, 1, 12, 0, 0, 0, time.UTC)
-	for h, want := range map[string]time.Duration{"": 0, "x": 0, "-5": 0, "30": 30 * time.Second,
-		"Fri, 01 Jan 2027 13:00:00 GMT": time.Hour, "Fri, 01 Jan 2027 11:00:00 GMT": 0} {
-		if got := RetryAfter(h, now); got != want {
-			t.Errorf("Retry-After %q: %v, want %v", h, got, want)
-		}
-	}
-}
-
-func TestRedirectsEndAndDialIsChecked(t *testing.T) {
+func TestRedirectsEnd(t *testing.T) {
 	loop := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, r.URL.Path+"x", http.StatusFound)
 	}))
@@ -118,16 +77,6 @@ func TestRedirectsEndAndDialIsChecked(t *testing.T) {
 	if _, err := New("test", true).Get(t.Context(), Request{URL: loop.URL + "/"}); err == nil || !strings.Contains(err.Error(), "too many redirects") {
 		t.Fatalf("a redirect loop: %v", err)
 	}
-	// The mail reader's connections follow the same rule as requests.
-	host := strings.TrimPrefix(loop.URL, "http://")
-	if _, err := New("test", false).Dial(t.Context(), "tcp", host); !errors.Is(err, ErrRefused) {
-		t.Fatalf("dial %s: %v", host, err)
-	}
-	conn, err := New("test", true).Dial(t.Context(), "tcp", host)
-	if err != nil {
-		t.Fatalf("dial allowed: %v", err)
-	}
-	_ = conn.Close()
 }
 
 // The provider's client secret and codes go where the provider said, never on to where that sends them.

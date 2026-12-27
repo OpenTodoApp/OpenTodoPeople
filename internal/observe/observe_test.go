@@ -103,8 +103,6 @@ func TestJobs(t *testing.T) {
 func TestNobodyListens(t *testing.T) {
 	var o *Observer
 	o.Request("a", "200", 1)
-	o.Fetch("ok", 1)
-	o.Added(1)
 	o.Tool("a", nil)
 	o.Model("ask", 1, 1, 1, nil)
 	o.Expect("a", 1)

@@ -1,5 +1,5 @@
 // Shots of every story of Proposals/<name>, at 1280 and 390 px, light and dark, into shots/proposals/<name>/.
-// Usage: make proposal-shots NAME=reader-look (builds the workbench first). Needs Playwright, as installed for CI.
+// Usage: make proposal-shots NAME=orbit-look (builds the workbench first). Needs Playwright, as installed for CI.
 import { createServer } from 'node:http'
 import { mkdirSync, readFileSync, existsSync } from 'node:fs'
 import { extname, join } from 'node:path'
@@ -8,7 +8,7 @@ import { createRequire } from 'node:module'
 const name = process.argv[2]
 // FULL=1 shoots the whole page, for a proposal that scrolls.
 const fullPage = process.env.FULL === '1'
-if (!name) throw new Error('give the proposal name, such as reader-look')
+if (!name) throw new Error('give the proposal name, such as orbit-look')
 const root = 'web/storybook-static'
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2' }
 const server = createServer((req, res) => {

@@ -14,7 +14,7 @@ echo 'OTPE_ADDR=:8082' | sudo tee -a /etc/opentodopeople.env >/dev/null
 sudo systemctl enable --now opentodopeople
 healthy
 [[ $(sudo journalctl -u opentodopeople) == *code=* ]]
-sudo test -f /var/lib/opentodopeople/read.db
+sudo test -f /var/lib/opentodopeople/people.db
 # An update restarts it, keeping the settings and the data.
 before=$(systemctl show -p MainPID --value opentodopeople)
 sudo apt-get install -y --reinstall "$package"
@@ -22,5 +22,5 @@ healthy
 [ "$(systemctl show -p MainPID --value opentodopeople)" != "$before" ]
 sudo apt-get remove -y opentodopeople
 if systemctl is-active opentodopeople; then exit 1; fi
-sudo test -f /var/lib/opentodopeople/read.db
+sudo test -f /var/lib/opentodopeople/people.db
 echo "package: installs, runs, updates and goes, leaving the data"

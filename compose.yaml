@@ -1,17 +1,17 @@
 # OpenTodo People on your own server. Nothing to set first: `docker compose up -d`, then open http://<this computer>:8082
 services:
-  read:
-    image: ghcr.io/opentodoapp/opentodopeople:${OPENTODOREAD_VERSION:-latest}
+  people:
+    image: ghcr.io/opentodoapp/opentodopeople:${OPENTODOPEOPLE_VERSION:-latest}
     restart: unless-stopped
-    ports: ['${READ_PORT:-8082}:8080']
+    ports: ['${PEOPLE_PORT:-8082}:8080']
     environment:
       # The address people open, once it has a domain: https://people.example.com
       OTPE_PUBLIC_URL: ${OTPE_PUBLIC_URL:-}
       TZ: ${TZ:-UTC}
-    volumes: ['read:/data']
+    volumes: ['people:/data']
     read_only: true
     cap_drop: [ALL]
     security_opt: ['no-new-privileges:true']
 
 volumes:
-  read:
+  people:

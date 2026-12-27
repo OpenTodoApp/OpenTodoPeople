@@ -12,7 +12,6 @@ import (
 	"unicode/utf8"
 
 	"github.com/OpenTodoApp/OpenTodoPeople/internal/oidc"
-	"github.com/OpenTodoApp/OpenTodoPeople/internal/outbound"
 )
 
 type settings struct {
@@ -20,8 +19,6 @@ type settings struct {
 	publicURL                *url.URL
 	dataDir, addr, setupCode string
 	demo, allowPrivate       bool
-	// proxy is what sources are read through; nil reads them directly.
-	proxy *url.URL
 	// backups is how many daily backups to keep; 0 keeps none.
 	backups int
 	// logLevel and logJSON are how the log is written.
@@ -69,13 +66,6 @@ func readSettings(getenv func(string) string) (settings, error) {
 	}
 	s.demo = flag("OTPE_DEMO")
 	s.allowPrivate = flag("OTPE_ALLOW_PRIVATE")
-	if v := strings.TrimSpace(getenv("OTPE_PROXY")); v != "" {
-		u, err := outbound.ParseProxy(v)
-		if err != nil {
-			errs = append(errs, fmt.Errorf("OTPE_PROXY %w", err))
-		}
-		s.proxy = u
-	}
 	s.backups = 7
 	if v := strings.TrimSpace(getenv("OTPE_BACKUPS")); v != "" {
 		n, err := strconv.Atoi(v)

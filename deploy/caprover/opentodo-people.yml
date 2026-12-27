@@ -14,7 +14,7 @@ caproverOneClickApp:
     variables:
         - id: $$cap_version
           label: Version
-          defaultValue: '0.9.0'
+          defaultValue: '0.1.0'
           description: Releases are listed at https://github.com/OpenTodoApp/OpenTodoPeople/releases
           validRegex: /^[0-9]+\.[0-9]+\.[0-9]+$/
         - id: $$cap_public_url
@@ -27,12 +27,12 @@ caproverOneClickApp:
           description: The first visit asks for it to make your account.
           validRegex: /^\S{12,}$/
     instructions:
-        start: "A self-hosted reader: everything you follow, down to five articles a day, and a memory of what you keep."
+        start: "A self-hosted personal CRM: the people who matter, remembered."
         end: |-
             Open http://$$cap_appname.$$cap_root_domain and make your account with this setup code: $$cap_setup_code
 
             Then, under HTTP Settings, click Enable HTTPS and turn on Force HTTPS; under App Configs set OTPE_PUBLIC_URL to https://$$cap_appname.$$cap_root_domain and click Save & Update.
     displayName: OpenTodo People
     isOfficial: false
-    description: "A self-hosted reader: everything you follow, down to five articles a day, and a memory of what you keep."
+    description: "A self-hosted personal CRM: the people who matter, remembered."
     documentation: https://github.com/OpenTodoApp/OpenTodoPeople/blob/main/docs/install.md#caprover

@@ -20,4 +20,4 @@ body:
   - type: markdown
     attributes:
       value: |
-        Larger behaviour changes start as an OpenSpec change (`openspec/changes/<name>/`); see [CONTRIBUTING.md](https://github.com/OpenTodoApp/OpenTodoPeople/blob/main/CONTRIBUTING.md). Where Read is going is in [PLAN.md](https://github.com/OpenTodoApp/OpenTodoPeople/blob/main/PLAN.md).
+        Larger behaviour changes start as an OpenSpec change (`openspec/changes/<name>/`); see [CONTRIBUTING.md](https://github.com/OpenTodoApp/OpenTodoPeople/blob/main/CONTRIBUTING.md). Where People is going is in [PLAN.md](https://github.com/OpenTodoApp/OpenTodoPeople/blob/main/PLAN.md).

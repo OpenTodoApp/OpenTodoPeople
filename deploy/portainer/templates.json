@@ -5,7 +5,7 @@
       "type": 1,
       "title": "OpenTodo People",
       "name": "opentodo-people",
-      "description": "A self-hosted reader: everything you follow, down to five articles a day, and a memory of what you keep.",
+      "description": "A self-hosted personal CRM: the people who matter, remembered.",
       "categories": ["RSS", "Productivity"],
       "platform": "linux",
       "logo": "https://raw.githubusercontent.com/OpenTodoApp/OpenTodoPeople/main/web/public/icon-512.png",
@@ -23,13 +23,13 @@
         {
           "name": "OTPE_PUBLIC_URL",
           "label": "Address (optional)",
-          "description": "The https address people open behind a reverse proxy, such as https://people.example.com. Leave it empty when you open Read by the server's address.",
+          "description": "The https address people open behind a reverse proxy, such as https://people.example.com. Leave it empty when you open People by the server's address.",
           "default": ""
         },
         {
           "name": "OTPE_ALLOW_PRIVATE",
-          "label": "Feeds on my network",
-          "description": "true lets Read fetch feeds from your own network.",
+          "label": "Services on my network",
+          "description": "true lets People read calendars and address books, and reach an OpenTodo, on your own network.",
           "default": "false"
         }
       ],

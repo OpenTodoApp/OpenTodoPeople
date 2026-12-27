@@ -1,6 +1,6 @@
 # OpenTodo People
 
-A self-hosted reader: everything you follow, down to five articles a day, and a memory of what you keep.
+A self-hosted personal CRM: the people who matter, remembered.
 
 ## First start
 
