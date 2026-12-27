@@ -39,6 +39,12 @@ The demo at `demo-people.open-todo.app` is the same resource with one more varia
    own, with made-up people, deleted after a day and at each deploy. Signing in with a password and connecting anything are off.
    At most 40 visitors at once.
 
+## The review server
+
+`review-people.open-todo.app` is where the reviewers of an app store sign in, once People has a phone app. It is the resource
+above with that domain and **without** `OTPE_DEMO`: an ordinary server with one account and made-up people. Make its account
+right after the first deploy, with the code in the logs.
+
 ## Watch it
 
 Set `OTPE_METRICS_TOKEN` in **Environment Variables** to let your Prometheus read `/metrics`, and point your uptime

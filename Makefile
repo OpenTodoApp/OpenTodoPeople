@@ -63,7 +63,7 @@ gosec:
 
 gosec-sarif:
 	mkdir -p web/dist && touch web/dist/.keep
-	$(GOSEC) -quiet -no-fail -fmt sarif -out gosec.sarif ./...
+	$(GOSEC) -no-fail -fmt sarif -out gosec.sarif ./...
 
 # govulncheck for the Security tab; scripts/check-go.sh runs the same version and fails on any finding.
 govulncheck-sarif:
