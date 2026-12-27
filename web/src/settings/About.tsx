@@ -1,11 +1,10 @@
 import { useState, type ReactNode } from 'react'
-import { inIPhoneApp } from '../appShell'
 import type { Words } from '../i18n/words'
 import { LINKS } from '../links'
 import { Icon, Logo, type IconName } from '../ui'
 import { FeedbackDialog } from './FeedbackDialog'
 
-/** Settings › About: what Read is and which version runs, then where to find help and the project, and how to support
+/** Settings › About: what People is and which version runs, then where to find help and the project, and how to support
  * it. Two short lists instead of OpenTodo's row of buttons: each line says where it leads. */
 export function About({ words, version }: { words: Words; version: string }) {
   const [writing, setWriting] = useState(false)
@@ -54,8 +53,6 @@ export function About({ words, version }: { words: Words; version: string }) {
         </Links>
       </div>
 
-      {/* Apple takes a link to a donation in an app for a purchase outside its store (guideline 3.1.1). */}
-      {!inIPhoneApp() && (
         <section
           aria-labelledby="about-support"
           className="flex flex-wrap items-center gap-x-6 gap-y-4 rounded-card border border-soft bg-surface p-4 max-lg:rounded-phone-card max-lg:border-0"
@@ -75,7 +72,6 @@ export function About({ words, version }: { words: Words; version: string }) {
             </a>
           </div>
         </section>
-      )}
       {writing && <FeedbackDialog words={words} version={version} onClose={() => setWriting(false)} />}
     </>
   )

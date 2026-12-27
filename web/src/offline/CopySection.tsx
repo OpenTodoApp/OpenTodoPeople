@@ -9,13 +9,11 @@ export function CopySection({ words }: { words: Words }) {
 }
 
 export function CopyView({ words, copy, onTurn }: { words: Words; copy: CopyState; onTurn: (on: boolean) => void }) {
-  const lang = document.documentElement.lang || 'en'
-  const size = `${(copy.bytes / 1048576).toLocaleString(lang, { maximumFractionDigits: 1 })} MB`
-  const has = copy.articles > 0 ? words.copyHas(copy.articles, size) : ''
+  const has = copy.people > 0 ? words.people.count(copy.people) : ''
   const status = copy.can && copy.on ? [has, copy.working && words.copyTaking].filter(Boolean).join(' · ') : ''
   const id = useId()
   return (
-    <SettingsSection title={words.onDevice}>
+    <SettingsSection title={words.thisDevice}>
       <SettingRow
         label={words.copyRow}
         description={copy.can ? words.copyLine : words.copyNeeds}

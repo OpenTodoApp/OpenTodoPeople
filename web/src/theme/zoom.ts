@@ -1,16 +1,14 @@
 import { useSyncExternalStore } from 'react'
-import { inApp } from '../appShell'
 
 // Whether two fingers enlarge the whole page (spec design-system, "Zoom only when it is wanted"), as OpenTodo's "Allow
 // pinch zoom" (its web/src/lib/touchZoom.ts): a choice of this device. Until the person chooses, a page in a browser
-// zooms as any page, and Read as an app (the phone apps, or on the home screen) does not: there a pinch is an accident,
+// zooms as any page, and People as an app (on the home screen) does not: there a pinch is an accident,
 // and nothing on the screen says how to come back.
 
 const key = 'otpe.zoom'
 const viewport = 'width=device-width, initial-scale=1, viewport-fit=cover'
 
 const asApp = () =>
-  inApp() ||
   (typeof matchMedia === 'function' && matchMedia('(display-mode: standalone)').matches) ||
   (navigator as { standalone?: boolean }).standalone === true
 

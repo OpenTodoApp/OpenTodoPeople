@@ -9,6 +9,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/OpenTodoApp/OpenTodoPeople/internal/day"
 	"github.com/OpenTodoApp/OpenTodoPeople/internal/names"
@@ -72,7 +74,9 @@ func Read(text string, known *names.Known, with []int64, today string) []Item {
 
 // What begins something other than a moment, and may come after a comma or an "and".
 const (
-	promise  = `remind me to|i promised to|i promised|promised to|i owe|i have to|i need to|i must|todo:|ricordami di|ho promesso di|ho promesso|promesso di|devo|le devo|gli devo`
+	promise = `i will|i['’]ll|remind me to|i promised to|i promised|promised to|i owe|i have to|i need to|i must|todo:|ricordami di|ho promesso di|ho promesso|promesso di|devo|le devo|gli devo`
+	// Italian says the same with the verb alone, which stays: "le mando il libro", "gli porterò il vino".
+	mine     = `(?:(?:le|gli|vi|ti) )?(?:mando|porto|presto|spedisco|restituisco|riporto|\p{L}+[aei]rò)`
 	theirs   = `mi ha promesso di|mi ha promesso|promised me to|promised me|owes me|mi deve`
 	remember = `remember that|remember:|remember|note:|ricorda che|ricorda:|ricordare:|nota:`
 	next     = `next time ask about|next time ask|next time talk about|next time:|next time,|next time|ask about|talk about|la prossima volta chiedere di|la prossima volta parlare di|la prossima volta:|la prossima volta|prossima volta:|chiedere di|chiedere|parlare di`
@@ -80,7 +84,7 @@ const (
 )
 
 var (
-	openers = regexp.MustCompile(`(?i)(?:^|[,;.]\s*|\s+(?:and|e|ed)\s+|,\s*(?:and|e|ed)\s+)(` + promise + `|` + remember + `|` + next + `|` + gift + `)\s`)
+	openers = regexp.MustCompile(`(?i)(?:^|[,;.]\s*|\s+(?:and|e|ed)\s+|,\s*(?:and|e|ed)\s+)(` + promise + `|` + mine + `|` + remember + `|` + next + `|` + gift + `)\s`)
 	kinds   = []struct {
 		kind string
 		at   *regexp.Regexp
@@ -90,6 +94,7 @@ var (
 		{"next", regexp.MustCompile(`(?i)^(?:` + next + `)\s*`)},
 		{"gift", regexp.MustCompile(`(?i)^(?:` + gift + `)\s*(?:for\s+|per\s+)?`)},
 	}
+	mineAt     = regexp.MustCompile(`(?i)^(?:` + mine + `)\s`)
 	theirsAt   = regexp.MustCompile(`(?i)\b(?:` + theirs + `)\b\s*`)
 	birthdayAt = regexp.MustCompile(`(?i)\b(?:birthday|born on|was born|compleanno|compie gli anni|e nat[oa] il|è nat[oa] il|nat[oa] il)\b`)
 )
@@ -134,6 +139,9 @@ func read(clause string, known *names.Known, today string) *Item {
 			break
 		}
 	}
+	if it.Kind == "moment" && mineAt.MatchString(text) {
+		it.Kind = "promise"
+	}
 	it.who(text, known)
 	if it.Kind == "promise" {
 		it.Who = "me"
@@ -165,7 +173,13 @@ func read(clause string, known *names.Known, today string) *Item {
 			}
 		}
 	}
-	it.Text = text
+	if it.Kind == "gift" {
+		// "Gift idea for Marta: a sailing course": whose it is, is known.
+		if name, rest, ok := strings.Cut(text, ": "); ok && len(known.Find(name)) > 0 && rest != "" {
+			text = rest
+		}
+	}
+	it.Text = capital(text)
 	return it
 }
 
@@ -407,4 +421,10 @@ func when(text, today string, ahead bool) whenFound {
 	}
 	slices.SortFunc(w.spans, func(a, b [2]int) int { return b[0] - a[0] })
 	return w
+}
+
+// capital begins a text cut out of a sentence as a sentence of its own.
+func capital(s string) string {
+	r, n := utf8.DecodeRuneInString(s)
+	return string(unicode.ToUpper(r)) + s[n:]
 }

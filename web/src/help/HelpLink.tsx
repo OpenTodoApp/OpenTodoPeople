@@ -1,7 +1,6 @@
 import { useState, type ComponentType } from 'react'
 import type { Words } from '../i18n/words'
-import { Dialog } from '../reader/Dialog'
-import { Button, Icon } from '../ui'
+import { Button, Dialog, Icon } from '../ui'
 import type HelpPanel from './HelpPanel'
 import type { GuidePage } from './pages'
 

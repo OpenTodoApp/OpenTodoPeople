@@ -7,8 +7,8 @@ import { find, type Command } from './commands'
 import { ShortcutKeys } from './ShortcutKeys'
 import { shortcuts } from './shortcuts'
 
-/** The command bar, as OpenTodo's: one field that goes to any place by its name and runs any command. The articles
- * are searched with /, not here. */
+/** The command bar, as OpenTodo's: one field that goes to any place by its name and runs any command. People are
+ * found by their name; what was written about them with /. */
 export function CommandBar({
   words,
   commands,
@@ -131,7 +131,7 @@ export function CommandBar({
             {words.commandBar.run}
           </span>
           <span className="ml-auto">
-            <HelpLink words={words} page="deciding" topic={words.commandBar.title} />
+            <HelpLink words={words} page="phone" topic={words.commandBar.title} />
           </span>
         </div>
       </div>

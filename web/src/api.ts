@@ -1,520 +1,340 @@
 import { heard } from './offline/reach'
 import type { Hue } from './ui'
 import type { ThemeDocument } from './theme/kit/theme-kit.js'
-import type { Words } from './i18n/words'
 
 /** The server's API, as the app uses it. Every call is same-origin; the cookie signs in. */
 
-/** The covers Read draws for a person, beside their initials (ui/Face.tsx). */
+/** The covers the app draws for its owner, beside their initials (ui/Face.tsx). */
 export type Cover = 'sun' | 'arches' | 'tiles' | 'peaks' | 'moon'
 export type Drawn = { kind: 'initials' | Cover; hue: Hue }
-/** How a person is drawn; their photo's version changes with it. */
+/** How the owner is drawn; their photo's version changes with it. */
 export type FaceOf = Drawn | { kind: 'photo'; version: string }
-export type Person = { email: string; name: string; face?: FaceOf; demo?: boolean; sso?: SSO }
+/** Who is signed in: the owner, the one person of this server. */
+export type Me = { email: string; name: string; face?: FaceOf; demo?: boolean; sso?: SSO }
 /** The owner's OpenID Connect provider: whether they connected it, and as whom. */
 export type SSO = { name: string; only: boolean; connected: boolean; as?: string }
 export type Status = {
   version: string
   demo: boolean
   setup: boolean
-  me?: Person
+  me?: Me
   ai?: boolean
   sso?: Pick<SSO, 'name' | 'only'>
 }
+
 /** How the app looks: a theme for each side, `builtin:<id>` or `user:<id>`. */
 export type Mode = 'system' | 'light' | 'dark'
 export type Side = 'light' | 'dark'
 export type Theme = { id: string; name: string; author: string; kind: Side; theme?: ThemeDocument }
+export type Appearance = { mode: Mode; light: string; dark: string; accent: string; themes: Theme[] }
 /** What can be changed of the appearance; what is left out stays. */
-export type AppearanceChange = Partial<
-  Pick<Appearance, 'mode' | 'accent' | 'sidebarFolders' | 'fiveAtATime' | 'suggestions' | Side>
->
-export type Appearance = {
-  mode: Mode
-  light: string
-  dark: string
-  accent: string
-  sidebarFolders?: boolean
-  /** On until the person says otherwise; one kept on the device before they existed has neither. */
-  fiveAtATime?: boolean
-  suggestions?: boolean
-  themes: Theme[]
-}
-export type Source = {
-  id: string
-  url: string
-  name: string
-  title: string
-  siteUrl: string
-  folder: string
-  unread: number
-  lastFetch?: string
-  nextFetch?: string
-  /** Minutes the person chose for this source; 0 follows their default. */
+export type AppearanceChange = Partial<Pick<Appearance, 'mode' | 'accent' | Side>>
+
+/** A day is written 2026-12-27, everywhere. */
+export type Day = string
+/** Someone, as they are beside something else. */
+export type Who = { id: number; name: string; photo?: string; hue: Hue }
+export type Person = Who & {
+  given?: string
+  family?: string
+  nickname?: string
+  pronouns?: string
+  work?: string
+  role?: string
+  place?: string
+  timezone?: string
+  about?: string
+  howMet?: string
+  metOn?: Day
+  interests: string[]
+  starred?: boolean
+  /** Kept from the AI and from every token. */
+  private?: boolean
+  archived?: boolean
+  diedOn?: string
+  /** Every how many days to be in touch, if it is their own; every is the one that counts, from a circle too, 0 none. */
+  rhythm: number | null
   every: number
-  /** When its articles are read whole from their pages. */
-  pages?: Pages
-  /** It is read through the server's proxy. */
-  proxy?: boolean
-  /** For a page without a feed: the part of it whose links are its articles. */
-  list?: string
-  error?: string
-  /** Its site wants a name and a password: Read has them, needs them, or has some that the site refuses. */
-  login?: 'kept' | 'wanted' | 'refused'
-  /** Articles in each of the last 8 weeks, oldest first, and those the person opened. */
-  weeks?: number[]
-  openedWeeks?: number[]
-  articles30?: number
-  opened30?: number
-  /** When its newest article came out. */
-  last?: string
-  /** Its room in the five, from -2 to 2. */
-  weight?: number
-  care?: Care
+  restUntil?: Day
+  circles: number[]
+  last?: Day
+  lastKind?: string
+  created: string
+  updated: string
 }
-/** The name and password of a source's site. They only go to the server, which never gives them back. */
-export type Login = { name: string; password: string }
-/** When a source's articles are read whole from their pages, if its feed cuts them. */
-export type Pages = 'opened' | 'always' | 'never'
-/** The care group of a source: its fetch fails, it wrote nothing in 30 days, it is never opened, or it is loved. */
-export type Care = 'broken' | 'quiet' | 'never' | 'loved'
-/** The whole of what a person follows. */
-export type CareSummary = {
-  all: number
-  folders: number
-  groups: Record<Care, number>
-  /** The last 7 days: articles in, opened, and how many sources gave 80% of those opened. */
-  week: { articles: number; opened: number; few: number }
-}
-/** What a source would bring, before following it. */
-export type Preview = {
-  url: string
-  title: string
-  siteUrl: string
-  description?: string
-  following: boolean
-  perDay: number
-  minutes: number
-  articles: { title: string; url: string; published?: string }[]
-  folder?: string
-  alike: string[]
-  cites: { site: string; times: number }[]
-  /** For a page without a feed: the parts of it that may be its articles, the most likely first, and the one shown. */
-  list?: string
-  /** The part followed already; it may not be on the page any more. */
-  followed?: string
-  lists?: PageList[]
-}
-export type PageList = {
-  list: string
-  count: number
-  /** 0 when the page gives no dates. */
-  perDay: number
-  articles: { title: string; url: string; published?: string }[]
-}
-/** One change to many sources. */
-export type SourcesChange =
-  | { folder: string }
-  | { every: number }
-  | { weight: number }
-  | { pages: Pages }
-  | { proxy: boolean }
-  | { unfollow: true }
-/** proxy says that the server has one, which each source may use. */
-export type Fetching = { every: number; choices: number[]; proxy?: boolean }
-/** The five of today: what chose them, and why the AI did not when it was asked to. */
-/** One reason an article is a candidate for the five, said in words, with its weight in the choice. */
-export type Signal = { kind: 'covered' | 'echo' | 'taste' | 'rule' | 'recent' | 'source'; text: string; weight: number }
-/** An article of the five; skipped when it was marked read without being opened. */
-export type Chosen = Item & { why: string; said?: boolean; skipped?: boolean; signals: Signal[] }
-export type Today = {
-  picks: Chosen[]
-  by: 'rules' | 'ai' | 'agent'
-  pickedAt: string
-  note?: string
-  /** The best few beyond the picks: the first takes the place of one refused. */
-  upcoming: Chosen[]
-  /** Unread articles of the last day, and from how many sources. */
-  fresh: { articles: number; sources: number }
-}
-/** How the five are chosen: each signal's weight (0 off, 1 usual, 2 twice), what the corrections taught, the prompt. */
-export type How = {
-  signals: { kind: Signal['kind']; weight: number }[]
-  learned: { sourceId: string; source: string; weight: number; more: number; less: number; effect: number }[]
-  prompt: string
-  ai: boolean
-}
+/** The server keeps the name someone has in a messaging app as a handle, with the app as its label; here the app is the
+ * kind. */
+export type Way = { kind: string; label?: string; value: string }
+const PLAIN = ['email', 'phone', 'address', 'link', 'handle']
+const wayHere = (w: Way): Way => (w.kind === 'handle' && w.label ? { kind: w.label, value: w.value } : w)
+const wayThere = (w: Way): Way => (PLAIN.includes(w.kind) ? w : { kind: 'handle', label: w.kind, value: w.value })
+const there = (e: PersonEdit): PersonEdit => (e.ways ? { ...e, ways: e.ways.map(wayThere) } : e)
 
-/** The five a request would choose now, without choosing them: now is whether an article is among today's already, and
- * leaving are those of today still to read that would go. */
-export type TriedPicks = {
-  picks: { id: number; title: string; source: string; why: string; now: boolean }[]
-  leaving: { id: number; title: string; source: string }[]
-}
-
-/** What the person's corrections of the five suggest: more or fewer of a source, or a rule for a word they refuse. */
-export type PickProposal = {
-  key: string
-  kind: 'source' | 'rule'
-  sourceId?: string
-  source?: string
-  more?: boolean
-  weight?: number
-  word?: string
-  count: number
-}
-
-/** A sender of newsletters found in the person's mailbox, with how often it writes. */
-export type MailSender = {
-  address: string
-  name: string
-  perWeek: number
-  lastSubject: string
-  lastAt?: string
-  following: boolean
-  sourceId?: string
-  dismissed: boolean
-}
-/** The person's mailbox, read for newsletters; the password is never in it. */
-export type Mail = {
-  connected: boolean
-  address?: string
-  host?: string
-  login?: string
-  folder?: string
-  mode?: 'senders' | 'folder'
-  checkedAt?: string
-  problem?: string
-  senders: MailSender[]
-}
-export type MailInput = { address: string; host?: string; login?: string; password?: string; folder?: string }
-/** What is asked of the AI about words selected in a text. */
-export type PassageAsk = { quote: string; do: 'explain' | 'translate' | 'ask'; question?: string }
-
-/** An article in another language, whole when translated is total; by is the model. */
-export type Translation = { title: string; content: string; translated: number; total: number; by: string }
-
-export type Item = {
+export type ImportantDate = {
   id: number
-  /** The sound made of an article: who says it, for how long, and at which second (at) each paragraph starts, by its place. */
-  spoken?: { by: string; voice: string; seconds: number; marks: { place: number; at: number }[] }
-  /** Why it is among the five of today, when it is. */
-  why?: string
-  /** The kind of signal why states, when the signals chose it (older: from before the days looked at, as little is new); and what each signal said of it. */
-  reason?: Signal['kind'] | 'older'
-  signals?: Signal[]
-  /** The person's thumb on it: more like this, or less. */
-  said?: boolean
-  sourceId: string
+  person: number
+  kind: string
+  label?: string
+  month: number
+  day: number
+  year?: number
+  before: number | null
+}
+/** A date that comes, with whose it is. */
+export type Coming = ImportantDate & Omit<Who, 'id'> & { next: Day; turns?: number; died?: boolean }
+export type NoteKind = 'remember' | 'next' | 'promise' | 'gift'
+export type Note = {
+  id: number
+  person: number
+  name: string
+  kind: NoteKind
+  text: string
+  url?: string
+  topic?: string
+  /** Who promised. */
+  who: 'me' | 'them'
+  day?: Day
+  done: string | null
+  private?: boolean
+  /** The task of OpenTodo it became. */
+  task?: string
+  created: string
+}
+export type Tie = { id: number; person: number; name: string; kind: string }
+/** All that is written about someone. */
+export type Dossier = Person & {
+  ways: Way[]
+  fields: Record<string, string>
+  dates: ImportantDate[]
+  notes: Note[]
+  ties: Tie[]
+}
+export type Moment = {
+  id: number
+  kind: string
+  day: Day
+  time?: string
+  text?: string
+  place?: string
+  private?: boolean
+  origin?: string
+  with: Who[]
+}
+export type Appointment = {
+  id: number
   source: string
-  url: string
+  day: Day
+  time?: string
   title: string
-  author?: string
-  summary: string
-  /** Where the server gives the picture that stands for the article, when it has one. */
-  picture?: string
-  /** The player of the video the article is the page of. It is at YouTube: nothing asks for it before a press. */
-  video?: string
-  content?: string
-  /** The content is from the article's own page, or has what is said in the episode; or its feed cut it and the page, or
-   * the transcript, is to be read; the demo reads none. */
-  page?: 'read' | 'said' | 'wanted' | 'demo'
-  /** The podcast publishes what is said in the episode. */
-  transcript?: boolean
-  /** The model that wrote what is said, when the podcast did not publish it. */
-  saidBy?: string
-  /** Where the person stopped reading: a character of the plain text, where a paragraph starts. */
-  place?: number
-  published: string
-  read: boolean
-  /** Where it is: never opened, put off, started (opened, and not at its end), read, or skipped (read and never opened). */
-  state?: State
-  /** When it was read or skipped, and when the person last did anything with it. */
-  readAt?: string
-  touched?: string
-  /** The type of the file it came from, such as application/pdf: the file itself is at …/file. */
-  file?: string
-  enclosureUrl?: string
-  enclosureType?: string
-  /** How many seconds an episode lasts, when known; where the person stopped in it, to go on from; when they listened. */
-  duration?: number
-  position?: number
-  listenedAt?: string
-  minutes?: number
-  /** How many of them are left in an article left halfway. */
-  left?: number
-  labels: string[]
-  /** Those of labels the AI put on it. */
-  aiLabels?: AILabel[]
-  /** The id of its copy in the memory, when kept. */
-  kept?: number
-  /** The category of that copy. */
-  keptIn?: string
-  /** Put off to read later: when it comes back among the unread, or "someday" when there is time. */
-  later?: string
-  /** How many other sources write about the same news. */
-  covered?: number
-  /** The collection a rule put it in. */
-  byRule?: string
-  /** The kept article it follows up, when there is one. */
-  echo?: { id: number; title: string }
-  /** Who and what the article is about, found by the AI; only on an article read on its own. */
-  entities?: Entity[]
+  place?: string
+  with: Who[]
 }
-export type EntityKind = 'person' | 'org' | 'place' | 'topic'
-export type Entity = { id: number; kind: EntityKind; name: string }
-export type EntityCount = Entity & { count: number }
-/** Where the person is in an episode, as the player says it. */
-export type Heard = { position: number; duration?: number; finished?: boolean }
-/** Something the device keeps a copy of; the version changes with what is read. */
-export type Copy = { id: number; version: string }
-export type Show = 'unread' | 'all' | 'later' | 'listening' | 'episodes' | Shelf
-/** The lists of the library: what the person touched, the last first; put off or started; read; never opened. */
-export type Shelf = 'recent' | 'toread' | 'read' | 'new'
-export type State = 'new' | 'later' | 'started' | 'read' | 'skipped'
-
-/** Which end of a list comes first, by when the articles were published. */
-export type Order = 'newest' | 'oldest' | 'own'
-
-export type RuleWordsField = 'title' | 'text' | 'author' | 'any'
-export type RuleKind = 'article' | 'podcast' | 'newsletter'
-/** A condition of a rule: one of values is there, or none with not. Words in the text fields, ids in source, names in
- * folder, RuleKind in kind; longer and shorter compare minutes. */
-export type RuleCondition =
-  | { field: RuleWordsField | 'source' | 'folder' | 'kind'; not?: boolean; values: string[] }
-  | { field: 'longer' | 'shorter'; minutes: number }
-export type RuleUntil = 'tomorrow' | 'weekend' | 'someday'
-export type RuleAction =
-  { do: 'read' } | { do: 'keep' } | { do: 'label'; label: string } | { do: 'later'; until: RuleUntil }
-/** What a rule says: an article that meets every condition of when gets every action of then. */
-export type RuleBody = { when: RuleCondition[]; then: RuleAction[] }
-export type Rule = RuleBody & { id: string; paused: boolean; hits: number }
-/** What a rule would have taken: perDay counts it by day, today last; items are the newest few. */
-export type RulePreview = {
-  matches: number
-  total: number
-  unread: number
-  perDay: number[]
-  days: number
-  items: Item[]
+export type PersonView = {
+  person: Dossier
+  moments: Moment[]
+  /** Where the older moments go on. */
+  next?: string
+  /** How many moments each month, as 2026-11. */
+  months: Record<string, number>
+  appointments: Appointment[]
 }
-/** A rule the reader proposes, from what is skipped: a word of a source that is never opened. */
-export type Suggestion = { key: string; sourceId: string; source: string; word: string; skipped: number }
-/** A collection the AI put an article in; temporary when the AI made it too and the person has not made it theirs. */
-export type AILabel = { label: string; temporary?: boolean }
-export type LabelCount = AILabel & { unread: number; shared?: boolean }
-/** Where a collection is shared: whoever has the address reads it as a feed. */
-export type LabelFeed = { url: string; whole: boolean; since: string }
+export type Hello = Person & { state: 'open' | 'done' | 'later'; moment?: Moment; next: Note[]; task?: string }
+export type Today = {
+  day: Day
+  hellos: Hello[]
+  more: boolean
+  dates: Coming[]
+  promises: Note[]
+  appointments: Appointment[]
+  /** What was in the calendar with someone, to keep as a moment. */
+  suggested: Appointment[]
+}
+export type Circle = { id: number; name: string; hue: Hue; rhythm: number; people: number }
+export type FieldKind = 'text' | 'number' | 'date' | 'yesno' | 'choice' | 'link'
+export type Field = { id: number; name: string; kind: FieldKind; options: string[] }
+
+export type PersonEdit = Partial<{
+  name: string
+  given: string
+  family: string
+  nickname: string
+  pronouns: string
+  work: string
+  role: string
+  place: string
+  timezone: string
+  about: string
+  howMet: string
+  metOn: string
+  interests: string[]
+  hue: string
+  starred: boolean
+  private: boolean
+  archived: boolean
+  diedOn: string
+  /** -1 goes back to the circles' rhythm, 0 is none. */
+  rhythm: number
+  circles: number[]
+  ways: Way[]
+  fields: Record<string, string>
+  birthday: string
+}>
+export type MomentEdit = Partial<{
+  kind: string
+  day: Day
+  time: string
+  text: string
+  place: string
+  private: boolean
+  people: number[]
+}>
+export type NoteEdit = Partial<{
+  kind: NoteKind
+  text: string
+  url: string
+  topic: string
+  who: 'me' | 'them'
+  day: Day
+  done: boolean
+  private: boolean
+}>
+export type DateEdit = Partial<{ kind: string; label: string; on: string; before: number }>
+export type CircleEdit = Partial<{ name: string; hue: string; rhythm: number; position: number }>
+export type FieldEdit = Partial<{ name: string; kind: FieldKind; options: string[]; position: number }>
+export type Many = {
+  people: number[]
+  addCircle?: number
+  removeCircle?: number
+  archived?: boolean
+  starred?: boolean
+  delete?: boolean
+}
+/** What a change is known by, to undo it. */
+export type Changed = { change: number; id?: number }
+
+export type CapturedKind = 'moment' | NoteKind | 'birthday'
+/** One thing understood in what was written. */
+export type Captured = {
+  kind: CapturedKind
+  people: number[]
+  /** Words that may be one of several people. */
+  unsure: { word: string; ids: number[] }[]
+  /** Names of nobody known. */
+  new: string[]
+  text: string
+  day?: Day
+  time?: string
+  moment?: string
+  who?: 'me' | 'them'
+  on?: string
+}
+
+export type Sort = 'name' | 'family' | 'last' | 'added'
+export type OwnKind = { id: string; name: string; silent?: boolean }
+export type Choices = {
+  today: Day
+  hellos: number
+  before: number
+  timezone: string
+  digest: string
+  language: 'en' | 'it'
+  sort: Sort
+  kinds: OwnKind[]
+  /** The parts of a person's page, in order; those of sections left out are hidden. */
+  page: string[]
+  sections: string[]
+  moments: string[]
+  services: string[]
+  ties: string[]
+  hues: Hue[]
+}
+export type ChoicesEdit = Partial<
+  Pick<Choices, 'hellos' | 'before' | 'timezone' | 'digest' | 'language' | 'sort' | 'page'> & {
+    kinds: (Omit<OwnKind, 'id'> & { id?: string })[]
+  }
+>
+
+export type Found = { people: Person[]; moments: Moment[]; notes: Note[] }
+export type Pair = { a: Person; b: Person; why: string }
+export type HistoryLine = {
+  id: number
+  at: string
+  by?: string
+  what: string
+  label?: string
+  people: number[]
+  undone?: boolean
+}
+/** An article kept in OpenTodo Read that one of someone's interests finds. */
+export type Article = { title: string; url: string; source: string; keptAt: string; interest: string }
+
+/** What a file holds before it is taken, and what was done with it after. */
+export type Import = {
+  kind: string
+  people: number
+  done?: { added: number; filled: number; same: number; skipped: string[]; change?: number }
+  /** A table asks which column is what. */
+  table?: { header: string[]; sample: string[][]; rows: number; columns: string[] }
+  targets?: string[]
+}
 
 export type Provider = 'anthropic' | 'openai' | 'gemini' | 'ollama' | 'compatible' | 'demo'
 /** The AI the person set up. The key is never sent back: hasKey says whether one is saved. */
-export type AIConfig = {
-  provider: Provider | ''
-  baseUrl: string
-  model: string
-  hasKey: boolean
-  ready: boolean
-  tag: boolean
-  collect: boolean
-  /** What makes the vectors: the external model's name, 'builtin' or 'words' (the search settings say more). */
-  embed: string
-}
+export type AIConfig = { provider: Provider | ''; baseUrl: string; model: string; hasKey: boolean; ready: boolean }
 /** The configuration the app sends: a key left out keeps the saved one, an empty key removes it. */
-/** A language a summary can be asked for in by name; original is the article's own. */
-export type SummaryLanguage = 'en' | 'it' | 'uk' | 'original'
-
-/** What the AI is told for a summary: the instructions in use, and Read's own. */
-export type SummaryPrompt = { prompt: string; default: string; custom: boolean }
+export type AIInput = { provider: Provider; model: string; baseUrl: string; key?: string }
 export type AIWait = { minutes: number; choices: number[] }
-export type AIInput = {
-  provider: Provider
-  baseUrl: string
-  model: string
-  key?: string
-  tag: boolean
-  collect: boolean
+export type Tried = { ok: boolean; model: string; answer?: string; problem?: string; why?: string }
+export type Used = { month: string; model: string; requests: number; in: number; out: number }
+
+export type Token = { id: string; name: string; created: string; used?: string; app?: boolean; readOnly?: boolean }
+export type Device = {
+  id: string
+  name: string
+  allowedAt: string
+  sentAt?: string
+  problem?: string
+  here?: boolean
 }
 
-/** What makes the vectors that search by meaning: the model inside Read, an external one, or words alone. */
-export type SearchUse = 'builtin' | 'external' | 'words'
-/** How many of the articles searched, or of the things kept, have vectors of the model yet. */
-export type SearchProgress = { done: number; all: number }
-export type SearchModel = {
-  use: SearchUse
-  /** The external model's name. */
-  model?: string
-  /** Not on the demo: where the external model answers, and whether a key is saved. */
-  url?: string
-  hasKey?: boolean
-  /** The vectors' name: they are made again when it changes. */
-  name: string
-  articles: SearchProgress
-  kept: SearchProgress
-  /** How far back articles are searched by meaning; what is kept always is. */
-  days: number
+/** What happens between People and the person's OpenTodo. */
+export type OTDChoices = {
+  promises: boolean
+  hellos: boolean
+  dates: boolean
+  datesAhead: number
+  calendar: boolean
+  tasks: boolean
+  project: string
+  projectName: string
+  labels: string[]
 }
-/** A key left out keeps the saved one for the same address; '' removes it. */
-/** A service that listens or speaks, which the person set up. */
-export type SoundService = {
-  ready: boolean
-  model?: string
-  voice?: string
-  host?: string
+export type OTDView = {
+  linked: boolean
   url?: string
-  hasKey?: boolean
+  account?: string
+  choices: OTDChoices
+  checkedAt?: string
+  problem?: string
+  /** How many tasks are open there. */
+  open: number
 }
-/** What writes what is said in episodes, and what says articles. */
-export type SoundServices = Record<'write' | 'speak', SoundService>
-export type SoundInput = Partial<
-  Record<keyof SoundServices, { url: string; model: string; voice?: string; key?: string }>
->
-/** What is said in an episode: written, being written (done of seconds), failed with why, or none; by is the model that
- * would write it and host where the sound would go. The sound of an article, the same: made, being made, of characters. */
-export type SoundWork = {
-  state: 'none' | 'writing' | 'making' | 'failed' | 'written' | 'made'
-  characters?: number
-  voice?: string
-  seconds?: number
-  done?: number
-  by?: string
-  host?: string
+export type OTDNamed = { id: string; name: string }
+export type OTDWhy = 'unreachable' | 'token' | 'scope'
+export type OTDTried = {
+  ok: boolean
+  account?: string
+  projects?: OTDNamed[]
+  labels?: OTDNamed[]
   problem?: string
   why?: string
 }
-export type SearchInput = { use: SearchUse; url?: string; model?: string; key?: string }
-/** What trying a model found: it answers (or makes vectors of dims numbers), or the problem. */
-export type Tried = { ok: boolean; model: string; answer?: string; dims?: number; problem?: string; why?: string }
-/** An article an answer cites, by its number in the answer. */
-export type Cited = { n: number; id: number; title: string; source: string; url: string }
-
-/** What Explore shows: an unread article from a source seldom opened, and a few for each folder ('' for the sources in
- * none). */
-export type Explore = { unusual?: Item; shelves: { folder: string; items: Item[] }[] }
-
-/** A place kept at hand in the sidebar. Ref is the id of a source or a watcher, the name of a folder or a collection. */
-export type Pin = { kind: 'source' | 'folder' | 'label' | 'watcher'; ref: string; name: string }
-
-/** One news in the edition: its newest article and the same news from other sources. Story is 0 for an article
- * that no other source covered. */
-export type EditionStory = { story?: number; lead: Item; also: Item[]; sources: number }
-/** A highlight in something kept, with the note beside it. */
-/** How soon a highlight comes back. */
-export type Again = 'soon' | 'later' | 'never'
-export type Mark = {
-  id: number
-  quote: string
-  at: number
-  note?: string
-  createdAt: string
-  keptId: number
-  title?: string
-  /** What to ask the person before showing it again: a question, or the words of the quote to hide, by their place. */
-  question?: string
-  hide?: number[]
-}
-/** A new article that follows up something kept. */
-export type Echo = { kept: { id: number; title: string }; item: Item; foundAt: string }
-
-/** Something kept for good: a copy of an article, its category and note, and the person's highlights. */
-/** The page of something kept that the person shares. */
-export type SharedPage = { url: string; since: string }
-export type Kept = {
-  id: number
-  itemId?: number
-  url: string
-  title: string
-  author?: string
-  source: string
-  /** Absent when the page does not say. */
-  published?: string
-  /** A web page whose text could not be read: its title and address alone. */
-  linkOnly?: boolean
-  /** A book, or another thing without an address, brought in: its text is what was highlighted in it. */
-  onlyHighlights?: boolean
-  /** Its text has not been read from its page yet, and will be. */
-  waiting?: boolean
-  /** Only on something read on its own. */
-  content?: string
-  category: string
-  placedBy?: '' | 'rule' | 'ai'
-  note?: string
-  keptAt: string
-  /** Every highlight when read on its own; in a list, the first. */
-  marks: Mark[]
-  markCount: number
-  noteCount: number
-  /** Where its highlights and notes are shared; only on something read on its own. */
-  page?: SharedPage
-}
-/** What a file of another app holds, and how much of it is new. */
-export type Imported = {
-  from: string
-  found: number
-  added: number
-  withText: number
-  /** Those with no web address, and no text or file to keep in its place. */
-  skipped: number
-  /** Articles of a Reader library that only passed through its feeds, and are left out. */
-  feed: number
-  /** Those of a Reader library that were still to read there, and go under Later. */
-  later: number
-  /** All the kept things whose text is still to be read. */
-  waiting: number
-  /** Things without an address, such as books, with what was highlighted in them. */
-  books: number
-  booksAdded: number
-  highlightsAdded: number
-}
-export type Category = {
-  path: string
-  n: number
-  /** The title of what came last in a category at the top, and its picture. */
-  last?: string
-  picture?: string
-}
-/** What a person knows of a subject: what they kept about it, their highlights and notes, where and when they kept
- * it, and what is new about it. With an AI and when asked, a short answer from what was kept, citing it. */
-export type Dossier = {
-  subject: string
-  kept: Kept[]
-  /** Highlights in what was kept, those with the subject's words first, then those with a note. */
-  quotes: Mark[]
-  categories: Category[]
-  counts: { kept: number; quotes: number; notes: number }
-  first?: string
-  last?: string
-  fresh: Item[]
-  /** An answer can be asked for. */
-  ai: boolean
-  answer?: string
-  cited?: { n: number; id: number; title: string; source: string }[]
-}
-/** A standing question over what arrives: words as search finds them, or an entity. */
-export type Watcher = {
-  id: string
-  name: string
-  words: string
-  entityId?: number
-  hook?: string
-  notify: boolean
-  new: number
-}
-/** What a watcher is made of; changing one keeps what is not named. */
-export type WatcherFields = Partial<Pick<Watcher, 'name' | 'words' | 'entityId' | 'hook' | 'notify'>>
-/** A browser allowed to be notified; here is this one. problem is why the last notification did not go through. */
-export type Device = { id: string; name: string; allowedAt: string; sentAt?: string; problem?: string; here?: boolean }
-/** A subject kept out of the lists for a while: words as search finds them, when it ends (never, without until) and how
- * many articles it hides now. */
-export type Mute = { id: string; words: string; until?: string; hidden: number }
-export type MuteFor = 'day' | 'week' | 'month' | 'always'
-/** What arrived unread since the last finished edition, the news most sources cover first; more counts the rest. */
-export type Edition = { since: string; stories: EditionStory[]; more: number }
-
-/**
- * A token for a script, the CLI or an agent, or, with app, the password of another RSS app. Its secret is shown once,
- * when it is made.
- */
-export type Token = { id: string; name: string; created: string; used?: string; app?: boolean }
+export type OTDDone = { sent: number; doneHere: number; doneThere: number; events: number; problem?: string }
+export type ReadLink = { linked: boolean; url: string }
+export type Calendar = { id: string; name: string; checked?: string; problem?: string }
+export type Book = { id: string; name: string; url: string; login: string; checked?: string; problem?: string }
+export type Hook = { id: string; url: string; created: string; told?: string; problem?: string }
+export type Backup = { name: string; size: number; createdAt: string }
 
 /** A refusal of the server: a code for the app and a sentence for the person. */
 export class Refusal extends Error {
@@ -530,74 +350,6 @@ export class Refusal extends Error {
   }
 }
 
-export type StatsPeriod = '7' | '30' | '365' | 'all'
-export type StatsTotals = { arrived: number; opened: number; kept: number; minutes: number }
-export type StatsDay = StatsTotals & { date: string; memory: number }
-export type StatsUse = { name: string; requests: number; tokensIn: number; tokensOut: number; cost?: number }
-export type Price = { in: number; out: number }
-export type InsightKind = keyof Words['stats']['insights']
-/** Something Read noticed by counting: its kind, and the numbers that say it. */
-export type Insight = {
-  kind: InsightKind
-  n?: number
-  count?: number
-  percent?: number
-  name?: string
-  from?: number
-  until?: number
-}
-/** Everything counted over a period, in the person's days. */
-export type Stats = {
-  period: StatsPeriod
-  from: string
-  to: string
-  since?: string
-  totals: StatsTotals
-  before?: StatsTotals
-  days: StatsDay[]
-  /** Articles opened, by day of the week (Monday first) and hour. */
-  week: number[][]
-  five: { chosen: number; opened: number; days: number; more: number; less: number }
-  sources: {
-    all: number
-    top: { id: string; name: string; arrived: number; opened: number; minutes: number }[]
-    broken: number
-    quiet: number
-    never: number
-    loved: number
-    loud: number
-  }
-  memory: {
-    all: number
-    subjects: { category: string; count: number; fresh: number }[]
-    highlights: number
-    notes: number
-    fresh: number
-    echoes: number
-  }
-  asked: {
-    searches: Record<string, number>
-    questions: Record<string, number>
-    memory: Record<string, number>
-    tools: { name: string; count: number }[]
-    calls: number
-  }
-  mail: { newsletters: number; letters: number }
-  opentodo: { linked: boolean; sent: number; done: number }
-  ai: {
-    ready: boolean
-    requests: number
-    tokensIn: number
-    tokensOut: number
-    tasks: StatsUse[]
-    models: StatsUse[]
-    prices: Record<string, Price>
-    cost?: number
-  }
-  server: { bytes: number; grew: number; grewSince?: string; fetches: number; failed: number }
-  insights: Insight[]
-}
-
 async function call<T>(
   method: string,
   path: string,
@@ -610,7 +362,7 @@ async function call<T>(
   if (body !== undefined) headers['Content-Type'] = 'application/json'
   // The browser writes a form's own, with what parts it.
   if (raw !== undefined && !(raw instanceof FormData))
-    headers['Content-Type'] = typeof raw === 'string' ? 'text/xml' : 'application/octet-stream'
+    headers['Content-Type'] = typeof raw === 'string' ? 'text/plain' : 'application/octet-stream'
   let r: Response
   try {
     r = await fetch(path, {
@@ -651,398 +403,168 @@ async function patient<T>(method: string, path: string, body?: unknown): Promise
   }
 }
 
-/** What a person chose to happen between Read and their OpenTodo. */
-export type OTDMoment = 'later' | 'five' | 'kept'
-export type OTDChoices = {
-  moments: OTDMoment[]
-  shape: 'each' | 'day' | 'week'
-  link: 'read' | 'original'
-  project: string
-  projectName: string
-  labels: string[]
-  back: boolean
-  forth: boolean
-  lang: string
-}
-export type OTDPassage = {
-  item: number
-  title: string
-  source: string
-  kind: 'sent' | 'opentodo' | 'read'
-  at: string
-  task?: string
-}
-export type OTDView = {
-  linked: boolean
-  url?: string
-  account?: string
-  choices: OTDChoices
-  checkedAt?: string
-  problem?: string
-  sent: number
-  open: number
-  passages: OTDPassage[]
-}
-export type OTDNamed = { id: string; name: string }
-export type OTDTried = {
-  ok: boolean
-  account?: string
-  projects?: OTDNamed[]
-  labels?: OTDNamed[]
-  problem?: string
-  why?: 'address' | 'token' | 'readonly' | 'unreachable'
-}
-export type OTDItem = {
-  sent: boolean
-  linked: boolean
-  task?: string
-  digest?: string
-  closed?: string
-  project?: string
-}
-export type OTDDone = { sent: number; doneHere: number; doneThere: number; problem?: string }
+const id = (x: number | string) => encodeURIComponent(x)
+const people = (x: number) => `/api/v1/people/${x}`
 
-const feedPath = (label: string) => `/api/v1/labels/${encodeURIComponent(label)}/feed`
-
-/** The map of the articles: each near those that say much the same, and the themes they make. */
-export type Galaxy = {
-  /** "making" while the first map is drawn, "few" when there are not yet needs articles. */
-  state: 'ready' | 'making' | 'few'
-  made?: string
-  needs?: number
-  themes: GalaxyTheme[]
-  stars: GalaxyStar[]
-}
-
-export type GalaxyTheme = {
-  id: number
-  /** The larger theme it is part of, or -1. */
-  parent: number
-  names: string[]
-  articles: number
-  unread: number
-  kept: number
-  /** Its articles by week, the oldest first. */
-  weeks: number[]
-}
-
-export type GalaxyStar = {
-  /** The article's id, or minus the id of a kept thing whose article is gone. */
-  id: number
-  kept?: number
-  title: string
-  source: string
-  published: string
-  read?: boolean
-  later?: boolean
-  x: number
-  y: number
-  theme: number
-  part: number
-  near: number[]
-}
+/** Where a photo is; its address changes with the photo. */
+export const photoOf = (hash: string) => `/api/v1/photos/${hash}`
 
 export const api = {
+  // Getting in
   status: () => call<Status>('GET', '/api/v1/status'),
   setup: (code: string, name: string, email: string, password: string) =>
-    call<{ me: Person }>('POST', '/api/v1/setup', { code, name, email, password }),
-  signIn: (email: string, password: string) => call<{ me: Person }>('POST', '/api/v1/signin', { email, password }),
+    call<{ me: Me }>('POST', '/api/v1/setup', { code, name, email, password }),
+  signIn: (email: string, password: string) => call<{ me: Me }>('POST', '/api/v1/signin', { email, password }),
   signOut: () => call<void>('POST', '/api/v1/signout'),
   connectSSO: (password: string) => call<{ url: string }>('POST', '/api/v1/oidc/connect', { password }),
-  disconnectSSO: (password: string) => call<{ me: Person }>('POST', '/api/v1/oidc/disconnect', { password }),
-  demo: () => call<{ me: Person }>('POST', '/api/v1/demo'),
+  disconnectSSO: (password: string) => call<{ me: Me }>('POST', '/api/v1/oidc/disconnect', { password }),
+  demo: () => call<{ me: Me }>('POST', '/api/v1/demo'),
   password: (old: string, next: string) => call<void>('POST', '/api/v1/password', { old, new: next }),
-  rename: (name: string) => call<{ me: Person }>('PATCH', '/api/v1/me', { name }),
-  changeEmail: (email: string, password: string) =>
-    call<{ me: Person }>('PUT', '/api/v1/me/email', { email, password }),
-  setFace: (face: Drawn) => call<{ me: Person }>('PUT', '/api/v1/me/face', face),
-  setPicture: (jpeg: Blob) => call<{ me: Person }>('PUT', '/api/v1/me/picture', undefined, jpeg),
+  rename: (name: string) => call<{ me: Me }>('PATCH', '/api/v1/me', { name }),
+  changeEmail: (email: string, password: string) => call<{ me: Me }>('PUT', '/api/v1/me/email', { email, password }),
+  setFace: (face: Drawn) => call<{ me: Me }>('PUT', '/api/v1/me/face', face),
+  setPicture: (jpeg: Blob) => call<{ me: Me }>('PUT', '/api/v1/me/picture', undefined, jpeg),
+
+  // How it looks
   appearance: () => call<Appearance>('GET', '/api/v1/appearance'),
   setAppearance: (change: AppearanceChange) => call<Appearance>('PATCH', '/api/v1/appearance', change),
   addTheme: (theme: ThemeDocument, use: boolean) =>
     call<Appearance & { id: string }>('POST', '/api/v1/appearance/themes', { theme, use }),
-  removeTheme: (id: string) =>
-    call<Appearance>('DELETE', `/api/v1/appearance/themes/${encodeURIComponent(id.replace(/^user:/, ''))}`),
-  sources: () => call<{ sources: Source[]; care?: CareSummary; later?: number }>('GET', '/api/v1/sources'),
-  changeSources: (ids: string[], change: SourcesChange) =>
-    call<{ sources: Source[]; care: CareSummary }>('POST', '/api/v1/sources/bulk', { ids, ...change }),
+  removeTheme: (theme: string) => call<Appearance>('DELETE', `/api/v1/appearance/themes/${id(theme)}`),
+
+  // People
+  people: (q = '') => call<{ people: Person[] }>('GET', `/api/v1/people${q && `?q=${encodeURIComponent(q)}`}`),
+  person: async (x: number): Promise<PersonView> => {
+    const v = await call<PersonView>('GET', people(x))
+    return { ...v, person: { ...v.person, ways: v.person.ways.map(wayHere) } }
+  },
+  addPerson: (e: PersonEdit) => call<Changed & { id: number; alike: Person[] }>('POST', '/api/v1/people', there(e)),
+  editPerson: (x: number, e: PersonEdit) => call<Changed>('PATCH', people(x), there(e)),
+  removePerson: (x: number) => call<Changed>('DELETE', people(x)),
+  /** Also from the history: it cannot be undone. */
+  erasePerson: (x: number) => call<void>('DELETE', `${people(x)}/forever`),
+  many: (m: Many) => call<Changed>('POST', '/api/v1/people/many', m),
+  setPhoto: (x: number, photo: Blob) => call<Changed>('PUT', `${people(x)}/photo`, undefined, photo),
+  removePhoto: (x: number) => call<Changed>('DELETE', `${people(x)}/photo`),
+  merge: (x: number, from: number) => call<Changed>('POST', `${people(x)}/merge`, { from }),
+  /** Out of today: for some days, until a day, or never again. */
+  rest: (x: number, r: { days: number } | { until: Day } | { never: true }) =>
+    call<Changed>('POST', `${people(x)}/rest`, r),
+  addTie: (x: number, person: number, kind: string) => call<Changed>('POST', `${people(x)}/ties`, { person, kind }),
+  removeTie: (x: number) => call<Changed>('DELETE', `/api/v1/ties/${x}`),
+  addDate: (x: number, d: DateEdit) => call<Changed>('POST', `${people(x)}/dates`, d),
+  editDate: (x: number, d: DateEdit) => call<Changed>('PATCH', `/api/v1/dates/${x}`, d),
+  removeDate: (x: number) => call<Changed>('DELETE', `/api/v1/dates/${x}`),
+  reading: (x: number) => call<{ articles: Article[]; problem?: string }>('GET', `${people(x)}/reading`),
+
+  // What happens and what to keep in mind
+  moments: (p: { person?: number; before?: string; limit?: number }) => {
+    const q = new URLSearchParams(Object.entries(p).map(([k, v]) => [k, String(v)]))
+    return call<{ moments: Moment[]; next?: string }>('GET', `/api/v1/moments?${q}`)
+  },
+  addMoment: (m: MomentEdit) => call<Changed>('POST', '/api/v1/moments', m),
+  editMoment: (x: number, m: MomentEdit) => call<Changed>('PATCH', `/api/v1/moments/${x}`, m),
+  removeMoment: (x: number) => call<Changed>('DELETE', `/api/v1/moments/${x}`),
+  notes: (p: { kind?: NoteKind; done?: boolean }) => {
+    const q = new URLSearchParams(Object.entries(p).map(([k, v]) => [k, String(v)]))
+    return call<{ notes: Note[] }>('GET', `/api/v1/notes?${q}`)
+  },
+  addNote: (x: number, n: NoteEdit) => call<Changed>('POST', `${people(x)}/notes`, n),
+  editNote: (x: number, n: NoteEdit) => call<Changed>('PATCH', `/api/v1/notes/${x}`, n),
+  removeNote: (x: number) => call<Changed>('DELETE', `/api/v1/notes/${x}`),
+  capture: (text: string, about: number[], lang: string, ai = false) =>
+    patient<{ items: Captured[] }>('POST', '/api/v1/capture', { text, with: about, lang, ai }),
+  saveCapture: (items: Captured[]) =>
+    call<{ changes: number[]; people: number[] }>('POST', '/api/v1/capture/save', { items }),
+
+  // The day
+  today: () => call<Today>('GET', '/api/v1/today'),
+  oneMore: () => call<Today>('POST', '/api/v1/today/more'),
+  coming: (within: number) => call<{ dates: Coming[] }>('GET', `/api/v1/dates?within=${within}`),
+  keepAppointment: (x: number, text: string) => call<Changed>('POST', `/api/v1/appointments/${x}/keep`, { text }),
+  dropAppointment: (x: number) => call<void>('DELETE', `/api/v1/appointments/${x}`),
+
+  // How they are ordered
+  circles: () => call<{ circles: Circle[] }>('GET', '/api/v1/circles'),
+  addCircle: (c: CircleEdit) => call<Changed>('POST', '/api/v1/circles', c),
+  editCircle: (x: number, c: CircleEdit) => call<Changed>('PATCH', `/api/v1/circles/${x}`, c),
+  removeCircle: (x: number) => call<Changed>('DELETE', `/api/v1/circles/${x}`),
+  fields: () => call<{ fields: Field[] }>('GET', '/api/v1/fields'),
+  addField: (f: FieldEdit) => call<Changed>('POST', '/api/v1/fields', f),
+  editField: (x: number, f: FieldEdit) => call<Changed>('PATCH', `/api/v1/fields/${x}`, f),
+  removeField: (x: number) => call<Changed>('DELETE', `/api/v1/fields/${x}`),
+  choices: () => call<Choices>('GET', '/api/v1/choices'),
+  choose: (c: ChoicesEdit) => call<Choices>('PATCH', '/api/v1/choices', c),
+
+  // Finding and tidying
+  search: (q: string) => call<Found>('GET', `/api/v1/search?q=${encodeURIComponent(q)}`),
+  tidy: () => call<{ pairs: Pair[] }>('GET', '/api/v1/tidy'),
+  apart: (a: number, b: number) => call<void>('POST', '/api/v1/tidy/apart', { a, b }),
+  history: (person?: number) =>
+    call<{ history: HistoryLine[] }>('GET', `/api/v1/history${person ? `?person=${person}` : ''}`),
+  undo: (change: number) => call<Changed>('POST', `/api/v1/history/${change}/undo`),
+
+  // The person's AI
+  ask: (question: string, lang: string) =>
+    patient<{ answer: string; sources: { n: number; person: Who }[] }>('POST', '/api/v1/ask', { question, lang }),
+  brief: (x: number, lang: string) => patient<{ brief: string }>('POST', `${people(x)}/brief`, { lang }),
+  draft: (x: number, about: string, lang: string) =>
+    patient<{ draft: string }>('POST', `${people(x)}/draft`, { about, lang }),
+  ai: () => call<AIConfig>('GET', '/api/v1/ai'),
+  setAI: (c: AIInput) => call<AIConfig>('PUT', '/api/v1/ai', c),
+  /** Tries the configuration on screen without saving it; a key or a wait (minutes) left out is the saved one. */
+  tryAI: (c: AIInput, wait?: number) => patient<Tried>('POST', '/api/v1/ai/try', { ...c, wait }),
+  deleteAI: () => call<void>('DELETE', '/api/v1/ai'),
+  aiUsed: () => call<{ used: Used[] }>('GET', '/api/v1/ai/used'),
+  /** How many minutes the server waits for the AI, and the choices. */
+  aiWait: () => call<AIWait>('GET', '/api/v1/ai/wait'),
+  setAIWait: (minutes: number) => call<AIWait>('PUT', '/api/v1/ai/wait', { minutes }),
+
+  // What is connected
   otd: () => call<OTDView>('GET', '/api/v1/opentodo'),
   otdTry: (url: string, token?: string) => call<OTDTried>('POST', '/api/v1/opentodo/try', { url, token }),
-  otdLink: (url: string, token: string | undefined, choices: OTDChoices) =>
+  otdLink: (url: string, token: string, choices: OTDChoices) =>
     call<OTDView>('PUT', '/api/v1/opentodo', { url, token, choices }),
   otdUnlink: () => call<void>('DELETE', '/api/v1/opentodo'),
   otdProjects: () => call<OTDTried>('GET', '/api/v1/opentodo/projects'),
   otdChoose: (choices: OTDChoices) => call<OTDChoices>('PUT', '/api/v1/opentodo/choices', choices),
   otdSync: () => call<OTDDone>('POST', '/api/v1/opentodo/sync'),
-  otdItem: (id: number) => call<OTDItem>('GET', `/api/v1/items/${id}/opentodo`),
-  otdSend: (id: number) => call<OTDItem>('POST', `/api/v1/items/${id}/opentodo`),
-  mail: () => call<Mail>('GET', '/api/v1/mail'),
-  connectMail: (m: MailInput) => call<Mail>('PUT', '/api/v1/mail', { ...m, mode: 'senders' }),
-  disconnectMail: () => call<Mail>('DELETE', '/api/v1/mail'),
-  mailServer: (address: string) =>
-    call<{ host: string }>('GET', `/api/v1/mail/server?address=${encodeURIComponent(address)}`),
-  mailSenders: (follow: string[], dismiss: string[], folder: string) =>
-    call<Mail>('POST', '/api/v1/mail/senders', { follow, dismiss, folder }),
-  previewSource: (url: string, login?: Login) =>
-    call<{ preview: Preview }>('POST', '/api/v1/sources/preview', { url, login }),
-  addSource: (url: string, folder: string, list?: string, login?: Login) =>
-    call<{ source: Source }>('POST', '/api/v1/sources', { url, folder, list, login }),
-  setLogin: (id: string, login: Login) =>
-    call<{ sources: Source[]; care: CareSummary }>('PUT', `/api/v1/sources/${encodeURIComponent(id)}/login`, login),
-  forgetLogin: (id: string) =>
-    call<{ sources: Source[]; care: CareSummary }>('DELETE', `/api/v1/sources/${encodeURIComponent(id)}/login`),
-  renameSource: (id: string, name: string, folder: string) =>
-    call<void>('PATCH', `/api/v1/sources/${encodeURIComponent(id)}`, { name, folder }),
-  removeSource: (id: string) => call<void>('DELETE', `/api/v1/sources/${encodeURIComponent(id)}`),
-  fetching: () => call<Fetching>('GET', '/api/v1/fetching'),
-  setFetching: (every: number) => call<Fetching>('PUT', '/api/v1/fetching', { every }),
-  chooseEvery: (id: string, every: number) =>
-    call<{ sources: Source[] }>('PUT', `/api/v1/sources/${encodeURIComponent(id)}/every`, { every }),
-  refreshAll: () => call<{ due: number }>('POST', '/api/v1/sources/refresh'),
-  refreshSource: (id: string) =>
-    call<{ sources: Source[] }>('POST', `/api/v1/sources/${encodeURIComponent(id)}/refresh`),
-  items: (p: {
-    show: Show
-    source?: string
-    folder?: string
-    label?: string
-    entity?: Entity
-    watcher?: Watcher
-    q?: string
-    order?: Order
-    before?: string
-  }) => {
-    const q = new URLSearchParams({ show: p.show })
-    if (p.source) q.set('source', p.source)
-    if (p.folder) q.set('folder', p.folder)
-    if (p.label) q.set('label', p.label)
-    if (p.entity) q.set('entity', String(p.entity.id))
-    if (p.watcher) q.set('watcher', p.watcher.id)
-    if (p.q) q.set('q', p.q)
-    // Without an order, the one remembered for the source or the folder.
-    const order = p.order ?? (p.source || p.folder ? 'chosen' : undefined)
-    if (order) q.set('order', order)
-    if (p.before) q.set('before', p.before)
-    return call<{ items: Item[]; next?: string; order: Order; upTo: number }>('GET', `/api/v1/items?${q}`)
-  },
-  /** Remembers the order of the list of a source or a folder. */
-  setListOrder: (p: { source?: string; folder?: string; order: Order }) => call<void>('PUT', '/api/v1/items/order', p),
-  /** What this device keeps to read without a network, most wanted first. */
-  offline: () => call<{ articles: Copy[]; kept: Copy[]; sources: string[] }>('GET', '/api/v1/offline'),
-  item: (id: number) => call<{ item: Item }>('GET', `/api/v1/items/${id}`),
-  /** Reads the whole text of an article from its page. */
-  itemPage: (id: number) => call<{ item: Item }>('POST', `/api/v1/items/${id}/page`),
-  /** Goes back to the text its feed gave. */
-  itemFeed: (id: number) => call<{ item: Item }>('DELETE', `/api/v1/items/${id}/page`),
-  /** An article fetched ahead, to read it offline: it does not count as opened. */
-  itemAhead: (id: number) =>
-    call<{ item: Item }>('GET', `/api/v1/items/${id}`, undefined, undefined, { Purpose: 'prefetch' }),
-  /** Tells where the person stopped reading, also while the page closes. */
-  setPlace: (id: number, place: number) =>
-    call<void>('PATCH', `/api/v1/items/${id}`, { place }, undefined, undefined, true),
-  setItem: (
-    id: number,
-    state: {
-      read?: boolean
-      later?: string
-      state?: Exclude<State, 'later'>
-      place?: number
-      position?: number
-    },
-  ) => call<void>('PATCH', `/api/v1/items/${id}`, state),
-  /** Tells where the person is in an episode, also while the page closes. */
-  hear: (id: number, heard: Heard) => call<void>('PATCH', `/api/v1/items/${id}`, heard, undefined, undefined, true),
-  markRead: (p: { source?: string; folder?: string; upTo: number }) =>
-    call<{ marked: number }>('POST', '/api/v1/items/read', p),
-  label: (id: number, label: string, on: boolean) =>
-    call<void>(on ? 'PUT' : 'DELETE', `/api/v1/items/${id}/labels/${encodeURIComponent(label)}`),
-  removeAILabels: (id: number) => call<{ removed: number }>('DELETE', `/api/v1/items/${id}/ai-labels`),
-  keepLabel: (label: string) => call<void>('POST', `/api/v1/labels/${encodeURIComponent(label)}/keep`),
-  labelFeed: (label: string) => call<{ feed: LabelFeed | null }>('GET', feedPath(label)),
-  /** Shares a collection, or changes what its feed has. */
-  shareLabel: (label: string, whole?: boolean) => call<{ feed: LabelFeed }>('PUT', feedPath(label), { whole }),
-  renewLabelFeed: (label: string) => call<{ feed: LabelFeed }>('POST', `${feedPath(label)}/renew`),
-  unshareLabel: (label: string) => call<void>('DELETE', feedPath(label)),
-  labels: () => call<{ labels: LabelCount[] }>('GET', '/api/v1/labels'),
-  entities: () => call<{ entities: EntityCount[] }>('GET', '/api/v1/entities'),
-  rules: () => call<{ rules: Rule[] }>('GET', '/api/v1/rules'),
-  addRule: (r: RuleBody) => call<{ rule: Rule; applied: number }>('POST', '/api/v1/rules', r),
-  /** All that a rule says, or only whether it is paused. */
-  changeRule: (id: string, r: RuleBody | { paused: boolean }) =>
-    call<{ rule: Rule; applied: number }>('PATCH', `/api/v1/rules/${encodeURIComponent(id)}`, r),
-  /** What a rule would take among the articles of the last days, read or not; nothing is kept. */
-  previewRule: (r: RuleBody) => call<RulePreview>('POST', '/api/v1/rules/preview', r),
-  deleteRule: (id: string) => call<void>('DELETE', `/api/v1/rules/${encodeURIComponent(id)}`),
-  watchers: () => call<{ watchers: Watcher[] }>('GET', '/api/v1/watchers'),
-  addWatcher: (w: WatcherFields) => call<{ watcher: Watcher }>('POST', '/api/v1/watchers', w),
-  changeWatcher: (id: string, w: WatcherFields) => call<void>('PATCH', `/api/v1/watchers/${encodeURIComponent(id)}`, w),
-  removeWatcher: (id: string) => call<void>('DELETE', `/api/v1/watchers/${encodeURIComponent(id)}`),
-  mutes: () => call<{ mutes: Mute[] }>('GET', '/api/v1/mutes'),
-  mute: (m: { words: string; for: MuteFor }, lang: string) =>
-    call<{ mute: Mute }>('POST', `/api/v1/mutes?lang=${lang}`, m),
-  /** The unread articles that would leave the lists; nothing is muted. */
-  previewMute: (words: string) => call<{ matches: number; items: Item[] }>('POST', '/api/v1/mutes/preview', { words }),
-  /** Ends a mute; back is how many articles are in the lists again. */
-  endMute: (id: string) => call<{ back: number }>('DELETE', `/api/v1/mutes/${encodeURIComponent(id)}`),
-  hookKey: () => call<{ key: string }>('GET', '/api/v1/watchers/key'),
-  renewHookKey: () => call<{ key: string }>('POST', '/api/v1/watchers/key'),
+  readLink: () => call<ReadLink>('GET', '/api/v1/read'),
+  linkRead: (url: string, token: string) => call<ReadLink>('PUT', '/api/v1/read', { url, token }),
+  unlinkRead: () => call<void>('DELETE', '/api/v1/read'),
+  calendars: () => call<{ calendars: Calendar[] }>('GET', '/api/v1/calendars'),
+  addCalendar: (name: string, url: string) =>
+    call<{ calendars: Calendar[] }>('POST', '/api/v1/calendars', { name, url }),
+  removeCalendar: (x: string) => call<void>('DELETE', `/api/v1/calendars/${id(x)}`),
+  books: () => call<{ books: Book[] }>('GET', '/api/v1/books'),
+  addBook: (url: string, login: string, password: string) =>
+    call<{ books: Book[] }>('POST', '/api/v1/books', { url, login, password }),
+  removeBook: (x: string) => call<void>('DELETE', `/api/v1/books/${id(x)}`),
+  readLinks: () => call<void>('POST', '/api/v1/links/read'),
+  feed: () => call<{ url: string }>('GET', '/api/v1/feed'),
+  makeFeed: () => call<{ url: string }>('POST', '/api/v1/feed'),
+  removeFeed: () => call<void>('DELETE', '/api/v1/feed'),
+  hooks: () => call<{ hooks: Hook[] }>('GET', '/api/v1/hooks'),
+  addHook: (url: string) => call<{ id: string; key: string }>('POST', '/api/v1/hooks', { url }),
+  removeHook: (x: string) => call<void>('DELETE', `/api/v1/hooks/${id(x)}`),
+  testHook: (x: string) => call<{ ok: boolean; problem?: string }>('POST', `/api/v1/hooks/${id(x)}/test`),
+  tokens: () => call<{ tokens: Token[] }>('GET', '/api/v1/tokens'),
+  addToken: (name: string, more: { app?: boolean; readOnly?: boolean } = {}) =>
+    call<{ token: Token; secret: string }>('POST', '/api/v1/tokens', { name, ...more }),
+  deleteToken: (x: string) => call<void>('DELETE', `/api/v1/tokens/${id(x)}`),
   push: () => call<{ key: string; devices: Device[] }>('GET', '/api/v1/push'),
   allowDevice: (d: { endpoint: string; p256dh: string; auth: string }) =>
     call<{ device: Device }>('PUT', '/api/v1/push/device', d),
-  removeDevice: (id: string) => call<void>('DELETE', `/api/v1/push/devices/${encodeURIComponent(id)}`),
+  removeDevice: (x: string) => call<void>('DELETE', `/api/v1/push/devices/${id(x)}`),
   testDevice: () => call<void>('POST', '/api/v1/push/test'),
-  seeWatcher: (id: string) => call<void>('POST', `/api/v1/watchers/${encodeURIComponent(id)}/seen`),
-  memory: (p: { q?: string; category?: string; before?: string } = {}) => {
-    const q = new URLSearchParams()
-    if (p.q) q.set('q', p.q)
-    if (p.category) q.set('category', p.category)
-    if (p.before) q.set('before', p.before)
-    return call<{ kept: Kept[]; next?: string }>('GET', `/api/v1/memory?${q}`)
+
+  // In and out
+  /** With preview, only what the file holds. Columns say what each one of a table is. */
+  import: (file: Blob, preview: boolean, columns?: string[]) => {
+    const q = new URLSearchParams({ preview: String(preview) })
+    if (columns) q.set('columns', columns.join(','))
+    return call<Import>('POST', `/api/v1/import?${q}`, undefined, file)
   },
-  keep: (itemId: number, category = '') => call<{ kept: Kept }>('POST', '/api/v1/memory', { itemId, category }),
-  /** Any web page, put in Later by its address: an article of the source of saved pages. */
-  saveForLater: (url: string, title = '') => call<{ item: Item }>('POST', '/api/v1/saved', { url, title }),
-  /** A book or a document, put in Later as an article, with the file beside it. */
-  saveFile: (file: File) =>
-    call<{ item: Item }>('POST', `/api/v1/files?name=${encodeURIComponent(file.name)}`, undefined, file),
-  /** Any web page, by its address; again for one without its text, tries to read it again. */
-  keepPage: (url: string, title = '') => call<{ kept: Kept }>('POST', '/api/v1/memory', { url, title }),
-  /** Brings in the links of a file another app gave, or of the two of a Reader library; with preview, only says what is
-   * in them. */
-  importSaved: (files: Blob[], preview: boolean) => {
-    let sent: Blob | FormData = files[0]
-    if (files.length > 1) {
-      sent = new FormData()
-      for (const f of files) sent.append('file', f)
-    }
-    return call<Imported>('POST', `/api/v1/memory/import${preview ? '/preview' : ''}`, undefined, sent)
-  },
-  importing: () => call<{ waiting: number }>('GET', '/api/v1/memory/import'),
-  kept: async (id: number) => {
-    const { kept, page } = await call<{ kept: Kept; page?: SharedPage | null }>('GET', `/api/v1/memory/${id}`)
-    return { kept: { ...kept, page: page ?? undefined } }
-  },
-  sharePage: (id: number, renew = false) => call<{ page: SharedPage }>('PUT', `/api/v1/memory/${id}/page`, { renew }),
-  unsharePage: (id: number) => call<void>('DELETE', `/api/v1/memory/${id}/page`),
-  categories: () => call<{ categories: Category[]; unplaced: number }>('GET', '/api/v1/memory/categories'),
-  today: (again = false) =>
-    again
-      ? patient<Today>('POST', `/api/v1/today/again?lang=${document.documentElement.lang || 'en'}`)
-      : call<Today>('GET', `/api/v1/today?lang=${document.documentElement.lang || 'en'}`),
-  correct: (id: number, more: boolean) =>
-    call<Today>('POST', `/api/v1/today/feedback/${id}?lang=${document.documentElement.lang || 'en'}`, { more }),
-  uncorrect: (id: number) => call<void>('DELETE', `/api/v1/today/feedback/${id}`),
-  pickProposals: () => call<{ proposals: PickProposal[] }>('GET', '/api/v1/today/ideas'),
-  answerPickProposal: (key: string, accept: boolean) =>
-    call<{ applied: number }>('POST', `/api/v1/today/ideas/${encodeURIComponent(key)}`, { accept }),
-  draftPickPrompt: (prompt: string) =>
-    patient<{ prompt: string }>('POST', '/api/v1/today/prompt/draft', {
-      prompt,
-      lang: document.documentElement.lang || 'en',
-    }),
-  /** What a request would choose today; nothing is saved. Choosing again soon after with the same request takes these. */
-  tryPickPrompt: (prompt: string) =>
-    patient<TriedPicks>('POST', '/api/v1/today/prompt/try', { prompt, lang: document.documentElement.lang || 'en' }),
-  pickPrompt: () => call<{ prompt: string; ai: boolean }>('GET', '/api/v1/today/prompt'),
-  setPickPrompt: (prompt: string) => call<{ prompt: string; ai: boolean }>('PUT', '/api/v1/today/prompt', { prompt }),
-  changeKept: (id: number, c: { category?: string; note?: string }) => call<void>('PATCH', `/api/v1/memory/${id}`, c),
-  /** Orders the memory now: places what has no place, links it, finds what is new about it. */
-  orderMemory: () =>
-    patient<{ placed: number; categories: Category[]; unplaced: number }>('POST', '/api/v1/memory/order'),
-  /** What was started and left before its end, the last one first. */
-  /** Something beyond the five: one article out of the ordinary, and a few for each folder. */
-  explore: () => call<Explore>('GET', '/api/v1/explore'),
-  /** The places at hand in the sidebar, in the person's order; not chosen, some stand in. */
-  pins: () => call<{ pins: Pin[]; chosen: boolean }>('GET', '/api/v1/pins'),
-  setPins: (pins: Pin[]) =>
-    call<{ pins: Pin[]; chosen: boolean }>('PUT', '/api/v1/pins', {
-      pins: pins.map(({ kind, ref }) => ({ kind, ref })),
-    }),
-  halfway: () => call<{ items: Item[] }>('GET', '/api/v1/halfway'),
-  /** A few highlights to go back to, others every day. */
-  givenBack: (limit: number, category = '') =>
-    call<{ marks: Mark[] }>(
-      'GET',
-      `/api/v1/memory/given-back?limit=${limit}${category && `&category=${encodeURIComponent(category)}`}`,
-    ),
-  /** New articles that follow up something kept, newest first. */
-  echoes: () => call<{ echoes: Echo[] }>('GET', '/api/v1/memory/echoes'),
-  /** The kept things closest to one, and the new articles that follow it up. */
-  askMemory: (subject: string, answer: boolean, lang: string) =>
-    patient<Dossier>('POST', '/api/v1/memory/ask', { subject, answer, lang }),
-  known: (itemId: number) => call<{ known: Kept[] }>('GET', `/api/v1/items/${itemId}/known`),
-  related: (id: number) => call<{ related: Kept[]; echoes: Echo[] }>('GET', `/api/v1/memory/${id}/related`),
-  how: () => call<How>('GET', '/api/v1/today/how'),
-  weigh: (signals: Partial<Record<Signal['kind'], number>>) => call<How>('PUT', '/api/v1/today/signals', signals),
-  galaxy: () => call<Galaxy>('GET', '/api/v1/galaxy'),
-  /** The stars a search is about, best first: an article's id, or minus that of a kept thing. */
-  searchGalaxy: (q: string) => call<{ stars: number[] }>('GET', `/api/v1/galaxy/search?q=${encodeURIComponent(q)}`),
-  markItems: (ids: number[], read: boolean) => call<{ marked: number }>('POST', '/api/v1/items/read', { ids, read }),
-  stats: (period: StatsPeriod) =>
-    call<Stats>(
-      'GET',
-      `/api/v1/stats?period=${period}&timezone=${encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone)}`,
-    ),
-  setPrices: (prices: Record<string, Price>) =>
-    call<{ prices: Record<string, Price> }>('PUT', '/api/v1/stats/prices', { prices }),
-  forget: (id: number) => call<void>('DELETE', `/api/v1/memory/${id}`),
-  mark: (id: number, m: { quote: string; at: number; note?: string }) =>
-    call<{ mark: Mark }>('POST', `/api/v1/memory/${id}/marks`, m),
-  changeMark: (id: number, change: { note?: string; question?: string; hide?: number[]; again?: Again }) =>
-    call<void>('PATCH', `/api/v1/marks/${id}`, change),
-  removeMark: (id: number) => call<void>('DELETE', `/api/v1/marks/${id}`),
-  suggestions: () => call<{ suggestions: Suggestion[] }>('GET', '/api/v1/suggestions'),
-  dismiss: (key: string) => call<void>('POST', '/api/v1/suggestions/dismiss', { key }),
-  ai: () => call<AIConfig>('GET', '/api/v1/ai'),
-  setAI: (c: AIInput) => call<AIConfig>('PUT', '/api/v1/ai', c),
-  /** Tries the configuration on screen without saving it; a key or a wait (minutes) left out is the saved one. */
-  tryAI: (c: AIInput, wait?: number) =>
-    patient<{ chat: Tried; embed?: Tried }>('POST', '/api/v1/ai/try', { ...c, wait }),
-  search: () => call<SearchModel>('GET', '/api/v1/search'),
-  sound: () => call<SoundServices>('GET', '/api/v1/sound'),
-  setSound: (c: SoundInput) => call<SoundServices>('PUT', '/api/v1/sound', c),
-  trySound: (c: SoundInput) => call<Tried>('POST', '/api/v1/sound/try', c),
-  /** How the writing of what is said in an episode goes; starting it, or going on; stopping it. */
-  transcript: (id: number) => call<SoundWork>('GET', `/api/v1/items/${id}/transcript`),
-  writeTranscript: (id: number) => call<SoundWork>('POST', `/api/v1/items/${id}/transcript`),
-  stopTranscript: (id: number) => call<void>('DELETE', `/api/v1/items/${id}/transcript`),
-  /** The same for the sound of an article; removing one stops its making first. */
-  speech: (id: number) => call<SoundWork>('GET', `/api/v1/items/${id}/sound`),
-  makeSpeech: (id: number) => call<SoundWork>('POST', `/api/v1/items/${id}/sound`),
-  removeSpeech: (id: number) => call<void>('DELETE', `/api/v1/items/${id}/sound`),
-  setSearch: (c: SearchInput) => call<SearchModel>('PUT', '/api/v1/search', c),
-  /** Makes one vector with the choice on screen, saved or not. */
-  trySearch: (c: SearchInput) => call<Tried>('POST', '/api/v1/search/try', c),
-  edition: () => call<Edition>('GET', '/api/v1/edition'),
-  finishEdition: (ids: number[]) => call<void>('POST', '/api/v1/edition/done', { ids }),
-  similar: (id: number) => call<{ items: Item[] }>('GET', `/api/v1/items/${id}/similar`),
-  deleteAI: () => call<void>('DELETE', '/api/v1/ai'),
-  testAI: () => patient<{ answer: string; model: string }>('POST', '/api/v1/ai/test'),
-  ask: (question: string, lang: string) =>
-    patient<{ answer: string; sources: Cited[] }>('POST', '/api/v1/ask', { question, lang }),
-  /** Words of an article or of something kept, explained, translated or asked about by the person's AI. */
-  passage: (of: { item: number } | { kept: number }, ask: PassageAsk, lang: string) =>
-    patient<{ text: string }>('POST', '/api/v1/passage', { ...of, ...ask, lang }),
-  /** Goes on translating an article: again until translated is total. */
-  translation: (id: number, lang: string) =>
-    patient<{ translation: Translation }>('POST', `/api/v1/items/${id}/translation`, { lang }),
-  /** In the language of the app, unless the instructions name another; with a language, in that one whatever they say.
-   * Refresh makes it again. */
-  summary: (id: number, lang: string, language?: SummaryLanguage, refresh?: boolean) =>
-    patient<{ summary: string }>('POST', `/api/v1/items/${id}/summary`, {
-      lang,
-      language,
-      refresh: refresh || undefined,
-    }),
-  summaryPrompt: () => call<SummaryPrompt>('GET', '/api/v1/summary/prompt'),
-  /** How many minutes Read waits for the AI, and the choices. */
-  aiWait: () => call<AIWait>('GET', '/api/v1/ai/wait'),
-  setAIWait: (minutes: number) => call<AIWait>('PUT', '/api/v1/ai/wait', { minutes }),
-  /** Empty goes back to Read's own instructions. */
-  setSummaryPrompt: (prompt: string) => call<SummaryPrompt>('PUT', '/api/v1/summary/prompt', { prompt }),
-  tokens: () => call<{ tokens: Token[] }>('GET', '/api/v1/tokens'),
-  addToken: (name: string, app = false) =>
-    call<{ token: Token; secret: string }>('POST', '/api/v1/tokens', app ? { name, app } : { name }),
-  deleteToken: (id: string) => call<void>('DELETE', `/api/v1/tokens/${encodeURIComponent(id)}`),
-  importOPML: (xml: string) => call<{ added: number; skipped: number }>('POST', '/api/v1/opml', undefined, xml),
+  backups: () => call<{ backups: Backup[]; keep: number; folder: string }>('GET', '/api/v1/backups'),
+  makeBackup: () => call<{ backup: Backup }>('POST', '/api/v1/backups'),
 }

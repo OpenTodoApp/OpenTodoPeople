@@ -1,4 +1,4 @@
-import { MOD, scopeOf, shortcuts, type Scope, type ShortcutId } from './shortcuts'
+import { MOD, shortcuts, type ShortcutId } from './shortcuts'
 
 /** What each key does now. One that answers false did nothing, and the key keeps its use in the browser. */
 export type Handlers = Partial<Record<ShortcutId, () => boolean | void>>
@@ -29,10 +29,10 @@ function isMod(e: KeyboardEvent, letter: string): boolean {
   return e[MOD.held] && !other && !e.altKey && !e.shiftKey && e.key.toLowerCase() === letter
 }
 
-/** Runs what a key does, in the scope a person is in and then everywhere. It remembers a g that waits for its letter. */
+/** Runs what a key does. It remembers a g that waits for its letter. */
 export function keyPresses() {
   let since: number | undefined
-  return (e: KeyboardEvent, here: Scope, handlers: Handlers) => {
+  return (e: KeyboardEvent, handlers: Handlers) => {
     const waiting = since !== undefined && e.timeStamp - since < WAIT
     if (['Shift', 'Control', 'Alt', 'Meta', 'AltGraph'].includes(e.key)) return
     since = undefined
@@ -50,15 +50,10 @@ export function keyPresses() {
     // Enter on a button or a link presses it.
     if (key === 'Enter' && at?.closest('button, a[href], summary')) return
     const pressed = waiting ? `g ${key}` : key
-    const does = (scope: Scope) =>
-      shortcuts.find((s) => scopeOf(s) === scope && (s.keys as readonly string[]).includes(pressed))
-    for (const s of [does(here), here === 'everywhere' ? undefined : does('everywhere')]) {
-      const run = s && handlers[s.id]
-      if (!run || run() === false) continue
-      e.preventDefault()
-      return
-    }
-    // The letter after g is spent, also when it leads nowhere: g then x skips nothing.
+    const does = shortcuts.find((s) => (s.keys as readonly string[]).includes(pressed))
+    const run = does && handlers[does.id]
+    if (run && run() !== false) return e.preventDefault()
+    // The letter after g is spent, also when it leads nowhere: g then x does nothing.
     if (waiting) e.preventDefault()
     else if (key === 'g') since = e.timeStamp
   }

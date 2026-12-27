@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Words } from '../i18n/words'
-import { Dialog } from '../reader/Dialog'
-import { copyText, Icon } from '../ui'
+import { copyText, Dialog, Icon } from '../ui'
 import { browserName, contextBlock, door, githubUrl, mailtoUrl } from './feedback'
 
 /** "Something isn't working", as OpenTodo's: one text and two doors, a GitHub issue or an email. Below the person's

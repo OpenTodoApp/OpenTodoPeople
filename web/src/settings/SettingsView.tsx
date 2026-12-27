@@ -5,17 +5,12 @@ import type { Words } from '../i18n/words'
 import { Button, Icon, Problem } from '../ui'
 import { About } from './About'
 import { Account } from './Account'
-import { AI } from './AI'
 import { Appearance } from './Appearance'
 import { Notifications } from './Notifications'
-import { Listening } from './Listening'
-import { Search } from './Search'
 import { OpenTodo } from './OpenTodo'
-import { go, useWide } from './route'
-import { Rules } from './Rules'
-import { Today } from './Today'
+import { go as to, useWide } from '../app/route'
+const go = (r: { view: string; section?: string }) => to(r.view === 'settings' ? `/settings${r.section ? '/' + r.section : ''}` : '/')
 import { about, find, groups, type Section } from './sections'
-import { Sources } from './Sources'
 import { Tokens } from './Tokens'
 import type { PageProps } from './page'
 
@@ -256,22 +251,12 @@ function Page({
       return <Account {...props} onMe={onMe} onOut={onOut} />
     case 'appearance':
       return <Appearance {...props} />
-    case 'sources':
-      return <Sources {...props} />
-    case 'rules':
-      return <Rules {...props} />
-    case 'today':
-      return <Today {...props} onToday={onToday} />
     case 'notifications':
       return <Notifications {...props} />
     case 'opentodo':
       return <OpenTodo {...props} />
-    case 'search':
-      return <Search {...props} />
-    case 'listening':
-      return <Listening {...props} />
     case 'ai':
-      return <AI {...props} />
+      return null
     case 'tokens':
       return <Tokens {...props} />
     case 'about':

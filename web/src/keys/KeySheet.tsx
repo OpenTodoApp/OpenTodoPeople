@@ -1,11 +1,11 @@
 import { HelpLink } from '../help/HelpLink'
 import type { Words } from '../i18n/words'
-import { Dialog } from '../reader/Dialog'
-import { sectionsFrom, shortcuts, type Scope } from './shortcuts'
+import { Dialog } from '../ui'
+import { SECTIONS, shortcuts } from './shortcuts'
 import { ShortcutKeys } from './ShortcutKeys'
 
-/** Every key there is, those of the screen a person is on first: what ? opens. As OpenTodo's sheet. */
-export function KeySheet({ words, here, onClose }: { words: Words; here: Scope; onClose: () => void }) {
+/** Every key there is: what ? opens. As OpenTodo's sheet. */
+export function KeySheet({ words, onClose }: { words: Words; onClose: () => void }) {
   return (
     // The first title takes the focus: the question mark beside the dialog's would, with a ring around it.
     <Dialog
@@ -13,10 +13,10 @@ export function KeySheet({ words, here, onClose }: { words: Words; here: Scope; 
       words={words}
       onClose={onClose}
       wide
-      help={<HelpLink words={words} page="deciding" topic={words.allKeys} />}
+      help={<HelpLink words={words} page="phone" topic={words.allKeys} />}
     >
       <div className="gap-x-10 sm:columns-2">
-        {sectionsFrom(here).map((section, i) => (
+        {SECTIONS.map((section, i) => (
           <section key={section} className="mb-5 break-inside-avoid">
             <h3
               data-focus={i === 0 ? '' : undefined}
@@ -24,9 +24,6 @@ export function KeySheet({ words, here, onClose }: { words: Words; here: Scope; 
               className="mb-1 text-meta font-semibold text-strong outline-none"
             >
               {words.shortcutSections[section]}
-              {section === here && section !== 'everywhere' && (
-                <span className="ml-2 font-normal text-accent">{words.shortcutsHere}</span>
-              )}
             </h3>
             <ul className="divide-y divide-soft">
               {shortcuts

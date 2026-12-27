@@ -6,7 +6,7 @@ import { useEffect, useSyncExternalStore } from 'react'
 export type Reach = 'server' | 'no-network' | 'no-server'
 
 /** What the service worker puts on an answer that is the device's copy (public/sw.js). */
-const COPY = 'Otr-Copy'
+const COPY = 'Otpe-Copy'
 const LOOK_AGAIN = 15_000
 
 let silent = false

@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import type { Words } from '../i18n/words'
-import { Dialog } from '../reader/Dialog'
-import { Button, Notice } from '../ui'
+import { Button, Dialog, Notice } from '../ui'
 import type { ThemeDocument } from './kit/theme-kit.js'
 import { Swatches, useLook } from './ThemeCards'
 

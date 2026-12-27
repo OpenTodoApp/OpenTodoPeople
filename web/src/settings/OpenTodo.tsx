@@ -1,7 +1,7 @@
 import { useEffect, useId, useState } from 'react'
 import { api, type OTDChoices, type OTDMoment, type OTDNamed, type OTDView } from '../api'
 import type { Words } from '../i18n/words'
-import { when } from '../reader/place'
+const when = (x: string, l: string) => new Date(x).toLocaleString(l, { dateStyle: 'medium', timeStyle: 'short' })
 import { Button, Icon, type IconName, Logo, Problem, SettingRow, SettingsSection } from '../ui'
 import type { PageProps } from './page'
 

@@ -59,7 +59,7 @@ describe('appearance.js', () => {
     expect(root.dataset.theme).toBe('dark')
     expect(canvas()).toBe('navy')
     expect(bars()).toEqual(['navy', 'navy'])
-    window.otrAppearance!({ mode: 'light', dark: nord })
+    window.otpeAppearance!({ mode: 'light', dark: nord })
     expect(root.dataset.theme).toBe('light')
     expect(canvas()).toBe('')
     expect(bars()).toEqual(['white', 'white'])
@@ -67,7 +67,7 @@ describe('appearance.js', () => {
 
   it('goes back to OpenTodo’s look when it is given nothing', () => {
     boot({ mode: 'dark', dark: nord })
-    window.otrAppearance!(null)
+    window.otpeAppearance!(null)
     expect(root.hasAttribute('data-theme')).toBe(false)
     expect(canvas()).toBe('')
     expect(bars()).toEqual(['white', 'black'])
@@ -78,10 +78,10 @@ describe('appearance.js', () => {
     vi.stubGlobal('ReadApp', { postMessage: (m: string) => sent.push(m) })
     document.body.style.backgroundColor = 'rgb(246, 247, 249)'
     boot()
-    window.otrAppearance?.({ mode: 'light' })
+    window.otpeAppearance?.({ mode: 'light' })
     expect(sent).toEqual(['{"v":1,"kind":"bars","color":"#f6f7f9"}'])
     document.body.style.backgroundColor = 'rgb(40, 40, 40)'
-    window.otrAppearance?.({ mode: 'dark' })
+    window.otpeAppearance?.({ mode: 'dark' })
     expect(sent.at(-1)).toBe('{"v":1,"kind":"bars","color":"#282828"}')
     document.body.removeAttribute('style')
   })

@@ -42,7 +42,7 @@ func samplePeople(ctx context.Context, st *store.Store, language string, now tim
 		Circles: new([]int64{family}), Starred: new(true), Hue: new("pink"), Birthday: new(m.birthday(2, 1991)), Interests: new([]string{w("gardening", "giardinaggio"), w("crime novels", "gialli")}), Ways: new([]store.Way{{Kind: "phone", Value: "+39 051 5550 0171"}})})
 	elena := m.person(store.PersonEdit{Name: new(w("Mum", "Mamma")), Given: new("Elena"), Place: new("Bologna"), Timezone: new("Europe/Rome"), Circles: new([]int64{family}), Hue: new("violet"), Birthday: new("1956-03-02"), Interests: new([]string{w("gardening", "giardinaggio"), "opera"}),
 		Ways: new([]store.Way{{Kind: "phone", Label: "home", Value: "+39 051 5550 0133"}})})
-	rosa := m.person(store.PersonEdit{Name: new(w("Grandma Rosa", "Nonna Rosa")), Place: new("Ferrara"), Circles: new([]int64{family}), Hue: new("amber"), Birthday: new("1931-05-14"), DiedOn: new("2021"),
+	rosa := m.person(store.PersonEdit{Name: new(w("Grandma Rosa", "Nonna Rosa")), Place: new("Ferrara"), Circles: new([]int64{family}), Hue: new("yellow"), Birthday: new("1931-05-14"), DiedOn: new("2021"),
 		About: new(w("Taught me to make bread and to play briscola without mercy.", "Mi ha insegnato a fare il pane e a giocare a briscola senza pietà."))})
 	priya := m.person(store.PersonEdit{Name: new("Priya Nair"), Pronouns: new(w("she/her", "lei")), Work: new("Open Harbour"), Role: new(w("Design lead", "Responsabile design")), Place: new("Berlin"), Timezone: new("Europe/Berlin"),
 		HowMet: new(w("Worked together on the harbour project", "Colleghi nel progetto del porto")), MetOn: new("2018"), Interests: new([]string{w("typography", "tipografia"), w("bouldering", "boulder")}),
@@ -55,7 +55,7 @@ func samplePeople(ctx context.Context, st *store.Store, language string, now tim
 		Ways: new([]store.Way{{Kind: "email", Label: "work", Value: "daniel@example.org"}})})
 	sofia := m.person(store.PersonEdit{Name: new("Sofia Lindqvist"), Work: new("Norrsken Film"), Role: new(w("Film editor", "Montatrice")), Place: new("Stockholm"), Timezone: new("Europe/Stockholm"), Circles: new([]int64{friends}), Hue: new("red"),
 		Interests: new([]string{w("cinema", "cinema"), w("skating", "pattinaggio")}), Birthday: new("1985-09-04")})
-	nina := m.person(store.PersonEdit{Name: new("Nina Kowalska"), Work: new("Studio Kowalska"), Role: new(w("Architect", "Architetta")), Place: new("Milan"), Timezone: new("Europe/Rome"), Circles: new([]int64{friends, climbing}), Hue: new("amber")})
+	nina := m.person(store.PersonEdit{Name: new("Nina Kowalska"), Work: new("Studio Kowalska"), Role: new(w("Architect", "Architetta")), Place: new("Milan"), Timezone: new("Europe/Rome"), Circles: new([]int64{friends, climbing}), Hue: new("yellow")})
 	yusuf := m.person(store.PersonEdit{Name: new("Yusuf Demir"), Role: new(w("Cook", "Cuoco")), Place: new("Milan"), Timezone: new("Europe/Rome"), Circles: new([]int64{friends}), Hue: new("green"), HowMet: new(w("Neighbour on the third floor", "Vicino di casa del terzo piano")), Interests: new([]string{w("cooking", "cucina"), w("chess", "scacchi")})})
 	lena := m.person(store.PersonEdit{Name: new("Lena Hoffmann"), Work: new("Open Harbour"), Role: new(w("Accountant", "Contabile")), Place: new("Hamburg"), Timezone: new("Europe/Berlin"), Circles: new([]int64{work}), Hue: new("teal")})
 	carlo := m.person(store.PersonEdit{Name: new("Carlo Neri"), Place: new("Lisbon"), Timezone: new("Europe/Lisbon"), Circles: new([]int64{friends}), Hue: new("blue"), Interests: new([]string{w("sailing", "vela")})})

@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import type { Words } from '../i18n/words'
-import { Dialog } from '../reader/Dialog'
-import { Button } from '../ui'
+import { Button, Dialog } from '../ui'
 
 /** Where to paste when the browser does not let the app read the clipboard. A paste goes on by itself. */
 export function PasteTheme({

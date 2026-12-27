@@ -1,14 +1,13 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api, Refusal, type Device } from '../api'
-import { inApp } from '../appShell'
 
-// Notifications of watchers on this device, with the browser's own Web Push (OpenSpec: watchers, "Allowing a device").
+// The notification of the day on this device, with the browser's own Web Push (OpenSpec: notifications).
 // The browser asks the person, gives an address at its maker's push service, and the server keeps it with the sign-in.
 // The service worker (public/sw.js) shows what comes.
 
-/** What keeps this browser from being notified: one of the apps from the stores, an iPhone where Read is not on the
+/** What keeps this browser from being notified: an iPhone where the app is not on the
  * home screen, a page without https, or a browser without Web Push. */
-export type Hurdle = 'app' | 'install' | 'https' | 'browser'
+export type Hurdle = 'install' | 'https' | 'browser'
 
 /** The address this browser was last allowed at, to notice when the browser changes it. */
 const AT = 'otpe.push'
@@ -25,7 +24,6 @@ const apple = () =>
   /iPhone|iPad/.test(navigator.userAgent) || (/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1)
 
 export function hurdle(): Hurdle | null {
-  if (inApp()) return 'app'
   if ('PushManager' in window && 'Notification' in window && 'serviceWorker' in navigator) return null
   if (!window.isSecureContext) return 'https'
   return apple() ? 'install' : 'browser'
@@ -118,12 +116,6 @@ export async function keepAllowed() {
   if (!at || hurdle() || Notification.permission !== 'granted') return
   const sub = await (await navigator.serviceWorker.ready).pushManager.getSubscription()
   if (sub?.endpoint !== at) await allowHere()
-}
-
-/** Takes away the notification of a watcher the person is looking at. */
-export async function clearShown(watcher: string) {
-  const registration = await navigator.serviceWorker?.getRegistration()
-  for (const n of (await registration?.getNotifications?.({ tag: watcher })) ?? []) n.close()
 }
 
 /** The devices allowed, and turning this one on and off; null until the server answers. */

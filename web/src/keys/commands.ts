@@ -2,19 +2,19 @@ import type { IconName } from '../ui'
 import type { ShortcutId } from './shortcuts'
 
 /** Under which title a command is listed. */
-export type CommandGroup = 'go' | 'follow' | 'do'
+export type CommandGroup = 'go' | 'people' | 'do'
 
 /** One thing the bar can do: go to a place, or run something. */
 export interface Command {
   id: string
   label: string
-  /** What it is, beside its name: a folder, a collection. */
+  /** What it is, beside its name: a circle, where they work. */
   kind?: string
   icon: IconName
   group: CommandGroup
   /** The key that does the same, shown beside it. */
   shortcut?: ShortcutId
-  /** Found by its name only: a person may follow hundreds of sources. */
+  /** Found by its name only: a person may know hundreds of people. */
   typed?: boolean
   run: () => void
 }

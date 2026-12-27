@@ -1,0 +1,119 @@
+import { useState, type FormEvent } from 'react'
+import { api, type Moment, type Who } from '../api'
+import { useApp } from '../app/useApp'
+import { Button, Dialog, Field, Icon, Switch } from '../ui'
+import { momentIcon, momentName } from './kinds'
+import { PeoplePicker } from './PeoplePicker'
+
+/** A moment to write down, or one to change: what it was, with whom, when, and what is worth remembering of it. */
+export function MomentDialog({
+  moment,
+  people = [],
+  kind,
+  onClose,
+}: {
+  moment?: Moment
+  people?: Who[]
+  kind?: string
+  onClose: () => void
+}) {
+  const { words, today, choices, act } = useApp()
+  const [k, setK] = useState(moment?.kind ?? kind ?? 'met')
+  const [who, setWho] = useState<Who[]>(moment?.with ?? people)
+  const [hidden, setHidden] = useState(moment?.private ?? false)
+  const [busy, setBusy] = useState(false)
+  const kinds = [
+    ...(choices?.moments ?? ['met', 'call', 'message', 'other']),
+    ...(choices?.kinds.map((x) => x.id) ?? []),
+  ]
+
+  async function save(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault()
+    const f = new FormData(e.currentTarget)
+    const text = (name: string) => String(f.get(name) ?? '').trim()
+    const edit = {
+      kind: k,
+      people: who.map((p) => p.id),
+      day: text('day'),
+      time: text('time'),
+      place: text('place'),
+      text: text('text'),
+      private: hidden,
+    }
+    setBusy(true)
+    const done = await act(
+      moment ? api.editMoment(moment.id, edit) : api.addMoment(edit),
+      moment ? words.saved : words.moment.kept,
+    )
+    setBusy(false)
+    if (done) onClose()
+  }
+
+  return (
+    <Dialog title={moment ? words.moment.change : words.moment.add} words={words} onClose={onClose}>
+      <form className="flex flex-col gap-4" onSubmit={(e) => void save(e)}>
+        <div role="radiogroup" aria-label={words.moment.kind} className="flex flex-wrap gap-1.5">
+          {kinds.map((x) => (
+            <label
+              key={x}
+              className="flex min-h-8 cursor-pointer items-center gap-1.5 rounded-full border border-default px-3 text-meta text-muted has-checked:border-accent has-checked:bg-accent-soft has-checked:font-medium has-checked:text-on-accent-soft has-focus-visible:ring-2 has-focus-visible:ring-focus max-lg:min-h-10"
+            >
+              <input
+                type="radio"
+                name="kind"
+                className="sr-only"
+                checked={k === x}
+                onChange={() => setK(x)}
+                {...(k === x && { 'data-focus': '' })}
+              />
+              <Icon name={momentIcon(x)} size="xs" />
+              {momentName(x, words, choices)}
+            </label>
+          ))}
+        </div>
+        <PeoplePicker label={words.moment.with} value={who} onChange={setWho} />
+        <div className="flex flex-col gap-1.5">
+          <label htmlFor="moment-text" className="text-meta font-medium text-default">
+            {words.moment.text}
+          </label>
+          <textarea
+            id="moment-text"
+            name="text"
+            rows={3}
+            maxLength={10000}
+            defaultValue={moment?.text}
+            placeholder={words.moment.textHint}
+            className="ui-input resize-y [field-sizing:content] max-h-72 min-h-20"
+          />
+        </div>
+        <div className="grid grid-cols-2 gap-3">
+          <Field label={words.day.label} name="day" type="date" defaultValue={moment?.day ?? today} required />
+          <Field label={words.moment.time} name="time" type="time" defaultValue={moment?.time} />
+        </div>
+        <Field
+          label={words.moment.place}
+          name="place"
+          defaultValue={moment?.place}
+          maxLength={200}
+          autoComplete="off"
+        />
+        <Switch checked={hidden} onChange={setHidden} label={words.private.label} description={words.private.moment} />
+        <div className="flex items-center justify-between gap-2">
+          {moment ? (
+            <Button
+              variant="danger"
+              onClick={() => void act(api.removeMoment(moment.id), words.moment.removed).then((d) => d && onClose())}
+            >
+              {words.remove}
+            </Button>
+          ) : (
+            <span />
+          )}
+          <Button variant="primary" type="submit" disabled={busy || !who.length}>
+            {words.save}
+          </Button>
+        </div>
+      </form>
+    </Dialog>
+  )
+}

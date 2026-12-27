@@ -1,7 +1,7 @@
 {
   "id": "/",
   "name": "OpenTodo People",
-  "short_name": "Read",
+  "short_name": "People",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#eef0f2",
@@ -21,6 +21,12 @@
       "src": "/icon-512.png",
       "sizes": "512x512",
       "type": "image/png"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
     }
   ],
   "share_target": {
@@ -31,5 +37,16 @@
       "text": "text",
       "url": "url"
     }
-  }
+  },
+  "description": "The people who matter, remembered.",
+  "shortcuts": [
+    {
+      "name": "Write something down",
+      "url": "/add"
+    },
+    {
+      "name": "People",
+      "url": "/people"
+    }
+  ]
 }

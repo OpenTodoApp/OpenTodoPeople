@@ -12,7 +12,7 @@ export function initials(name: string): string {
   return `${[...(a ?? '·')][0]}${b ? [...b][0] : ''}`.toUpperCase()
 }
 
-const SIZES = { sm: 'size-6 text-hint', lg: 'size-14 text-h3', xl: 'size-24 text-display' }
+const SIZES = { sm: 'size-6 text-hint', md: 'size-8 text-meta', lg: 'size-14 text-h3', xl: 'size-24 text-display' }
 
 /** A person, round: their initials or a cover in one hue, or their photo. Decorative, beside their name. A photo that
  * cannot be shown leaves the initials. */

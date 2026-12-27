@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
-import { api, Refusal, type Person, type Status } from './api'
+import { api, Refusal, type Me, type Status } from './api'
 import type { Words } from './i18n/words'
-import { canSignIn, START, useEnded } from './signin'
+import { START, useEnded } from './signin'
 import { Button, Field, Logo, Problem } from './ui'
 
 function message(e: unknown, words: Words): string {
@@ -26,7 +26,7 @@ function Frame({
         <Logo size={36} />
         <span className="text-xl font-semibold tracking-tight">{words.name}</span>
       </div>
-      <p className="font-serif text-2xl leading-snug">{words.lead}</p>
+      <p className="text-h1 text-strong">{words.lead}</p>
       <section className="flex flex-col gap-4 rounded-card border border-default bg-surface p-6">
         <h1 className="text-lg font-semibold">{title}</h1>
         {body && <p className="text-muted">{body}</p>}
@@ -37,7 +37,7 @@ function Frame({
 }
 
 /** Who is not signed in sees this: the first account, signing in, or the demo. */
-export function Gate({ words, status, onIn }: { words: Words; status: Status; onIn: (me: Person) => void }) {
+export function Gate({ words, status, onIn }: { words: Words; status: Status; onIn: (me: Me) => void }) {
   const [code, setCode] = useState('')
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
@@ -47,7 +47,7 @@ export function Gate({ words, status, onIn }: { words: Words; status: Status; on
   const fromProvider = ended && !problem ? words.ssoEnded[ended] : ''
   const [busy, setBusy] = useState(false)
 
-  async function run(e: FormEvent | null, step: () => Promise<{ me: Person }>) {
+  async function run(e: FormEvent | null, step: () => Promise<{ me: Me }>) {
     e?.preventDefault()
     setBusy(true)
     setProblem('')
@@ -121,13 +121,9 @@ export function Gate({ words, status, onIn }: { words: Words; status: Status; on
     return (
       <Frame words={words} title={words.signInTitle}>
         <Problem>{fromProvider}</Problem>
-        {canSignIn() ? (
-          <a className="ui-btn ui-btn--primary ui-btn--lg" href={START}>
-            {words.signInWith(sso.name)}
-          </a>
-        ) : (
-          <p className="text-muted">{words.ssoInBrowser(sso.name)}</p>
-        )}
+        <a className="ui-btn ui-btn--primary ui-btn--lg" href={START}>
+          {words.signInWith(sso.name)}
+        </a>
       </Frame>
     )
   }
@@ -157,7 +153,7 @@ export function Gate({ words, status, onIn }: { words: Words; status: Status; on
         </Button>
       </form>
       <Problem>{fromProvider}</Problem>
-      {sso && canSignIn() && (
+      {sso && (
         <a className="ui-btn ui-btn--secondary ui-btn--lg" href={START}>
           {words.signInWith(sso.name)}
         </a>

@@ -9,7 +9,7 @@ type Kept = { mode: Mode } & Partial<Record<Side, { key: string; props: Look['pr
 
 declare global {
   interface Window {
-    otrAppearance?: (look: Kept | null) => void
+    otpeAppearance?: (look: Kept | null) => void
   }
 }
 
@@ -58,7 +58,7 @@ function keep(next: Kept | null) {
   } catch {
     /* no room, or not allowed: it still applies until the app is closed */
   }
-  window.otrAppearance?.(next)
+  window.otpeAppearance?.(next)
 }
 
 function tell(next: Appearance | null) {

@@ -13,7 +13,7 @@ import { entryOf, ThemeCards } from '../theme/ThemeCards'
 import { setZoom, useZoom } from '../theme/zoom'
 import { Button, Icon, Notice, SegmentedControl, SettingRow, SettingsSection, Switch } from '../ui'
 import type { PageProps } from './page'
-import { useWide } from './route'
+import { useWide } from '../app/route'
 
 /** The server keeps as many of the person's own (internal/store, MaxThemes). */
 const MAX = 20

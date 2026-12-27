@@ -108,7 +108,7 @@ type PersonEdit struct {
 }
 
 // Hues are the colours of circles and of people without a photo.
-var Hues = []string{"slate", "red", "orange", "amber", "green", "teal", "blue", "violet", "pink"}
+var Hues = []string{"red", "orange", "yellow", "lime", "green", "teal", "cyan", "blue", "indigo", "violet", "pink", "slate"}
 
 // Longest texts, in characters.
 const (
@@ -641,6 +641,9 @@ func (s *Store) dossiers(ctx context.Context, people []Person, only int64) ([]Do
 	all := make([]Dossier, len(people))
 	for i, p := range people {
 		at[p.ID] = i
+		if fields[p.ID] == nil {
+			fields[p.ID] = map[int64]string{}
+		}
 		all[i] = Dossier{Person: p, Ways: orEmpty(ways[p.ID]), Fields: fields[p.ID], Dates: []Date{}, Notes: []Note{}, Ties: orEmpty(ties[p.ID])}
 		if all[i].Fields == nil {
 			all[i].Fields = map[int64]string{}
