@@ -162,7 +162,7 @@ An invitation to a calendar, a card in a shared address book, a file to import, 
   system prompt, and has no tools: its answer is shown, or read again as items the owner confirms
   (`internal/ai/ai.go`, `internal/server/ask.go`); appointments become moments only when the owner says so; guests of appointments who are not in People are shown to the owner alone, and added only by them
   (`Strangers`, `internal/store/close.go`); sizes are limited
-  (20 MB a calendar, 64 MB an address book, 40 MB a file), repeating events are bounded; photos, those of moments and those in an archive too, are decoded within limits and
+  (20 MB a calendar, 64 MB an address book, 40 MB a file), repeating events are bounded; photos, those of moments and those in an archive too, are decoded within limits, one at a time, and
   drawn again, so the place where they were taken is not kept (`internal/photo`); an archive of another People is limited in size, both
   packed and open (`internal/server/files.go`), and its names are never paths on the disk; a cell that would start a formula is quoted.
 - **Verified by:** `TestRecordEscapesEverything`, `TestAskingTheAI`, `TestCaptureWithAI`, `TestCalendars`, `TestAddressBooks`,
@@ -260,8 +260,9 @@ An operator, a backup, a stolen disk.
 
 - **Defended:** the copy for reading offline staying after signing out, or after another device ended the sign-in.
 - **Mechanism:** the copy is deleted on signing out, on any 401 and with its switch in Settings › Your data
-  (`web/src/offline/copy.ts`, `web/public/sw.js`).
-- **Verified by:** `web/src/offline/reach.test.ts`, `web/src/notify/worker.test.ts`.
+  (`web/src/offline/copy.ts`, `web/public/sw.js`). What was written without a network waits in the browser's storage until
+  it is sent (`web/src/offline/written.ts`): signing out deletes it, a sign-in that ended does not, as it is nowhere else.
+- **Verified by:** `web/src/offline/reach.test.ts`, `web/src/offline/written.test.ts`, `web/src/notify/worker.test.ts`.
 - **Not defended:** an unlocked device opens the app. A device that never comes online again keeps its copy.
 
 ### Demo visitor

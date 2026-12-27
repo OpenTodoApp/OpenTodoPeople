@@ -81,7 +81,7 @@ function Shown({ view }: { view: PersonView }) {
 
   return (
     <Page title="" from="/people" wide>
-      <div className="grid gap-x-12 lg:grid-cols-[minmax(0,1fr)_19rem]">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-x-12 lg:grid-cols-[minmax(0,1fr)_19rem]">
         <header className="lg:col-span-2">
           <div className="flex flex-wrap items-center gap-x-5 gap-y-4 max-lg:flex-col max-lg:text-center">
             <button
@@ -144,7 +144,7 @@ function Shown({ view }: { view: PersonView }) {
               </div>
             </div>
             <div className="flex flex-wrap items-center gap-2 max-lg:w-full max-lg:justify-center">
-              <span className="flex gap-2 max-lg:w-full max-lg:justify-center">
+              <span className="flex flex-wrap gap-2 max-lg:w-full max-lg:justify-center">
                 <Button variant="primary" onClick={() => setOpen('moment')}>
                   <Icon name="plus" size="xs" /> {words.moment.add}
                 </Button>
@@ -250,7 +250,7 @@ function Shown({ view }: { view: PersonView }) {
             {main.map(section)}
           </div>
         </div>
-        <aside className="mt-8 min-w-0 lg:mt-6">
+        <aside aria-label={words.person.facts} className="mt-8 min-w-0 lg:mt-6">
           <Facts person={p} today={today} />
           {aside.map(section)}
         </aside>
@@ -339,7 +339,7 @@ function Rhythm({ view }: { view: PersonView }) {
       <span
         role="img"
         aria-label={words.person.year(months.filter((m) => view.months[key(m)]).length)}
-        className="flex items-end gap-1 lg:ms-auto"
+        className="flex max-w-full items-end gap-1 lg:ms-auto"
       >
         {months.map((m) => {
           const n = view.months[key(m)] ?? 0
@@ -347,7 +347,7 @@ function Rhythm({ view }: { view: PersonView }) {
             <span
               key={key(m)}
               data-tip={`${m.toLocaleDateString(lang(), { month: 'long', year: 'numeric' })}: ${words.person.moments(n)}`}
-              className="flex w-5 flex-col items-center gap-1"
+              className="flex w-5 min-w-0 flex-col items-center gap-1"
             >
               <span className="grid size-4 place-items-center">
                 <span

@@ -6,6 +6,7 @@ import { go } from '../app/route'
 import { useApp } from '../app/useApp'
 import { Icon } from '../ui'
 import { Avatar } from './Avatar'
+import { Rows } from './Rows'
 
 const plain = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim()
 
@@ -70,22 +71,24 @@ export function PlacesPage({ onMenu }: { onMenu: () => void }) {
                 }
               >
                 <ul className="divide-y divide-soft">
-                  {who.map((p) => (
-                    <li key={p.id}>
-                      <button
-                        type="button"
-                        onClick={() => go(`/people/${p.id}`)}
-                        className="flex min-h-13 w-full cursor-pointer items-center gap-3 px-4 py-2 text-start hover:bg-hover"
-                      >
-                        <Avatar of={p} />
-                        <span className="min-w-0 flex-1">
-                          <span className="block truncate text-body text-strong">{p.name}</span>
-                          {p.work && <span className="block truncate text-meta text-muted">{p.work}</span>}
-                        </span>
-                        {p.last && <span className="shrink-0 text-meta text-muted">{near(p.last, today)}</span>}
-                      </button>
-                    </li>
-                  ))}
+                  <Rows name={`place ${key}`} of={who}>
+                    {(p) => (
+                      <li key={p.id}>
+                        <button
+                          type="button"
+                          onClick={() => go(`/people/${p.id}`)}
+                          className="flex min-h-13 w-full cursor-pointer items-center gap-3 px-4 py-2 text-start hover:bg-hover"
+                        >
+                          <Avatar of={p} />
+                          <span className="min-w-0 flex-1">
+                            <span className="block truncate text-body text-strong">{p.name}</span>
+                            {p.work && <span className="block truncate text-meta text-muted">{p.work}</span>}
+                          </span>
+                          {p.last && <span className="shrink-0 text-meta text-muted">{near(p.last, today)}</span>}
+                        </button>
+                      </li>
+                    )}
+                  </Rows>
                 </ul>
               </Part>
             )

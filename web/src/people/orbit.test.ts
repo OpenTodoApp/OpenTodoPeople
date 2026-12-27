@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { someone, TODAY } from '../app/testServer'
-import { away, orbit, RINGS } from './orbit'
+import { away, most, orbit, RINGS } from './orbit'
 
 const many = (n: number, every: number) =>
   Array.from({ length: n }, (_, i) => someone(i + 1, `P${String(i).padStart(2, '0')}`, { every, last: TODAY }))
@@ -45,6 +45,14 @@ describe('the orbit', () => {
           expect(a.y > 500 && Math.abs(a.x - 500) < 60).toBe(false)
         }
       }
+  })
+
+  it('shows the nearest when a ring is full, those with a star before all', () => {
+    const all = many(200, 30).map((p, i) => ({ ...p, last: i < 100 ? '2020-01-01' : TODAY, starred: i === 0 }))
+    const ids = orbit(all, TODAY).map((s) => s.person.id)
+    expect(ids).toHaveLength(most(RINGS[1].radius))
+    expect(ids).toContain(1)
+    expect(ids.filter((id) => id > 1 && id <= 100)).toEqual([])
   })
 
   it('is the same picture for the same people, whatever order they come in', () => {

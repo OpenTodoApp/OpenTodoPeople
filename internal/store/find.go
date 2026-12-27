@@ -418,6 +418,13 @@ func (s *Store) Known(ctx context.Context) (*names.Known, map[int64]Person, erro
 	return names.New(list), by, nil
 }
 
+// none says that there is no row of a table: then nobody's name has to be looked for in it.
+func (s *Store) none(ctx context.Context, from string, args ...any) (bool, error) {
+	var some bool
+	err := s.rd.QueryRowContext(ctx, "SELECT EXISTS (SELECT 1 FROM "+from+")", args...).Scan(&some)
+	return !some, err
+}
+
 // monthNamed is the number of a month by its name in English or Italian, or by at least its first three letters; 0 for no month.
 func monthNamed(v string) int {
 	if len(v) < 3 {

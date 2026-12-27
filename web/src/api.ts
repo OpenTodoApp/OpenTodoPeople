@@ -582,10 +582,12 @@ export const api = {
   tickTask: (x: string, done: boolean) => call<{ task: OpenTask }>('POST', `/api/v1/tasks/${id(x)}/done`, { done }),
   /** That a task is about someone, or is not though it names them. */
   linkTask: (x: number, task: string, about: boolean) => call<Changed>('POST', `${people(x)}/tasks`, { task, about }),
-  capture: (text: string, about: number[], lang: string, ai = false) =>
-    patient<{ items: Captured[] }>('POST', '/api/v1/capture', { text, with: about, lang, ai }),
-  saveCapture: (items: Captured[]) =>
-    call<{ changes: number[]; people: number[] }>('POST', '/api/v1/capture/save', { items }),
+  /** The day is the one it was written, when that is not today. */
+  capture: (text: string, about: number[], lang: string, ai = false, day?: string) =>
+    patient<{ items: Captured[] }>('POST', '/api/v1/capture', { text, with: about, lang, ai, ...(day && { day }) }),
+  /** Sent twice with the same name, it is kept once. */
+  saveCapture: (items: Captured[], once: string) =>
+    call<{ changes: number[]; people: number[] }>('POST', '/api/v1/capture/save', { items, once }),
 
   // The day
   today: () => call<Today>('GET', '/api/v1/today'),

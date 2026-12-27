@@ -151,6 +151,9 @@ func (s *Store) MaybeTies(ctx context.Context, person int64) ([]MaybeTie, error)
 	if err != nil {
 		return nil, err
 	}
+	if len(all[person]) == 0 {
+		return []MaybeTie{}, nil
+	}
 	people, err := s.People(ctx)
 	if err != nil {
 		return nil, err

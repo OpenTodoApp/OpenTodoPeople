@@ -1,6 +1,7 @@
 package server
 
 import (
+	"fmt"
 	"testing"
 
 	"github.com/OpenTodoApp/OpenTodoPeople/internal/store"
@@ -137,6 +138,19 @@ func TestCapture(t *testing.T) {
 		t.Errorf("half of it was kept: %d, then %d", before, after)
 	}
 	b.must(400, "POST", "/api/v1/capture", map[string]any{"text": " "})
+	// Written on another day, without a network: "yesterday" is said from then, and an answer that was lost is not saved twice.
+	late := b.must(200, "POST", "/api/v1/capture", map[string]any{"text": "Saw Marta", "day": "2026-01-10"})["items"]
+	if on := late.([]any)[0].(map[string]any)["day"]; on != "2026-01-10" {
+		t.Errorf("written on another day: %v", late)
+	}
+	once := map[string]any{"items": late, "once": "a1b2"}
+	first, second := b.must(201, "POST", "/api/v1/capture/save", once), b.must(201, "POST", "/api/v1/capture/save", once)
+	if fmt.Sprint(first["changes"]) != fmt.Sprint(second["changes"]) {
+		t.Errorf("saved twice: %v and %v", first, second)
+	}
+	for _, on := range []string{"yesterday", "2099-01-01"} {
+		b.must(400, "POST", "/api/v1/capture", map[string]any{"text": "Saw Marta", "day": on})
+	}
 	b.must(400, "POST", "/api/v1/capture/save", map[string]any{"items": []any{}})
 	if r := b.must(200, "GET", "/api/v1/search?q=coffee&limit=5", nil); count(r["moments"]) != 1 {
 		t.Errorf("search: %v", r)

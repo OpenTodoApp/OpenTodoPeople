@@ -8,21 +8,16 @@ import { useApp } from '../app/useApp'
 import { Button, Icon, Select } from '../ui'
 import { initials } from '../ui/Face'
 import { Avatar } from './Avatar'
-import { orbit, RINGS, type Star } from './orbit'
+import { Rows } from './Rows'
+import { away, orbit, orbiting, RINGS, type Star } from './orbit'
 
 /** Everyone the owner likes to be in touch with, around them: near those they hear often, and further out the longer
  * it has been. Beside it, the same people as a list, the furthest first. */
 export function OrbitPage({ query, onMenu }: { query: URLSearchParams; onMenu: () => void }) {
   const { words, people, circles, ready, today, me } = useApp()
   const circle = Number(query.get('circle')) || 0
-  const stars = useMemo(
-    () =>
-      orbit(
-        people.filter((p) => !circle || p.circles.includes(circle)),
-        today,
-      ),
-    [people, circle, today],
-  )
+  const all = useMemo(() => orbiting(people.filter((p) => !circle || p.circles.includes(circle))), [people, circle])
+  const stars = useMemo(() => orbit(all, today), [all, today])
   const [near1, setNear] = useState<number>()
   const shown = stars.find((s) => s.person.id === near1)
   const { data: knots } = useLoad('ties', api.ties)
@@ -37,7 +32,11 @@ export function OrbitPage({ query, onMenu }: { query: URLSearchParams; onMenu: (
   const tied = lines
     .filter((l) => l.from === shown || l.to === shown)
     .map((l) => (l.from === shown ? l.to : l.from).person.name)
-  const furthest = [...stars].sort((a, b) => b.away - a.away)
+  const furthest = useMemo(
+    () =>
+      all.map((p) => ({ p, far: away(p, today) })).sort((a, b) => b.far - a.far || a.p.name.localeCompare(b.p.name)),
+    [all, today],
+  )
   return (
     <Page
       title={words.nav.orbit}
@@ -70,7 +69,7 @@ export function OrbitPage({ query, onMenu }: { query: URLSearchParams; onMenu: (
           action={<Button onClick={() => go('/circles')}>{words.nav.circles}</Button>}
         />
       ) : (
-        <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_17rem]">
+        <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-8 lg:grid-cols-[minmax(0,1fr)_17rem]">
           <figure className="mx-auto w-full max-w-[44rem]">
             <svg
               viewBox="0 0 1000 1000"
@@ -149,32 +148,39 @@ export function OrbitPage({ query, onMenu }: { query: URLSearchParams; onMenu: (
                   {tied.length > 0 && <span className="block">{words.orbit.knows(tied.join(', '))}</span>}
                 </>
               ) : (
-                words.orbit.line
+                <>
+                  {words.orbit.line}
+                  {all.length > stars.length && (
+                    <span className="block">{words.orbit.others(all.length - stars.length)}</span>
+                  )}
+                </>
               )}
             </figcaption>
           </figure>
           <section aria-label={words.orbit.furthest}>
             <h2 className="mb-2 px-1 text-body font-semibold text-strong">{words.orbit.furthest}</h2>
             <ul className="divide-y divide-soft overflow-hidden rounded-card border border-soft bg-surface max-lg:rounded-phone-card max-lg:border-0 lg:max-h-[38rem] lg:overflow-y-auto">
-              {furthest.map(({ person: p }) => (
-                <li key={p.id}>
-                  <button
-                    type="button"
-                    onClick={() => go(`/people/${p.id}`)}
-                    onPointerEnter={() => setNear(p.id)}
-                    onPointerLeave={() => setNear(undefined)}
-                    className="flex min-h-12 w-full cursor-pointer items-center gap-2.5 px-3 text-start hover:bg-hover"
-                  >
-                    <Avatar of={p} size="sm" />
-                    <span className="min-w-0 flex-1 py-1.5">
-                      <span className="block truncate text-body text-default">{p.name}</span>
-                      <span className="block truncate text-meta text-muted">
-                        {p.last ? near(p.last, today) : words.day.never}
+              <Rows name="orbit" of={furthest}>
+                {({ p }) => (
+                  <li key={p.id}>
+                    <button
+                      type="button"
+                      onClick={() => go(`/people/${p.id}`)}
+                      onPointerEnter={() => setNear(p.id)}
+                      onPointerLeave={() => setNear(undefined)}
+                      className="flex min-h-12 w-full cursor-pointer items-center gap-2.5 px-3 text-start hover:bg-hover"
+                    >
+                      <Avatar of={p} size="sm" />
+                      <span className="min-w-0 flex-1 py-1.5">
+                        <span className="block truncate text-body text-default">{p.name}</span>
+                        <span className="block truncate text-meta text-muted">
+                          {p.last ? near(p.last, today) : words.day.never}
+                        </span>
                       </span>
-                    </span>
-                  </button>
-                </li>
-              ))}
+                    </button>
+                  </li>
+                )}
+              </Rows>
             </ul>
           </section>
         </div>

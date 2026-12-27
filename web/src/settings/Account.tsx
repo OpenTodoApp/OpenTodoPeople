@@ -1,4 +1,5 @@
 import { useState, type FormEvent, type ReactNode } from 'react'
+import { forgetWritten } from '../offline/written'
 import { api, Refusal, type Me } from '../api'
 import type { Words } from '../i18n/words'
 import { Button, Dialog, Face, Field, Problem, SettingRow, SettingsSection } from '../ui'
@@ -144,7 +145,15 @@ export function Account({
           label={words.signOut}
           description={words.signOutLine}
           control={
-            <Button size="sm" onClick={() => void api.signOut().finally(onOut)}>
+            <Button
+              size="sm"
+              onClick={() =>
+                void api.signOut().finally(() => {
+                  forgetWritten()
+                  onOut()
+                })
+              }
+            >
               {words.signOut}
             </Button>
           }

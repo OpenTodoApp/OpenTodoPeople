@@ -27,6 +27,9 @@ function set(change: Partial<CopyState>) {
   for (const l of listeners) l()
 }
 
+/** What is so now, outside of a component. */
+export const copyState = () => state
+
 async function look() {
   if (!can()) return
   const off = await (await caches.open(SHELL)).match(OFF)

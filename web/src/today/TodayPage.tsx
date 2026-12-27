@@ -6,6 +6,7 @@ import { useLoad } from '../app/data'
 import { go } from '../app/route'
 import { useApp } from '../app/useApp'
 import { Avatar, Avatars } from '../people/Avatar'
+import { leaveOut, useWritten } from '../offline/written'
 import { Capture } from '../people/Capture'
 import { momentIcon, momentName, out, talk, wayName } from '../people/kinds'
 import { MattersBeside } from '../people/Matters'
@@ -43,11 +44,49 @@ export function TodayPage({ onMenu }: { onMenu: () => void }) {
       ) : (
         <>
           <Capture />
+          <Waiting />
           <Problem>{!day && failed ? words.offline : ''}</Problem>
           {day && <Day day={day} />}
         </>
       )}
     </Page>
+  )
+}
+
+/** What was written without a network and waits on this device: for the server, or for the owner to say whom it is about. */
+function Waiting() {
+  const { words } = useApp()
+  const waiting = useWritten()
+  if (!waiting.length) return null
+  const unclear = waiting.some((w) => w.unclear)
+  return (
+    <Part title={words.capture.waiting} count={waiting.length} plain={unclear}>
+      {unclear && <p className="mb-3 px-1 text-meta text-muted">{words.capture.unclear}</p>}
+      <ul className={unclear ? 'grid gap-3' : 'divide-y divide-soft'}>
+        {waiting.map((w) => (
+          <li key={w.id} className="flex items-start gap-1">
+            <div className="min-w-0 flex-1">
+              {w.unclear ? (
+                <Capture about={w.about} start={w.text} day={w.day} onKept={() => leaveOut(w.id)} />
+              ) : (
+                <p className="px-4 py-3 text-body wrap-anywhere text-default">
+                  {w.text}
+                  {w.about && <span className="block text-meta text-muted">{w.about.name}</span>}
+                </p>
+              )}
+            </div>
+            <Button
+              variant="ghost"
+              className="ui-btn--icon mt-1.5"
+              aria-label={words.capture.leaveOut}
+              onClick={() => leaveOut(w.id)}
+            >
+              <Icon name="x" size="xs" />
+            </Button>
+          </li>
+        ))}
+      </ul>
+    </Part>
   )
 }
 

@@ -39,7 +39,8 @@ quiet:3m`, written the same in the app, the API, MCP and `otpe`.
 ### Requirement: Offline
 
 The device SHALL keep a copy of the people to read without a network, unless turned off there. The app SHALL say when
-it shows the copy, and SHALL refuse changes in words. Signing out, or a sign-in that ended, SHALL delete the copy.
+it shows the copy, and SHALL refuse changes in words, but for what is written in the one field (capture, "Without a network"). Signing out, or a
+sign-in that ended, SHALL delete the copy.
 
 #### Scenario: In a tunnel
 
@@ -49,7 +50,7 @@ it shows the copy, and SHALL refuse changes in words. Signing out, or a sign-in 
 #### Scenario: Signed out
 
 - **WHEN** the owner signs out
-- **THEN** nothing of the copy is left on the device
+- **THEN** nothing of the copy is left on the device, nor of what waited to be sent
 
 ### Requirement: An app on the phone
 

@@ -29,6 +29,8 @@ The first version.
   moments, with one tap. What you kept in Read about what someone cares about is on their page.
 - **An AI, if you want one.** Ask about everything you wrote, a few lines before you see someone, a message to start from. With
   Claude, OpenAI, Gemini, Ollama or any compatible server, with your own key. It never sends anything.
+- **Without a network too.** Your people are there to read, and a sentence you write waits on the device and is kept when the server
+  answers again. It stays quick with thousands of people.
 - **Private means private.** What you mark so is never shown to an AI, a token, a calendar or an address book.
 - **Undo, always.** Every change of the last thirty days can be taken back, also those an assistant made. Someone can also be deleted
   for good, with no trace.

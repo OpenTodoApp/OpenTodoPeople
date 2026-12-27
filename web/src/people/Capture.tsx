@@ -2,6 +2,8 @@ import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent } f
 import { api, type Captured, type CapturedKind, type Who } from '../api'
 import { useApp } from '../app/useApp'
 import { lang, near, yearDay } from '../app/day'
+import { reach } from '../offline/reach'
+import { nameOne, unanswered, writeLater } from '../offline/written'
 import { Button, Icon, type IconName } from '../ui'
 import { Avatar } from './Avatar'
 import { momentIcon, momentName } from './kinds'
@@ -24,15 +26,18 @@ export function Capture({
   about,
   start = '',
   focus = false,
+  day,
   onKept,
 }: {
   /** Who it is about when nobody is named. */
   about?: Who
   start?: string
   focus?: boolean
+  /** The day it was written, when that is not today. */
+  day?: string
   onKept?: () => void
 }) {
-  const { words, status, act, fail } = useApp()
+  const { words, status, act, fail, note } = useApp()
   const [text, setText] = useState(start)
   const [items, setItems] = useState<Captured[]>([])
   /** The text the items are of. */
@@ -51,12 +56,12 @@ export function Capture({
         setItems([])
         return []
       }
-      const got = (await api.capture(said, aboutId ? [aboutId] : [], lang(), ai)).items
+      const got = (await api.capture(said, aboutId ? [aboutId] : [], lang(), ai, day)).items
       read.current = what
       setItems(got)
       return got
     },
-    [aboutId],
+    [aboutId, day],
   )
 
   // While it is written, a moment after the last letter. An answer to an older text is left alone.
@@ -66,7 +71,7 @@ export function Capture({
     const t = setTimeout(() => {
       const said = text.trim()
       if (!said) return setItems([])
-      api.capture(said, aboutId ? [aboutId] : [], lang()).then(
+      api.capture(said, aboutId ? [aboutId] : [], lang(), false, day).then(
         (r) => {
           if (gone) return
           read.current = text
@@ -79,11 +84,26 @@ export function Capture({
       gone = true
       clearTimeout(t)
     }
-  }, [text, aboutId])
+  }, [text, aboutId, day])
 
+  function done() {
+    setText('')
+    setItems([])
+    read.current = ''
+    onKept?.()
+  }
+  /** Without a server the sentence waits on this device, where that is allowed. */
+  function later(id: string, seen?: Captured[]) {
+    if (!writeLater({ id, text: text.trim(), about, day, items: seen })) return false
+    note(words.capture.later)
+    done()
+    return true
+  }
   async function keep() {
     if (!text.trim() || busy) return
     setProblem('')
+    const id = nameOne()
+    if (reach() !== 'server' && later(id)) return
     setBusy('keep')
     try {
       const all = read.current === text ? items : await look(text)
@@ -91,13 +111,11 @@ export function Capture({
       if (!all.length || !all.every((i) => who(i) || i.unsure.length)) return setProblem(words.capture.who)
       const unsure = all.find((i) => i.unsure.length)
       if (unsure) return setProblem(words.capture.which(unsure.unsure[0].word))
-      if (!(await act(api.saveCapture(all), words.capture.kept(all.length)))) return
-      setText('')
-      setItems([])
-      read.current = ''
-      onKept?.()
+      const sent = api.saveCapture(all, id)
+      if ((await sent.then(() => false, unanswered)) && later(id, all)) return
+      if (await act(sent, words.capture.kept(all.length))) done()
     } catch (e) {
-      fail(e)
+      if (!(unanswered(e) && later(id))) fail(e)
     } finally {
       setBusy(null)
     }

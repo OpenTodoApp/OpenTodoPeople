@@ -68,7 +68,7 @@ export function SettingRow({
       className={`grid gap-3 py-4 ${
         inline
           ? `grid-cols-[minmax(0,1fr)_auto] ${icon ? 'items-start' : 'items-center'} sm:gap-8`
-          : 'sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:gap-8'
+          : 'grid-cols-[minmax(0,1fr)] sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:gap-8'
       }`}
     >
       <div className={icon ? 'flex min-w-0 items-start gap-3' : 'min-w-0'}>
@@ -89,7 +89,7 @@ export function SettingRow({
       </div>
       {control && (
         <div
-          className={`flex flex-wrap items-center gap-2 [&_select]:min-w-44 ${inline ? 'justify-end' : 'sm:justify-end'}`}
+          className={`flex flex-wrap items-center gap-2 [&_select]:min-w-[min(11rem,100%)] ${inline ? 'justify-end' : 'sm:justify-end'}`}
         >
           {control}
         </div>

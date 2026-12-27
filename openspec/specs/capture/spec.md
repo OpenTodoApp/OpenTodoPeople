@@ -49,3 +49,24 @@ else and shown the same way, never saved by itself.
 
 - **WHEN** the model answers something that is not items
 - **THEN** the answer is an error in words, and what the rules read stays
+
+### Requirement: Without a network
+
+What is written in the one field while the server does not answer SHALL wait on the device, unless the owner keeps no
+copy there, and SHALL be sent when the server answers again, once, with the day it was written. What cannot be told SHALL
+be shown on Today for the owner to say. What waits SHALL be shown there and SHALL be possible to take out.
+
+#### Scenario: On a train
+
+- **WHEN** "Saw Marta yesterday" is written on Friday without a network, and the network is back on Sunday
+- **THEN** a moment of Thursday is kept, and the app says so
+
+#### Scenario: The answer was lost
+
+- **WHEN** the server saved a sentence and its answer did not arrive
+- **THEN** it is sent again, and is there once
+
+#### Scenario: Who
+
+- **WHEN** a sentence that waited names two people it could be about
+- **THEN** it is on Today, and is kept once the owner chooses

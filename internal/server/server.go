@@ -76,6 +76,8 @@ type Server struct {
 	hookWake chan struct{}
 	// backupMu keeps the daily backup and one asked for from running together.
 	backupMu sync.Mutex
+	// once are the notes saved last, by the name the app gave them (today.go).
+	once onceSaved
 	// boxes are the sandboxes of the demo's visitors (demo.go).
 	boxes sandboxes
 	// openAPIAnonymous and openAPISigned are the API description as served, built at the first request.

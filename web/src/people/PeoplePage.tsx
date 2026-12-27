@@ -7,8 +7,10 @@ import { go, say } from '../app/route'
 import { useApp } from '../app/useApp'
 import { Button, Icon, Select } from '../ui'
 import { Avatar } from './Avatar'
+import { Rows } from './Rows'
 
 const plain = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
+const names = new Intl.Collator()
 const family = (p: Person) => p.family || p.name.split(' ').at(-1) || p.name
 
 /** The filters that are not circles: what the search calls them. */
@@ -35,20 +37,25 @@ export function PeoplePage({ query, onMenu }: { query: URLSearchParams; onMenu: 
     if (path !== location.pathname + location.search) say(path)
   }, [q, circle, only])
 
-  const list = useMemo(() => {
-    const words = plain(q).split(/\s+/).filter(Boolean)
+  // Everyone in order, with what a word is looked for in: once, and not at every letter.
+  const everyone = useMemo(() => {
     const from = ask ? (found?.people ?? []) : people.filter((p) => !p.archived)
-    const has = (p: Person) =>
-      filtered ||
-      words.every((w) => [p.name, p.nickname, p.work, p.place, ...p.interests].some((s) => s && plain(s).includes(w)))
     const by: Record<Sort, (a: Person, b: Person) => number> = {
-      name: (a, b) => a.name.localeCompare(b.name),
-      family: (a, b) => family(a).localeCompare(family(b)) || a.name.localeCompare(b.name),
-      last: (a, b) => (b.last ?? '').localeCompare(a.last ?? '') || a.name.localeCompare(b.name),
+      name: (a, b) => names.compare(a.name, b.name),
+      family: (a, b) => names.compare(family(a), family(b)) || names.compare(a.name, b.name),
+      last: (a, b) => (b.last ?? '').localeCompare(a.last ?? '') || names.compare(a.name, b.name),
       added: (a, b) => b.created.localeCompare(a.created),
     }
-    return from.filter((p) => (!circle || p.circles.includes(circle)) && has(p)).sort(by[sort])
-  }, [ask, found, people, q, circle, sort, filtered])
+    return [...from]
+      .sort(by[sort])
+      .map((p) => ({ p, text: plain([p.name, p.nickname, p.work, p.place, ...p.interests].join('\n')) }))
+  }, [ask, found, people, sort])
+  const list = useMemo(() => {
+    const words = filtered ? [] : plain(q).split(/\s+/).filter(Boolean)
+    return everyone
+      .filter(({ p, text }) => (!circle || p.circles.includes(circle)) && words.every((w) => text.includes(w)))
+      .map(({ p }) => p)
+  }, [everyone, q, circle, filtered])
 
   const to = (change: { circle?: number; only?: string }) => {
     const p = new URLSearchParams()
@@ -156,22 +163,24 @@ export function PeoplePage({ query, onMenu }: { query: URLSearchParams; onMenu: 
           )}
           {list.length > 0 ? (
             <ul className="divide-y divide-soft overflow-hidden rounded-card border border-soft bg-surface max-lg:rounded-phone-card max-lg:border-0">
-              {list.map((p) => (
-                <PersonRow
-                  key={p.id}
-                  person={p}
-                  picked={picked?.has(p.id)}
-                  onPick={
-                    picked
-                      ? () => {
-                          const next = new Set(picked)
-                          if (!next.delete(p.id)) next.add(p.id)
-                          setPicked(next)
-                        }
-                      : undefined
-                  }
-                />
-              ))}
+              <Rows name="people" of={list}>
+                {(p) => (
+                  <PersonRow
+                    key={p.id}
+                    person={p}
+                    picked={picked?.has(p.id)}
+                    onPick={
+                      picked
+                        ? () => {
+                            const next = new Set(picked)
+                            if (!next.delete(p.id)) next.add(p.id)
+                            setPicked(next)
+                          }
+                        : undefined
+                    }
+                  />
+                )}
+              </Rows>
             </ul>
           ) : (
             (found || failed || !ask) &&

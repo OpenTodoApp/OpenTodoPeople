@@ -306,25 +306,32 @@ func (s *Server) export(w http.ResponseWriter, r *http.Request, _ *visitor) erro
 			return err
 		}
 		if format == "zip" {
-			kind = "application/zip"
-			if out, err = s.zipped(ctx, out.Bytes(), all, moments); err != nil {
-				return err
+			s.download(ctx, w, "application/zip", format)
+			if err := s.zipped(ctx, w, out.Bytes(), all, moments); err != nil {
+				s.Log.Error("an archive ended before its end", "error", err)
+				panic(http.ErrAbortHandler) // cut, so that nobody keeps half of it for the whole
 			}
+			return nil
 		}
 	default:
 		return errFormat
 	}
-	h := w.Header()
-	h.Set("Content-Type", kind)
-	h.Set("Content-Disposition", `attachment; filename="people-`+s.today(ctx)+"."+format+`"`)
+	s.download(ctx, w, kind, format)
 	_, err = w.Write(out.Bytes()) // #nosec G705 -- a download, never shown as a page
 	return err
 }
 
-// zipped puts the JSON of everything in an archive, with the photos beside it under the names it calls them.
-func (s *Server) zipped(ctx context.Context, everything []byte, all []store.Dossier, moments []store.Moment) (bytes.Buffer, error) {
-	var out bytes.Buffer
-	z := zip.NewWriter(&out)
+// download says that what follows is a file to keep.
+func (s *Server) download(ctx context.Context, w http.ResponseWriter, kind, ending string) {
+	h := w.Header()
+	h.Set("Content-Type", kind)
+	h.Set("Content-Disposition", `attachment; filename="people-`+s.today(ctx)+"."+ending+`"`)
+}
+
+// zipped writes an archive with the JSON of everything and the photos beside it under the names it calls them, one at a
+// time: years of photos are more than a small server's memory.
+func (s *Server) zipped(ctx context.Context, out io.Writer, everything []byte, all []store.Dossier, moments []store.Moment) error {
+	z := zip.NewWriter(out)
 	file := func(name string, method uint16, data []byte) error {
 		w, err := z.CreateHeader(&zip.FileHeader{Name: name, Method: method, Modified: s.Now()})
 		if err == nil {
@@ -333,7 +340,7 @@ func (s *Server) zipped(ctx context.Context, everything []byte, all []store.Doss
 		return err
 	}
 	if err := file("people.json", zip.Deflate, everything); err != nil {
-		return out, err
+		return err
 	}
 	done := map[string]bool{"": true}
 	add := func(hash string) error {
@@ -349,17 +356,17 @@ func (s *Server) zipped(ctx context.Context, everything []byte, all []store.Doss
 	}
 	for _, p := range all {
 		if err := add(p.Photo); err != nil {
-			return out, err
+			return err
 		}
 	}
 	for _, m := range moments {
 		for _, p := range m.Photos {
 			if err := add(p.Photo); err != nil {
-				return out, err
+				return err
 			}
 		}
 	}
-	return out, z.Close()
+	return z.Close()
 }
 
 func circleList(ids []int64, name map[int64]string) []string {

@@ -31,13 +31,26 @@ export function away(p: Person, today: string): number {
   return Math.min(2, Math.max(0, since / p.every))
 }
 
+/** Everyone with a rhythm. */
+export const orbiting = (people: Person[]) => people.filter((p) => p.every > 0 && !p.archived && !p.diedOn)
+
+/** The most faces on a ring: with more, they would be under half their size and none could be told from another. */
+export const most = (radius: number) =>
+  Math.floor(((2 * Math.PI - 2 * GAP(radius)) * (radius - DRIFT / 3)) / (FACE / 2))
+
+/** Those with a star first, then who was heard last. */
+const nearest = (a: Person, b: Person) =>
+  Number(b.starred) - Number(a.starred) || (b.last ?? '').localeCompare(a.last ?? '') || a.id - b.id
+
 /** Everyone with a rhythm on their ring, spread around it so that no face covers another. The same people are always
- * in the same places: they are ordered by their circle, then by their name. */
+ * in the same places: they are ordered by their circle, then by their name. A ring that is full has the nearest. */
 export function orbit(people: Person[], today: string): Star[] {
-  const on = people.filter((p) => p.every > 0 && !p.archived && !p.diedOn)
+  const on = orbiting(people)
   return RINGS.flatMap((ring, r) => {
     const here = on
       .filter((p) => p.every <= ring.most && p.every > (RINGS[r - 1]?.most ?? 0))
+      .sort(nearest)
+      .slice(0, most(ring.radius))
       .sort((a, b) => (a.circles[0] ?? Infinity) - (b.circles[0] ?? Infinity) || a.name.localeCompare(b.name))
     const room = Math.floor((2 * Math.PI * ring.radius) / FACE)
     // The bottom of every ring is left to its name.

@@ -100,3 +100,14 @@ readers. A line SHALL join two on it who are tied, clearer when one of them is n
 
 - **WHEN** the device asks for less motion
 - **THEN** nothing in Orbit moves by itself
+
+### Requirement: Thousands of people
+
+The app SHALL stay quick with five thousand people: a list SHALL draw the first ones, and the rest as they are reached
+or asked for. Going back to a list SHALL find it where it was left. The orbit SHALL draw as many on a ring as can be
+told apart, those with a star and those heard last first, and SHALL say how many are only in the list.
+
+#### Scenario: Back to the list
+
+- **WHEN** the owner opens someone far down the list and goes back
+- **THEN** the list is where they left it

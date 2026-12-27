@@ -1,6 +1,5 @@
 // Package photo makes a small square picture of someone, or a smaller copy of the whole, out of any picture, and nothing
-// else of it: what a camera writes
-// beside the picture, such as where it was taken, does not stay.
+// else of it: what a camera writes beside the picture, such as where it was taken, does not stay.
 package photo
 
 import (
@@ -12,6 +11,7 @@ import (
 	_ "image/gif" // read
 	"image/jpeg"
 	_ "image/png" // read
+	"sync"
 
 	xdraw "golang.org/x/image/draw"
 	_ "golang.org/x/image/webp" // read
@@ -29,8 +29,14 @@ var ErrNot = errors.New("not a JPEG, PNG, GIF or WebP picture, or too large")
 // Type is what Make makes.
 const Type = "image/jpeg"
 
+// open is one picture at a time: a large one takes some hundreds of megabytes while it is read, and several sent at once
+// would be more than a small server has.
+var open sync.Mutex
+
 // Make reads a picture and returns the middle of it, small and square.
 func Make(data []byte) ([]byte, error) {
+	open.Lock()
+	defer open.Unlock()
 	c, _, err := image.DecodeConfig(bytes.NewReader(data))
 	if err != nil || c.Width < 1 || c.Height < 1 || c.Width*c.Height > MaxPixels {
 		return nil, ErrNot
@@ -62,6 +68,8 @@ const (
 // Pair reads a picture and returns all of it twice, as large as a screen shows it and small for a list, upright, with
 // the width and height of the first.
 func Pair(data []byte) (whole, small []byte, width, height int, err error) {
+	open.Lock()
+	defer open.Unlock()
 	c, _, err := image.DecodeConfig(bytes.NewReader(data))
 	if err != nil || c.Width < 1 || c.Height < 1 || c.Width*c.Height > MaxPixels {
 		return nil, nil, 0, 0, ErrNot

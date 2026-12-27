@@ -2557,6 +2557,9 @@
                   "ai": {
                     "type": "boolean"
                   },
+                  "day": {
+                    "type": "string"
+                  },
                   "lang": {
                     "type": "string"
                   },
@@ -2646,7 +2649,7 @@
                 }
               }
             },
-            "description": "Bad Request: `capture`"
+            "description": "Bad Request: `capture`, `day`"
           },
           "401": {
             "content": {
@@ -2659,7 +2662,7 @@
             "description": "Unauthorized: `signed_out`"
           }
         },
-        "summary": "Reads a sentence into items (a moment, a promise, something to remember, to talk about, a gift, a birthday) with the people it names, and keeps nothing. `with` are the people it is about when it names nobody; `ai` has the owner's model read it.",
+        "summary": "Reads a sentence into items (a moment, a promise, something to remember, to talk about, a gift, a birthday) with the people it names, and keeps nothing. `with` are the people it is about when it names nobody; `ai` has the owner's model read it; `day` is when it was written, if not today.",
         "tags": [
           "Capture"
         ]
@@ -2713,6 +2716,9 @@
                       "type": "object"
                     },
                     "type": "array"
+                  },
+                  "once": {
+                    "type": "string"
                   }
                 },
                 "type": "object"
@@ -2781,7 +2787,7 @@
             "description": "Forbidden: `read_only`"
           }
         },
-        "summary": "Saves items as `capture` gave them, changed or not: all of them or none.",
+        "summary": "Saves items as `capture` gave them, changed or not: all of them or none. Sent again with the same `once`, they are saved once.",
         "tags": [
           "Capture"
         ]

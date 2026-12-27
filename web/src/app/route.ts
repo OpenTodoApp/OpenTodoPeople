@@ -38,9 +38,16 @@ export function parse(path: string, search = ''): Route {
 
 const here = () => parse(location.pathname, location.search)
 
+/** Where the page scrolls: its column beside the sidebar, or the window on a phone. */
+const scrolled = () => document.querySelector('[data-column]')?.scrollTop || window.scrollY
+
+/** How far down the page was when the person went on from it; 0 for one just opened. */
+export const wasAt = () => (history.state as { top?: number } | null)?.top ?? 0
+
 /** Goes to an address of the app, keeping Back in the browser. */
 export function go(path: string) {
   if (path === location.pathname + location.search) return
+  history.replaceState({ ...(history.state as object | null), top: scrolled() }, '')
   history.pushState({ inside: true }, '', path)
   dispatchEvent(new PopStateEvent('popstate'))
 }

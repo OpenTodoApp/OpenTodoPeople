@@ -6,7 +6,7 @@
 const SHELL = 'otpe-shell-1'
 const DATA = 'otpe-data-1'
 const OFF = '/offline/off' // in SHELL while the owner keeps nothing here (web/src/offline/copy.ts)
-const READS = /^\/api\/v1\/(status|today|people|moments|notes|dates|circles|fields|choices|matters|ties)(\/|$)/
+const READS = /^\/api\/v1\/(status|today|people|moments|notes|dates|circles|fields|choices|matters|ties|memories)(\/|$)/
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(SHELL).then((c) => c.addAll(['/', '/appearance.js', '/manifest.json', '/icon.svg'])))

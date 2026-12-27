@@ -5,7 +5,9 @@ import { CommandBar } from '../keys/CommandBar'
 import type { Command } from '../keys/commands'
 import { KeySheet } from '../keys/KeySheet'
 import { useKeys } from '../keys/useKeys'
+import { copyState } from '../offline/copy'
 import { useReach } from '../offline/reach'
+import { sendWritten, useWritten } from '../offline/written'
 import { Capture } from '../people/Capture'
 import { CirclesPage } from '../people/CirclesPage'
 import { ClosePage } from '../people/ClosePage'
@@ -25,7 +27,7 @@ import { Button, Dialog, Drawer, Icon, PullToRefresh, Sheet } from '../ui'
 import { changed, useLoad } from './data'
 import { dayOf } from './day'
 import { pathTo, places, Sidebar, TabBar, tabBarRoom } from './Menu'
-import { go, useRoute } from './route'
+import { go, useRoute, wasAt } from './route'
 import { AppContext, type AppState, type Over } from './useApp'
 
 const SettingsView = lazy(() => import('../settings/SettingsView').then((m) => ({ default: m.SettingsView })))
@@ -131,12 +133,24 @@ export function Shell({
     changed()
   }
 
-  // A page begins at its top.
+  // What was written without a network goes when the server answers again.
+  const waiting = useWritten().some((w) => !w.unclear)
+  useEffect(() => {
+    if (reach !== 'server' || !waiting) return
+    void sendWritten().then((n) => {
+      if (!n) return
+      changed()
+      setSaid({ text: words.capture.sent(n) })
+    })
+  }, [reach, waiting, words])
+
+  // A page begins at its top, and going back finds it where it was.
   const column = useRef<HTMLDivElement>(null)
   const at = `${route.page} ${route.person ?? ''} ${route.person ? (route.section ?? '') : ''}`
   useEffect(() => {
-    column.current?.scrollTo?.({ top: 0 })
-    if (typeof matchMedia === 'function' && !matchMedia('(min-width: 64rem)').matches) window.scrollTo?.({ top: 0 })
+    const top = wasAt()
+    column.current?.scrollTo?.({ top })
+    if (typeof matchMedia === 'function' && !matchMedia('(min-width: 64rem)').matches) window.scrollTo?.({ top })
     const name = route.person ? byId.get(route.person)?.name : places.find((p) => p.id === route.page)?.label(words)
     document.title = name ? `${name} · ${words.name}` : words.name
     // The name of someone may come after their page: only the title follows it.
@@ -232,16 +246,18 @@ export function Shell({
         )}
         {reach !== 'server' && (
           <p role="status" className="bg-warning-soft px-4 py-1.5 text-center text-meta text-on-warning-soft">
-            {reach === 'no-network' ? words.copyNoNetwork : words.copyNoServer}
+            {reach === 'no-network' ? words.copyNoNetwork : words.copyNoServer}{' '}
+            {copyState().can && copyState().on ? words.copyWrite : words.copyNoWrite}
           </p>
         )}
         <div className="flex w-full flex-1 lg:min-h-0">
-          <aside data-sidebar className="hidden w-60 shrink-0 lg:block lg:min-h-0">
+          <aside data-sidebar aria-label={words.name} className="hidden w-60 shrink-0 lg:block lg:min-h-0">
             <Sidebar route={route} />
           </aside>
           <Sheet>
             <div
               ref={column}
+              data-column
               id="page"
               tabIndex={-1}
               className={`w-full min-w-0 outline-none lg:min-h-0 ${settings ? 'flex' : 'lg:overflow-y-auto'}`}

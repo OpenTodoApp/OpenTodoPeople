@@ -68,6 +68,9 @@ type TaskFilter struct {
 // Tasks lists the open tasks, by day, with whom each is about: those a label or the title names without a doubt, and
 // those the owner said. One about someone private is not an outsider's to see.
 func (s *Store) Tasks(ctx context.Context, f TaskFilter) ([]OpenTask, error) {
+	if none, err := s.none(ctx, "tasks"); none || err != nil {
+		return []OpenTask{}, err
+	}
 	known, people, err := s.Known(As(ctx, Actor{}))
 	if err != nil {
 		return nil, err

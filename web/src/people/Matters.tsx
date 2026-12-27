@@ -185,9 +185,9 @@ export function MattersBeside({ of: list, most = 4 }: { of: Matters[]; most?: nu
         key={p.person.id}
         type="button"
         onClick={() => go(`/people/${p.person.id}/talk`)}
-        aria-label={`${words.matters.talk}: ${p.person.name}`}
-        className="mt-1 block w-full cursor-pointer rounded-control px-2 py-1.5 text-start hover:bg-hover max-lg:-mx-2"
+        className="relative mt-1 block w-full cursor-pointer rounded-control px-2 py-1.5 text-start hover:bg-hover max-lg:-mx-2"
       >
+        <span className="sr-only">{`${words.matters.talk}: ${p.person.name}. `}</span>
         {list.length > 1 && <span className="mb-0.5 block text-meta font-medium text-default">{p.person.name}</span>}
         {all.slice(0, most).map(({ kind, m }) => (
           <span key={keyOf(m)} className="flex items-start gap-2 py-0.5 text-body text-default">

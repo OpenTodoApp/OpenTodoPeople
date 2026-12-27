@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"slices"
 	"strings"
+	"sync"
 	"unicode/utf8"
 
 	"github.com/OpenTodoApp/OpenTodoPeople/internal/capture"
@@ -120,6 +121,8 @@ const captureMost = 2000
 
 var errCapture = &failure{http.StatusBadRequest, "capture", "Write something, in up to 2000 characters."}
 
+var errCaptureDay = &failure{http.StatusBadRequest, "day", "The day it was written is as 2026-12-27, and not after today."}
+
 // readCapture reads a sentence into what it is about, and keeps nothing: by rules, or by the owner's AI when asked.
 func (s *Server) readCapture(w http.ResponseWriter, r *http.Request, v *visitor) error {
 	var in struct {
@@ -129,6 +132,8 @@ func (s *Server) readCapture(w http.ResponseWriter, r *http.Request, v *visitor)
 		// AI asks the model to read it.
 		AI   bool   `json:"ai"`
 		Lang string `json:"lang"`
+		// Day is when it was written, if not today: "yesterday" is said from it.
+		Day string `json:"day"`
 	}
 	if err := read(r, &in); err != nil {
 		return err
@@ -142,14 +147,52 @@ func (s *Server) readCapture(w http.ResponseWriter, r *http.Request, v *visitor)
 		return err
 	}
 	today := s.today(r.Context())
+	written := in.Day != "" && in.Day != today
+	if written {
+		if !day.Valid(in.Day) || in.Day > day.Add(today, 1) { // a device may be a day ahead
+			return errCaptureDay
+		}
+		today = in.Day
+	}
 	items := capture.Read(in.Text, known, in.With, today)
 	if in.AI {
 		if items, err = s.captureWithAI(r.Context(), in.Text, known, in.With, today); err != nil {
 			return err
 		}
 	}
+	for i := range items {
+		if written && items[i].Kind == "moment" && items[i].Day == "" {
+			items[i].Day = today
+		}
+	}
 	s.answer(w, http.StatusOK, map[string]any{"items": nonNil(items)})
 	return nil
+}
+
+// onceSaved remembers the last answers by the name their request had. A restart forgets them: a name is for the minutes in
+// which a phone asks again, not for good.
+type onceSaved struct {
+	sync.Mutex
+	names   []string
+	answers map[string]any
+}
+
+const onceMost = 1000
+
+func (o *onceSaved) answer(name string) (any, bool) {
+	a, ok := o.answers[name]
+	return a, ok
+}
+
+func (o *onceSaved) keep(name string, answer any) {
+	if o.answers == nil {
+		o.answers = map[string]any{}
+	}
+	if len(o.names) == onceMost {
+		delete(o.answers, o.names[0])
+		o.names = o.names[1:]
+	}
+	o.names, o.answers[name] = append(o.names, name), answer
 }
 
 // captured is one thing read from a sentence, as the person confirmed it.
@@ -172,12 +215,22 @@ var errCaptured = &failure{http.StatusBadRequest, "captured", "Say who it is abo
 func (s *Server) saveCapture(w http.ResponseWriter, r *http.Request, _ *visitor) error {
 	var in struct {
 		Items []captured `json:"items"`
+		// Once is a name the client gives: sent again with it, because the answer was lost, they are not saved twice.
+		Once string `json:"once"`
 	}
 	if err := read(r, &in); err != nil {
 		return err
 	}
-	if len(in.Items) == 0 || len(in.Items) > 20 {
+	if len(in.Items) == 0 || len(in.Items) > 20 || len(in.Once) > 64 {
 		return errCaptured
+	}
+	if in.Once != "" {
+		s.once.Lock()
+		defer s.once.Unlock()
+		if before, ok := s.once.answer(in.Once); ok {
+			s.answer(w, http.StatusCreated, before)
+			return nil
+		}
 	}
 	for _, it := range in.Items {
 		if len(it.Unsure) > 0 || len(it.People)+len(it.New) == 0 || len(it.People)+len(it.New) > 50 {
@@ -224,7 +277,11 @@ func (s *Server) saveCapture(w http.ResponseWriter, r *http.Request, _ *visitor)
 	}
 	saved = true
 	s.wakeLinks()
-	s.answer(w, http.StatusCreated, map[string]any{"changes": changes, "people": people})
+	answer := map[string]any{"changes": changes, "people": people}
+	if in.Once != "" {
+		s.once.keep(in.Once, answer)
+	}
+	s.answer(w, http.StatusCreated, answer)
 	return nil
 }
 

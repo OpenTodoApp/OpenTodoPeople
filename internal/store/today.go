@@ -320,6 +320,9 @@ func (s *Store) ForgetEvents(ctx context.Context, source string) error {
 // Appointments lists the events between two days that name people the owner knows, by day and time. One that names someone
 // private is not an outsider's to see. What was written down already is left out of what can be kept.
 func (s *Store) Appointments(ctx context.Context, from, to string) ([]Appointment, error) {
+	if none, err := s.none(ctx, "events WHERE day BETWEEN ? AND ?", from, to); none || err != nil {
+		return []Appointment{}, err
+	}
 	known, people, err := s.Known(As(ctx, Actor{}))
 	if err != nil {
 		return nil, err
