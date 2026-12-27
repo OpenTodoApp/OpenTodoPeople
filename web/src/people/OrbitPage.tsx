@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react'
-import { photoOf } from '../api'
+import { api, photoOf } from '../api'
 import { near, rhythm } from '../app/day'
 import { Empty, Page } from '../app/Page'
+import { useLoad } from '../app/data'
 import { go, say } from '../app/route'
 import { useApp } from '../app/useApp'
 import { Button, Icon, Select } from '../ui'
@@ -24,6 +25,18 @@ export function OrbitPage({ query, onMenu }: { query: URLSearchParams; onMenu: (
   )
   const [near1, setNear] = useState<number>()
   const shown = stars.find((s) => s.person.id === near1)
+  const { data: knots } = useLoad('ties', api.ties)
+  // Who knows whom: a line between two who are something to each other, clearer when one of them is looked at.
+  const lines = useMemo(() => {
+    const at = new Map(stars.map((s) => [s.person.id, s]))
+    return (knots?.ties ?? []).flatMap(({ a, b, kind }) => {
+      const [from, to] = [at.get(a), at.get(b)]
+      return from && to ? [{ from, to, kind }] : []
+    })
+  }, [knots, stars])
+  const tied = lines
+    .filter((l) => l.from === shown || l.to === shown)
+    .map((l) => (l.from === shown ? l.to : l.from).person.name)
   const furthest = [...stars].sort((a, b) => b.away - a.away)
   return (
     <Page
@@ -80,6 +93,21 @@ export function OrbitPage({ query, onMenu }: { query: URLSearchParams; onMenu: (
                   />
                 </g>
               ))}
+              {lines.map(({ from, to, kind }) => {
+                const on = shown && (from === shown || to === shown)
+                return (
+                  <line
+                    key={`${from.person.id}-${to.person.id}-${kind}`}
+                    x1={from.x}
+                    y1={from.y}
+                    x2={to.x}
+                    y2={to.y}
+                    stroke={on ? 'var(--ot-accent)' : 'var(--ot-line-strong)'}
+                    strokeWidth={on ? 3 : 1.5}
+                    opacity={on ? 0.9 : shown ? 0.25 : 0.6}
+                  />
+                )
+              })}
               <circle cx="500" cy="500" r="46" fill="var(--ot-accent)" />
               <text
                 x="500"
@@ -118,6 +146,7 @@ export function OrbitPage({ query, onMenu }: { query: URLSearchParams; onMenu: (
                   <span className="block text-body font-medium text-strong">{shown.person.name}</span>
                   {shown.person.last ? words.day.last(near(shown.person.last, today)) : words.day.never}
                   {` · ${rhythm(shown.person.every, words)}`}
+                  {tied.length > 0 && <span className="block">{words.orbit.knows(tied.join(', '))}</span>}
                 </>
               ) : (
                 words.orbit.line

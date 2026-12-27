@@ -38,9 +38,11 @@ The address and the token are kept in `otpe/config.json` in the user's config fo
 | Who lives in Lisbon, not seen in three months | `otpe people "place:lisbon quiet:3m"`; words over everything: `otpe search WORDS` |
 | Everything about someone | `otpe person WHO` |
 | Adding, correcting or removing someone | `otpe new NAME -place CITY`, `otpe set WHO -work X`, `otpe rm WHO`; several at once `otpe many WHO WHO -into CIRCLE` |
-| How two people are tied | `otpe tie marta partner carlo` |
+| How two people are tied | `otpe ties` for who knows whom; `otpe tie marta partner carlo` |
 | What happened | `otpe moments WHO -from 2026-01-01`; write one with `otpe moment WHO -kind call -text "…"` |
 | Promises, things to remember, gift ideas | `otpe notes WHO -kind promise`; `otpe note WHO "…" -kind gift`; `otpe done ID` |
+| What is open with someone: what they wait for, what to talk about, what they owe | `otpe matters WHO`; `otpe matters` for everyone |
+| Tasks in their OpenTodo about someone | `otpe tasks -about`; `otpe tasks -done ID`; `otpe tasks -for WHO ID` says whom one is about, `-not WHO ID` that it is not |
 | Birthdays | `otpe dates -within 30`; `otpe date WHO 1986-04-12` |
 | Appointments with people they know | `otpe appointments`; `-keep ID` writes one down |
 | Circles and their rhythm, their own fields | `otpe circles`, `otpe fields` |

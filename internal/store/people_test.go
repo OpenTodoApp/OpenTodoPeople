@@ -238,10 +238,15 @@ func TestWhatIsPrivateIsNotThereForOthers(t *testing.T) {
 	private := must2(s.AddMoment(me, MomentEdit{Day: &on, Text: &text, Private: new(true), People: &[]int64{marta}}, today, now))
 	note := must2(s.AddNote(me, marta, NoteEdit{Text: new("a zebra"), Private: new(true)}, now))
 	must2(s.AddTie(me, marta, secret, "friend", now))
+	if err := s.SaveTasks(me, []OpenTask{{ID: "t1", Title: "Ask Zebedee", Kind: "talk"}, {ID: "t2", Title: "With Marta", Kind: "waiting", Labels: []string{"zebedee"}}, {ID: "t3", Title: "A present", Kind: "do"}}); err != nil {
+		t.Fatal(err)
+	}
+	must[int64](t)(s.LinkTask(me, secret, "t3", true, now))
 	raw := func(ctx context.Context) string {
 		all := []any{must[[]Dossier](t)(s.Dossiers(ctx)), must[[]Line](t)(s.History(ctx, 0, 0, 100)), must[*Found](t)(s.Find(ctx, "ze", today, 50)),
 			must[[]Note](t)(s.Notes(ctx, NoteFilter{Done: true})), must[[]Coming](t)(s.ComingDates(ctx, today, 30)), must[*Today](t)(s.Today(ctx, today)),
-			must[[]Moment](t)(s.AllMoments(ctx)), must[[]Pair](t)(s.Pairs(ctx)), must[[]Line](t)(s.ChangesSince(other, 0, 100))}
+			must[[]Moment](t)(s.AllMoments(ctx)), must[[]Pair](t)(s.Pairs(ctx)), must[[]Line](t)(s.ChangesSince(other, 0, 100)),
+			must[[]OpenTask](t)(s.Tasks(ctx, TaskFilter{})), must[[]Matters](t)(s.Matters(ctx)), must[[]MaybeTie](t)(s.MaybeTies(ctx, marta))}
 		b, _ := json.Marshal(all)
 		return string(b)
 	}
@@ -251,6 +256,12 @@ func TestWhatIsPrivateIsNotThereForOthers(t *testing.T) {
 	if got := strings.ToLower(raw(other)); strings.Contains(got, "zebedee") || strings.Contains(got, "zebra") {
 		t.Errorf("an outsider sees what is private: %s", got)
 	}
+	if got := must[[]OpenTask](t)(s.Tasks(other, TaskFilter{})); len(got) != 0 {
+		t.Errorf("an outsider sees tasks about someone private: %+v", got)
+	}
+	if got := must[[]Knot](t)(s.AllTies(other)); len(got) != 0 || len(must[[]Knot](t)(s.AllTies(me))) != 1 {
+		t.Errorf("an outsider sees a tie with someone private: %+v", got)
+	}
 	if p := must[*Person](t)(s.PersonByID(other, marta)); p.Last != "" {
 		t.Errorf("an outsider knows of a private moment: %s", p.Last)
 	}
@@ -259,6 +270,7 @@ func TestWhatIsPrivateIsNotThereForOthers(t *testing.T) {
 		"remove": func() error { _, err := s.RemovePerson(other, secret, now); return err }(),
 		"moment": func() error { _, err := s.EditMoment(other, private, MomentEdit{Text: new("x")}, now); return err }(),
 		"note":   func() error { _, err := s.EditNote(other, note, NoteEdit{Text: new("x")}, now); return err }(),
+		"task":   func() error { _, err := s.LinkTask(other, marta, "t3", true, now); return err }(),
 		"read":   func() error { _, err := s.Dossier(other, secret); return err }(),
 	} {
 		if !errors.Is(err, ErrNotFound) {
@@ -280,6 +292,48 @@ func TestWhatIsPrivateIsNotThereForOthers(t *testing.T) {
 	must[int64](t)(s.EditPerson(me, marta, PersonEdit{Private: new(true)}, now))
 	if f := must[*Found](t)(s.Find(other, "giraffe", today, 5)); len(f.Moments) != 0 {
 		t.Errorf("%+v", f)
+	}
+}
+
+func TestTiesThatFollow(t *testing.T) {
+	ctx := t.Context()
+	s := open(t)
+	ada, bea, mum, son := s.person(t, PersonEdit{Name: new("Ada")}), s.person(t, PersonEdit{Name: new("Bea")}), s.person(t, PersonEdit{Name: new("Mum")}), s.person(t, PersonEdit{Name: new("Son")})
+	for _, x := range []struct {
+		a, b int64
+		kind string
+	}{{ada, bea, "sibling"}, {bea, mum, "parent"}, {bea, son, "child"}} {
+		if _, _, err := s.AddTie(ctx, x.a, x.b, x.kind, now); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got := ""
+	for _, m := range must[[]MaybeTie](t)(s.MaybeTies(ctx, ada)) {
+		got += m.Name + " " + m.Kind + " " + m.Through + ","
+	}
+	if got != "Mum parent Bea,Son niecenephew Bea," {
+		t.Errorf("%s", got)
+	}
+	if got := must[[]MaybeTie](t)(s.MaybeTies(ctx, bea)); len(got) != 0 {
+		t.Errorf("proposed again: %+v", got)
+	}
+}
+
+func TestTasksFollowAMerge(t *testing.T) {
+	ctx := t.Context()
+	s := open(t)
+	a, b := s.person(t, PersonEdit{Name: new("Ada")}), s.person(t, PersonEdit{Name: new("Adele")})
+	if err := s.SaveTasks(ctx, []OpenTask{{ID: "t", Title: "The keys", Kind: "do"}}); err != nil {
+		t.Fatal(err)
+	}
+	must[int64](t)(s.LinkTask(ctx, b, "t", true, now))
+	merged := must[int64](t)(s.Merge(ctx, a, b, now))
+	if got := must[[]OpenTask](t)(s.Tasks(ctx, TaskFilter{Person: a})); len(got) != 1 {
+		t.Errorf("merged: %+v", got)
+	}
+	must[int64](t)(s.Undo(ctx, merged, now))
+	if got := must[[]OpenTask](t)(s.Tasks(ctx, TaskFilter{Person: b})); len(got) != 1 {
+		t.Errorf("split again: %+v", got)
 	}
 }
 

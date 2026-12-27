@@ -36,6 +36,9 @@ type Appointment struct {
 	state  string
 }
 
+// Dropped says that the owner does not want to hear of it.
+func (a Appointment) Dropped() bool { return a.state == "no" }
+
 // Today is what a day has to say. It is finite.
 type Today struct {
 	Day    string  `json:"day"`
@@ -45,6 +48,8 @@ type Today struct {
 	Dates        []Coming      `json:"dates"`
 	Promises     []Note        `json:"promises"`
 	Appointments []Appointment `json:"appointments"`
+	// Matters is what is open with those of the appointments, to have at hand when they meet.
+	Matters []Matters `json:"matters"`
 	// Suggested are appointments past, to keep as moments with a tap.
 	Suggested []Appointment `json:"suggested"`
 }
@@ -72,12 +77,23 @@ func (s *Store) Today(ctx context.Context, today string) (*Today, error) {
 	if err != nil {
 		return nil, err
 	}
-	t.Appointments, t.Suggested = []Appointment{}, []Appointment{}
+	t.Appointments, t.Suggested, t.Matters = []Appointment{}, []Appointment{}, []Matters{}
+	var with []int64
 	for _, a := range all {
 		if a.Day == today && a.Source != "task" && a.state != "no" {
 			t.Appointments = append(t.Appointments, a)
+			for _, w := range a.With {
+				if !slices.Contains(with, w.ID) {
+					with = append(with, w.ID)
+				}
+			}
 		} else if a.state == "" {
 			t.Suggested = append(t.Suggested, a)
+		}
+	}
+	if len(with) > 0 {
+		if t.Matters, err = s.Matters(ctx, with...); err != nil {
+			return nil, err
 		}
 	}
 	return t, nil

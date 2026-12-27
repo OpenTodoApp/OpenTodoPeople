@@ -53,6 +53,11 @@ type otdChoices struct {
 	// Calendar shows the appointments OpenTodo shows; Tasks proposes the completed ones that say you spoke to someone.
 	Calendar bool `json:"calendar"`
 	Tasks    bool `json:"tasks"`
+	// Beside shows the open tasks about someone beside them. The labels say which of them the owner waits for and which
+	// are to talk about; without one, a label called waiting, agenda or the like does.
+	Beside       bool   `json:"beside"`
+	WaitingLabel string `json:"waitingLabel"`
+	TalkLabel    string `json:"talkLabel"`
 	// Project and Labels are where the tasks go; no project is the Inbox.
 	Project     string   `json:"project"`
 	ProjectName string   `json:"projectName"`
@@ -60,14 +65,14 @@ type otdChoices struct {
 }
 
 func defaultChoices() otdChoices {
-	return otdChoices{Promises: true, DatesAhead: 7, Calendar: true, Tasks: true, Labels: []string{}}
+	return otdChoices{Promises: true, DatesAhead: 7, Calendar: true, Tasks: true, Beside: true, Labels: []string{}}
 }
 
 var errChoices = &failure{http.StatusBadRequest, "opentodo_choices", "A task for a date comes 0 to 60 days before it, with at most 20 labels."}
 
 func (c *otdChoices) check() error {
 	c.Labels = nonNil(c.Labels)
-	if c.DatesAhead < 0 || c.DatesAhead > 60 || len(c.Labels) > 20 || len(c.Project) > 64 || len(c.ProjectName) > 200 {
+	if c.DatesAhead < 0 || c.DatesAhead > 60 || len(c.Labels) > 20 || len(c.Project) > 64 || len(c.ProjectName) > 200 || len(c.WaitingLabel) > 64 || len(c.TalkLabel) > 64 {
 		return errChoices
 	}
 	for _, l := range c.Labels {
@@ -85,6 +90,8 @@ type otdState struct {
 	Choices   otdChoices `json:"choices"`
 	CheckedAt time.Time  `json:"checkedAt,omitzero"`
 	Problem   string     `json:"problem,omitempty"`
+	// OpenedAt is when the open tasks were read last.
+	OpenedAt time.Time `json:"openedAt,omitzero"`
 	// Heard are the tasks done there that were kept here already, and when, so that undoing here is not done again.
 	Heard map[string]string `json:"heard,omitempty"`
 }
@@ -258,7 +265,7 @@ func (s *Server) otdUnlink(w http.ResponseWriter, r *http.Request, _ *visitor) e
 	s.linkMu.Lock()
 	defer s.linkMu.Unlock()
 	if err := errors.Join(s.Store.DeleteSetting(r.Context(), otdSetting), s.Store.SetLinkSecret(otdToken, ""),
-		s.Store.ForgetEvents(r.Context(), otdCalendar), s.Store.ForgetEvents(r.Context(), otdTasks)); err != nil {
+		s.Store.ForgetEvents(r.Context(), otdCalendar), s.Store.ForgetEvents(r.Context(), otdTasks), s.Store.SaveTasks(r.Context(), nil)); err != nil {
 		return err
 	}
 	w.WriteHeader(http.StatusNoContent)
@@ -315,7 +322,7 @@ func (s *Server) otdSetChoices(w http.ResponseWriter, r *http.Request, _ *visito
 	} else if err != nil {
 		return err
 	}
-	st.Choices = ch
+	st.Choices, st.OpenedAt = ch, time.Time{}
 	if err := s.keepOTD(r.Context(), st); err != nil {
 		return err
 	}
@@ -324,6 +331,11 @@ func (s *Server) otdSetChoices(w http.ResponseWriter, r *http.Request, _ *visito
 			if err := s.Store.ForgetEvents(r.Context(), source); err != nil {
 				return err
 			}
+		}
+	}
+	if !ch.Beside {
+		if err := s.Store.SaveTasks(r.Context(), nil); err != nil {
+			return err
 		}
 	}
 	s.wakeLinks()
@@ -347,7 +359,7 @@ func (s *Server) otdSync(w http.ResponseWriter, r *http.Request, _ *visitor) err
 	if _, err := s.otdState(r.Context()); errors.Is(err, store.ErrNotFound) {
 		return errNotLinked
 	}
-	d, err := s.otdPass(r.Context())
+	d, err := s.otdPass(r.Context(), true)
 	if err != nil {
 		return err
 	}
@@ -367,7 +379,7 @@ func (s *Server) linker(ctx context.Context) {
 			if _, err := s.otdState(ctx); errors.Is(err, store.ErrNotFound) {
 				return nil
 			}
-			_, err := s.otdPass(ctx)
+			_, err := s.otdPass(ctx, false)
 			return err
 		}); err != nil && ctx.Err() == nil {
 			s.Log.Error("passing over OpenTodo", "error", err)
@@ -388,8 +400,8 @@ func (s *Server) linker(ctx context.Context) {
 }
 
 // otdPass does everything once. What went wrong with OpenTodo is said in the answer and in Settings; the error is this
-// server's own.
-func (s *Server) otdPass(ctx context.Context) (otdDone, error) {
+// server's own. Now reads the open tasks again though they were just read.
+func (s *Server) otdPass(ctx context.Context, now bool) (otdDone, error) {
 	s.linkMu.Lock()
 	defer s.linkMu.Unlock()
 	// It acts as someone outside: what is private does not go, and the history says who wrote what.
@@ -405,6 +417,9 @@ func (s *Server) otdPass(ctx context.Context) (otdDone, error) {
 	p := &passing{Server: s, state: st, client: c, today: s.today(ctx)}
 	if p.words, err = s.Store.Choices(ctx); err != nil {
 		return p.did, err
+	}
+	if now {
+		st.OpenedAt = time.Time{}
 	}
 	err = p.all(ctx)
 	st.CheckedAt, st.Problem = s.Now().UTC(), ""
@@ -464,6 +479,19 @@ func (p *passing) all(ctx context.Context) error {
 	}
 	if err := p.send(ctx); err != nil {
 		return err
+	}
+	if p.state.Choices.Beside {
+		if p.Now().Sub(p.state.OpenedAt) >= otdOpenEvery {
+			if err := p.copyTasks(ctx); err != nil {
+				return err
+			}
+		} else {
+			for _, t := range done { // done there since they were copied
+				if err := p.Store.TickTask(ctx, t.ID, true); err != nil && !errors.Is(err, store.ErrNotFound) {
+					return err
+				}
+			}
+		}
 	}
 	if p.state.Choices.Tasks {
 		if err := p.proposeTasks(ctx, done, since); err != nil {

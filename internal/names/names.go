@@ -160,6 +160,20 @@ func (k *Known) Find(text string) []Match {
 	return out
 }
 
+// Named says whose name a label is: all of it, with or without an @ before it, however it is written.
+func (k *Known) Named(label string) (int64, bool) {
+	words := split(strings.ReplaceAll(strings.TrimLeft(strings.TrimSpace(label), "@#"), "_", " "))
+	if len(words) == 0 {
+		return 0, false
+	}
+	for _, p := range k.byFirst[words[0].text] {
+		if len(p.ids) == 1 && slices.EqualFunc(p.words, words, func(a string, w word) bool { return a == w.text }) {
+			return p.ids[0], true
+		}
+	}
+	return 0, false
+}
+
 // Sure lists the people who are named without a doubt, each once.
 func (k *Known) Sure(text string) []int64 {
 	var ids []int64

@@ -21,6 +21,17 @@ func TestImportAndExport(t *testing.T) {
 		t.Fatalf("twice the same file: %v", p)
 	}
 	table := "Full name,City,Born\nTom Okafor,London,1988-06-21\n"
+	// Only some of a file.
+	three := "BEGIN:VCARD\nFN:Una\nEND:VCARD\nBEGIN:VCARD\nFN:Bo\nEND:VCARD\nBEGIN:VCARD\nFN:Cy\nEND:VCARD\n"
+	if got := b.must(200, "POST", "/api/v1/import?preview=1", three); jsonText(got["names"]) != `["Una","Bo","Cy"]` {
+		t.Fatalf("names: %v", got)
+	}
+	b.must(400, "POST", "/api/v1/import?only=0,9", three)
+	some := b.must(200, "POST", "/api/v1/import?only=0,2-2", three)
+	if some["people"] != 2.0 {
+		t.Fatalf("only some: %v", some)
+	}
+	b.must(200, "POST", "/api/v1/history/"+jsonNumber(at(some, "done", "change"))+"/undo", nil)
 	got := b.must(200, "POST", "/api/v1/import?preview=1", table)
 	if got["table"] == nil {
 		t.Fatalf("a sheet: %v", got)

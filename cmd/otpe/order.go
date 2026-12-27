@@ -408,7 +408,7 @@ func openTodo(c *command) error {
 		for _, p := range splitList(set) {
 			k, v, _ := strings.Cut(p, "=")
 			if _, ok := got.Choices[k]; !ok || k == "labels" {
-				return fmt.Errorf("there is no choice %q: promises, hellos, dates, datesAhead, calendar, tasks, project", k)
+				return fmt.Errorf("there is no choice %q: promises, hellos, dates, datesAhead, calendar, tasks, beside, waitingLabel, talkLabel, project", k)
 			}
 			got.Choices[k] = valueOf(v)
 		}

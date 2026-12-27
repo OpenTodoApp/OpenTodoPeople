@@ -74,11 +74,14 @@ export function LinkForm({
   words,
   fields,
   action,
+  children,
   onLink,
 }: {
   words: Words
   fields: Asked[]
   action: string
+  /** More to say of it, before the button. */
+  children?: ReactNode
   onLink: (values: Record<string, string>) => Promise<unknown>
 }) {
   const [busy, setBusy] = useState(false)
@@ -116,6 +119,7 @@ export function LinkForm({
           {f.hint && <span className="text-meta text-muted">{f.hint}</span>}
         </label>
       ))}
+      {children && <div className="sm:col-span-2">{children}</div>}
       <div className="flex flex-col items-start gap-3 sm:col-span-2">
         <Problem>{problem}</Problem>
         <Button type="submit" variant="primary" disabled={busy}>

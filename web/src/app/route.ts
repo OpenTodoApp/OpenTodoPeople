@@ -18,16 +18,18 @@ export type Route = {
   page: PageId
   /** Who, at /people/12. */
   person?: number
-  /** Which, at /settings/ai. */
+  /** Which, at /settings/ai; talk, at /people/12/talk. */
   section?: string
   /** What follows the question mark. */
   query: URLSearchParams
 }
 
 export function parse(path: string, search = ''): Route {
-  const [first = '', second] = path.split('/').filter(Boolean)
+  const [first = '', second, third] = path.split('/').filter(Boolean)
   const query = new URLSearchParams(search)
-  if (first === 'people' && /^\d+$/.test(second ?? '')) return { page: 'people', person: Number(second), query }
+  if (first === 'people' && /^\d+$/.test(second ?? '')) {
+    return { page: 'people', person: Number(second), ...(third === 'talk' && { section: third }), query }
+  }
   if (first === 'settings') return { page: 'settings', section: second, query }
   return { page: PAGES.find((p) => p === first) ?? 'today', query }
 }
@@ -59,7 +61,7 @@ const WIDE = '(min-width: 64rem)'
 /** How deep a page is: a place, someone or the settings, one section of them on a phone. */
 function depth(r: Route): number {
   if (r.page === 'settings') return r.section && !matches(WIDE) ? 2 : 1
-  return r.person ? 1 : 0
+  return r.person ? (r.section ? 2 : 1) : 0
 }
 
 const matches = (query: string) => typeof matchMedia === 'function' && matchMedia(query).matches

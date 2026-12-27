@@ -2,7 +2,7 @@ import { useId, useState } from 'react'
 import { api, Refusal, type Device } from '../api'
 import type { Words } from '../i18n/words'
 import { Blocked, tryHere, useDevices, type Hurdle, type Tried } from '../notify/device'
-import { Button, Notice, SettingRow, SettingsSection, Switch } from '../ui'
+import { Button, Notice, Select, SettingRow, SettingsSection, Switch } from '../ui'
 import { useApp } from '../app/useApp'
 import type { PageProps } from './page'
 
@@ -49,6 +49,8 @@ export function Notifications({ words, onNote, onFail }: PageProps) {
       }}
       onRemove={(d) => void say(remove(d))}
       digest={choices?.digest ?? ''}
+      ahead={choices?.ahead ?? 0}
+      onAhead={(ahead) => void act(api.choose({ ahead }), words.saved)}
       onDigest={(digest) => void act(api.choose({ digest }), words.saved)}
     />
   )
@@ -67,6 +69,8 @@ export function NotificationsView({
   onRemove,
   digest,
   onDigest,
+  ahead,
+  onAhead,
 }: {
   words: Words
   devices: Device[] | null
@@ -79,6 +83,9 @@ export function NotificationsView({
   /** At what time, as 08:30; empty is never. */
   digest: string
   onDigest: (at: string) => void
+  /** How many minutes before an appointment; 0 never. */
+  ahead: number
+  onAhead: (minutes: number) => void
 }) {
   const id = useId()
   const lang = document.documentElement.lang || 'en'
@@ -153,6 +160,23 @@ export function NotificationsView({
             inline
           />
         )}
+      </SettingsSection>
+      <SettingsSection title={words.set.digest.before} description={words.set.digest.beforeLine}>
+        <SettingRow
+          label={words.set.digest.ahead}
+          htmlFor={`${id}-ahead`}
+          control={
+            <Select id={`${id}-ahead`} value={ahead} onChange={(e) => onAhead(Number(e.target.value))}>
+              {[...new Set([0, 15, 30, 60, 120, ahead])]
+                .sort((a, b) => a - b)
+                .map((n) => (
+                  <option key={n} value={n}>
+                    {words.set.digest.minutes(n)}
+                  </option>
+                ))}
+            </Select>
+          }
+        />
       </SettingsSection>
       {others.length > 0 && (
         <SettingsSection title={words.otherDevices}>

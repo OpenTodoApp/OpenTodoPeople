@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/OpenTodoApp/OpenTodoPeople/internal/contacts"
@@ -23,7 +24,7 @@ func (s *Server) fileRoutes() {
 var errFile = &failure{http.StatusBadRequest, "file", "This file could not be read. Send a vCard (.vcf), a CSV from Google, Outlook, LinkedIn or a sheet, or Monica's JSON."}
 
 // importFile reads a file of contacts. With preview it says what it would do and keeps nothing; columns says what each
-// column of a CSV is, in order, when the guess is wrong.
+// column of a CSV is, in order, when the guess is wrong; only keeps some of them, by their place in the names of the preview.
 func (s *Server) importFile(w http.ResponseWriter, r *http.Request, _ *visitor) error {
 	raw, err := io.ReadAll(r.Body)
 	if err != nil {
@@ -63,6 +64,11 @@ func (s *Server) importFile(w http.ResponseWriter, r *http.Request, _ *visitor) 
 		s.Log.Info("a file of contacts could not be read", "kind", kind)
 		return errFile
 	}
+	if only := q.Get("only"); only != "" {
+		if list, err = pickImports(list, only); err != nil {
+			return errFile
+		}
+	}
 	done, err := s.Store.ImportPeople(r.Context(), list, "people.imported", preview, s.Now())
 	if err != nil {
 		return err
@@ -71,11 +77,53 @@ func (s *Server) importFile(w http.ResponseWriter, r *http.Request, _ *visitor) 
 		s.wakeLinks()
 	}
 	out := map[string]any{"kind": kind, "people": len(list), "done": done}
+	if preview {
+		names := make([]string, len(list))
+		for i, p := range list {
+			if p.Name != nil {
+				names[i] = *p.Name
+			}
+		}
+		out["names"] = names
+	}
 	if table != nil {
 		out["table"], out["targets"] = table, contacts.Targets
 	}
 	s.answer(w, http.StatusOK, out)
 	return nil
+}
+
+// pickImports keeps the ones at some places of a list, written as 0-4,8.
+func pickImports(list []store.Import, only string) ([]store.Import, error) {
+	at := map[int]int{} // where each goes
+	var kept []store.Import
+	for part := range strings.SplitSeq(only, ",") {
+		a, b, ranged := strings.Cut(part, "-")
+		from, err := strconv.Atoi(a)
+		to := from
+		if err == nil && ranged {
+			to, err = strconv.Atoi(b)
+		}
+		if err != nil || from < 0 || to < from || to >= len(list) {
+			return nil, errFile
+		}
+		for i := from; i <= to; i++ {
+			if _, twice := at[i]; !twice {
+				at[i] = len(kept)
+				kept = append(kept, list[i])
+			}
+		}
+	}
+	for i := range kept {
+		var ties []store.ImportTie
+		for _, t := range kept[i].Ties {
+			if to, ok := at[t.To]; ok {
+				ties = append(ties, store.ImportTie{To: to, Kind: t.Kind})
+			}
+		}
+		kept[i].Ties = ties
+	}
+	return kept, nil
 }
 
 var errFormat = &failure{http.StatusBadRequest, "format", "The format is vcf, csv or json."}

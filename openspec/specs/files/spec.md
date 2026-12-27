@@ -8,13 +8,19 @@ Bringing people in from other apps, and taking everything away in formats others
 ### Requirement: Import only adds
 
 The server SHALL read vCard, the CSV of Google, Outlook, LinkedIn and others with their columns shown and chosen,
-Monica's JSON and its own. It SHALL say what a file holds before writing. Who is there already, by email, phone or
+Monica's JSON and its own. It SHALL say what a file holds before writing, and let the
+owner take only some of the people in it. Who is there already, by email, phone or
 whole name, SHALL get only what was missing. One Undo SHALL take back the whole import.
 
 #### Scenario: Twice the same file
 
 - **WHEN** a file is imported again
 - **THEN** nobody is added, and nothing changes
+
+#### Scenario: Only some
+
+- **WHEN** the owner takes out two of ten people before importing
+- **THEN** eight are looked at and the two are not here
 
 #### Scenario: Not a file it reads
 

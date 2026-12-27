@@ -119,6 +119,13 @@ func TestADayWithOtpe(t *testing.T) {
 	says(t, "appointments")
 	says(t, "tie", "marta", "friend", "tom")
 	has(t, says(t, "person", "tom"), "friend", "Marta Ferri")
+	has(t, says(t, "ties"), "Marta Ferri", "friend", "Tom Okafor")
+	says(t, "note", "marta", "A mug from the first firing", "-kind", "promise", "-of", "them")
+	says(t, "note", "marta", "How is the kiln?", "-kind", "next")
+	has(t, says(t, "matters", "marta"), "you wait for", "A mug", "talk about", "the kiln", "on you", "Send her the book")
+	has(t, says(t, "matters"), "Marta Ferri")
+	has(t, says(t, "tasks"), "Settings › OpenTodo")
+	has(t, fails(t, "tasks", "-for", "marta", "nosuch"), "no such")
 
 	has(t, says(t, "rm", "tom"), "Removed Tom Okafor")
 	has(t, fails(t, "person", "tom"), "nobody")

@@ -40,7 +40,7 @@ func ReadCards(data []byte) ([]Card, error) {
 	text = strings.TrimPrefix(text, "\ufeff")
 	var cards []Card
 	var props []property
-	in := false
+	in, groups := false, false
 	for _, l := range unfold(text) {
 		p, ok := parseLine(l)
 		if !ok {
@@ -51,12 +51,18 @@ func ReadCards(data []byte) ([]Card, error) {
 			in, props = true, nil
 		case p.name == "END" && strings.EqualFold(p.value, "vcard") && in:
 			in = false
+			if group := slices.ContainsFunc(props, func(p property) bool {
+				return (p.name == "KIND" || p.name == "X-ADDRESSBOOKSERVER-KIND") && strings.EqualFold(p.value, "group")
+			}); group {
+				groups = true // a list of an address book, not someone
+				continue
+			}
 			cards = append(cards, person(props))
 		case in:
 			props = append(props, p)
 		}
 	}
-	if len(cards) == 0 {
+	if len(cards) == 0 && !groups {
 		return nil, fmt.Errorf("there is no contact in this file")
 	}
 	return cards, nil

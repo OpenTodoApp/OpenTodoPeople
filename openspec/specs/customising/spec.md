@@ -8,6 +8,7 @@ How the app works for its owner: a day's choices, what a page shows, and fields 
 ### Requirement: Choices
 
 The owner SHALL choose how many hellos a day, how many days before a date it is told, the hour of the notification,
+how long before an appointment to be told what is open,
 their time zone and language. Each SHALL apply on every device.
 
 #### Scenario: A number out of range

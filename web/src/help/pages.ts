@@ -7,6 +7,7 @@ export const PAGES = [
   'capture',
   'people',
   'promises',
+  'matters',
   'circles',
   'orbit',
   'places',

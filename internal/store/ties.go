@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"time"
 )
@@ -106,4 +107,70 @@ func (s *Store) RemoveTie(ctx context.Context, id int64, now time.Time) (int64, 
 		c.label = a + ", " + b
 		return c.remove("ties", id)
 	})
+}
+
+// Knot is a tie seen from outside: B is A's Kind.
+type Knot struct {
+	A    int64  `json:"a"`
+	B    int64  `json:"b"`
+	Kind string `json:"kind"`
+}
+
+// AllTies lists every tie once. One with someone private is not an outsider's to see.
+func (s *Store) AllTies(ctx context.Context) ([]Knot, error) {
+	all := []Knot{}
+	return all, each(ctx, s.rd, "SELECT t.a, t.b, t.kind FROM ties t JOIN people p ON p.id = t.a JOIN people q ON q.id = t.b WHERE 1 = 1"+
+		visible(ctx, "p")+visible(ctx, "q")+" ORDER BY t.id", nil, func(scan func(...any) error) error {
+		var k Knot
+		err := scan(&k.A, &k.B, &k.Kind)
+		all = append(all, k)
+		return err
+	})
+}
+
+// MaybeTie is someone who may be something to a person, because of what another is to both.
+type MaybeTie struct {
+	Who
+	Kind string `json:"kind"`
+	// Through is the one both are tied to.
+	Through string `json:"through"`
+}
+
+// follows says what the tie of a tie most likely is: a sister's mother is a mother. Only what is nearly always so.
+var follows = map[[2]string]string{
+	{"sibling", "sibling"}: "sibling", {"sibling", "parent"}: "parent", {"sibling", "child"}: "niecenephew",
+	{"sibling", "grandparent"}: "grandparent", {"sibling", "auntuncle"}: "auntuncle", {"sibling", "cousin"}: "cousin",
+	{"parent", "parent"}: "grandparent", {"parent", "child"}: "sibling", {"parent", "sibling"}: "auntuncle",
+	{"parent", "niecenephew"}: "cousin", {"child", "child"}: "grandchild", {"child", "sibling"}: "child",
+	{"auntuncle", "child"}: "cousin", {"partner", "child"}: "child", {"spouse", "child"}: "child",
+}
+
+// MaybeTies proposes ties of someone that follow from those there are, at most five. Nothing is written.
+func (s *Store) MaybeTies(ctx context.Context, person int64) ([]MaybeTie, error) {
+	all, err := s.ties(ctx, 0)
+	if err != nil {
+		return nil, err
+	}
+	people, err := s.People(ctx)
+	if err != nil {
+		return nil, err
+	}
+	has := map[int64]bool{person: true}
+	for _, t := range all[person] {
+		has[t.Person] = true
+	}
+	list := []MaybeTie{}
+	for _, t := range all[person] {
+		for _, next := range all[t.Person] {
+			kind := follows[[2]string{t.Kind, next.Kind}]
+			i := slices.IndexFunc(people, func(p Person) bool { return p.ID == next.Person })
+			if kind == "" || has[next.Person] || i < 0 || len(list) == 5 {
+				continue
+			}
+			has[next.Person] = true
+			p := people[i]
+			list = append(list, MaybeTie{Who{ID: p.ID, Name: p.Name, Photo: p.Photo, Hue: p.Hue}, kind, t.Name})
+		}
+	}
+	return list, nil
 }

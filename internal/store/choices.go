@@ -30,6 +30,8 @@ type Choices struct {
 	Timezone string `json:"timezone"`
 	// Digest is the hour of the one notification of a day, as 08:00; empty is none.
 	Digest string `json:"digest"`
+	// Ahead is how many minutes before an appointment with someone to say what is open with them; 0 never.
+	Ahead int `json:"ahead"`
 	// Kinds are the kinds of moment of their own.
 	Kinds []Kind `json:"kinds"`
 	// Page is the parts of a person's page, in order; those left out are hidden.
@@ -71,6 +73,9 @@ func (s *Store) SetChoices(ctx context.Context, c Choices) (Choices, error) {
 	}
 	if c.Digest != "" && !clock.MatchString(c.Digest) {
 		return c, invalid("digest is an hour, as 08:30")
+	}
+	if c.Ahead < 0 || c.Ahead > 240 {
+		return c, invalid("ahead is between 0 and 240 minutes")
 	}
 	if !slices.Contains([]string{"name", "family", "last", "added"}, c.Sort) {
 		return c, invalid("sort is name, family, last or added")

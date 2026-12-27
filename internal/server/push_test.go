@@ -12,6 +12,7 @@ import (
 
 	"github.com/OpenTodoApp/OpenTodoPeople/internal/outbound"
 	"github.com/OpenTodoApp/OpenTodoPeople/internal/push/pushtest"
+	"github.com/OpenTodoApp/OpenTodoPeople/internal/store"
 )
 
 // pushService is a push service that keeps what it is sent, and answers status.
@@ -196,4 +197,43 @@ func TestTheDemoNotifiesNoOne(t *testing.T) {
 	p256dh, auth := pushtest.New().Keys()
 	b.must(403, "GET", "/api/v1/push", nil)
 	b.must(403, "PUT", "/api/v1/push/device", map[string]string{"endpoint": "https://push.example.net/1", "p256dh": p256dh, "auth": auth})
+}
+
+// Before an appointment with someone, what is open with them, once, and only when the owner asked (OpenSpec: notifications).
+func TestBeforeAnAppointment(t *testing.T) {
+	s, b := owned(t)
+	service := newPushService(t)
+	there := allow(t, s, b, service)
+	clock := time.Date(2026, 12, 17, 16, 40, 0, 0, time.UTC)
+	s.Now = func() time.Time { return clock }
+	id := b.add("/api/v1/people", map[string]any{"name": "Marta"})
+	b.add("/api/v1/people/"+id+"/notes", map[string]any{"kind": "next", "text": "The kiln"})
+	if err := s.Store.SaveEvents(t.Context(), "c", "2026-12-17", "2026-12-18", []store.Event{{UID: "1", Day: "2026-12-17", Time: "18:00", Title: "Coffee with Marta"}}, clock); err != nil {
+		t.Fatal(err)
+	}
+	pass := func() []pushed {
+		t.Helper()
+		if err := s.meeting(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+		got, _ := service.taken(t, there)
+		return got
+	}
+	b.must(200, "PATCH", "/api/v1/choices", map[string]any{"digest": "", "timezone": "Europe/Rome"})
+	if got := pass(); len(got) != 0 {
+		t.Fatalf("nobody asked: %v", got)
+	}
+	b.must(400, "PATCH", "/api/v1/choices", map[string]any{"ahead": 999})
+	b.must(200, "PATCH", "/api/v1/choices", map[string]any{"ahead": 15})
+	if got := pass(); len(got) != 0 {
+		t.Fatalf("too early: %v", got)
+	}
+	clock = clock.Add(6 * time.Minute) // 17:46 in Rome
+	if got := pass(); len(got) != 1 || got[0].Title != "18:00 Coffee with Marta" || got[0].Body != "Talk about: The kiln" || got[0].Path != "/people/"+id+"/talk" {
+		t.Fatalf("told %+v", got)
+	}
+	clock = clock.Add(time.Minute)
+	if got := pass(); len(got) != 0 {
+		t.Fatalf("told twice: %v", got)
+	}
 }

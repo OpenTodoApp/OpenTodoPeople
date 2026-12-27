@@ -140,6 +140,10 @@ type personView struct {
 	Next string `json:"next,omitempty"`
 	// Months is how many moments each of the last twelve months had, as 2026-12.
 	Months map[string]int `json:"months"`
+	// Tasks are the open ones of the owner's OpenTodo about them.
+	Tasks []store.OpenTask `json:"tasks"`
+	// Maybe are ties that follow from those there are.
+	Maybe []store.MaybeTie `json:"maybe"`
 	// Appointments are those to come with them.
 	Appointments []store.Appointment `json:"appointments"`
 }
@@ -168,6 +172,12 @@ func (s *Server) personOn(ctx context.Context, id int64) (*personView, error) {
 				v.Appointments = append(v.Appointments, a)
 			}
 		}
+	}
+	if v.Tasks, err = s.Store.Tasks(ctx, store.TaskFilter{Person: id}); err != nil {
+		return nil, err
+	}
+	if v.Maybe, err = s.Store.MaybeTies(ctx, id); err != nil {
+		return nil, err
 	}
 	return v, nil
 }

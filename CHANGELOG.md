@@ -13,8 +13,12 @@ The first version.
   becomes a moment, something to remember and a promise. It works in English and Italian, without an AI.
 - **A day that ends.** Today proposes a few people to say hello to, by the rhythm you give your circles, with what you last spoke of.
   No scores, no streaks, no red numbers.
-- **Circles, an orbit and places.** See everyone by how close and how recent, or by where they live and what time it is there.
-- **Bring everyone.** vCard, Google, Outlook, LinkedIn, any CSV, Monica, or an address book over CardDAV. Merge who is there twice.
+- **What is open between you.** For each person, what you are waiting on, what to talk about and what is yours to do: your notes and the
+  tasks of your OpenTodo together, found by a label with their name. No account is needed there. It is under each appointment of the day,
+  on a page to tick while you talk, and in a notification a little before you meet, if you want one.
+- **Circles, an orbit and places.** See everyone by how close and how recent, who knows whom, or by where they live and what time it is there.
+- **Bring everyone.** vCard, Google, Outlook, LinkedIn, any CSV, Monica, or an address book over CardDAV such as
+  iCloud: everyone, or only those you choose. Merge who is there twice.
   Take it all away again as vCard, CSV or JSON.
 - **On your phone's own contacts.** Sign in to your server from the contacts app of an iPhone or, with DAVx⁵, an Android.
 - **With OpenTodo and OpenTodo Read.** Promises are tasks there, done on either side. Appointments with people you know come back as

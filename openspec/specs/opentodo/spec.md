@@ -55,6 +55,17 @@ A promise ticked in either SHALL be ticked in both. A completed task of a hello 
 - **WHEN** the promise is ticked here
 - **THEN** the task is completed there after the next sync
 
+### Requirement: Open tasks beside people
+
+As the owner chose, on at first, the open tasks there SHALL be read every ten minutes and on request, only to show those
+about someone beside them (matters). They SHALL be forgotten when the choice is turned off or the link removed. A task made
+by People SHALL not be read back.
+
+#### Scenario: Turned off
+
+- **WHEN** the owner turns it off
+- **THEN** no task of OpenTodo is kept or shown here
+
 ### Requirement: What comes from OpenTodo
 
 Appointments of its calendar with people the owner knows, and completed tasks that name someone, SHALL be proposed as

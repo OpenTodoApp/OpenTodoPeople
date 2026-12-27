@@ -63,11 +63,16 @@ Name, pronouns if they told you, photo, ways to reach them, work, place and loca
 remember, dates, moments, promises both ways, what to talk about next time, gifts, ties to other people, and your own fields.
 Someone who died keeps their page: no more reminders to call, and their dates if you want them.
 
+### When you talk
+What you wait for from someone, what to talk about and what is yours to do, on one page to tick while you talk: your notes and
+your OpenTodo's tasks together, by their name as a label. It is under their appointments in Today, and can be a word before you
+meet.
+
 ### Circles
 Groups with a colour and a rhythm: every week, month, season, year, or none. A person can have their own.
 
 ### Orbit
-Everyone around you at once: the closer the rhythm the closer the ring, and faces drift out a little as time passes.
+Everyone around you at once: the closer the rhythm the closer the ring, and faces drift out a little as time passes. Lines say who knows whom.
 
 ### Places
 Who lives where, by city, with their local time: whom to see when you travel. No map from a third party.
@@ -82,7 +87,7 @@ choice of what a person's page shows, themes.
 ### In and out
 vCard, Google, Outlook and LinkedIn CSV, any CSV, Monica's export. Export to vCard, CSV and JSON. A calendar address with
 everyone's dates. **CardDAV**: the phone's own Contacts app reads and writes People; and an address book you have elsewhere
-(iCloud, Nextcloud, Fastmail) can be read from, only adding.
+(iCloud, Nextcloud, Fastmail) can be read from, only adding, and only whom you choose.
 
 ### For agents and scripts
 REST with an OpenAPI description, the `otpe` command, an MCP server, skills for agents, signed webhooks. Tokens that read only.
@@ -96,6 +101,7 @@ REST with an OpenAPI description, the `otpe` command, an MCP server, skills for 
 | **Dates** | A task some days before a birthday, to think of a present; or the calendar address in OpenTodo's calendar | |
 | **Calendar** | | Appointments show who is in them, with what to remember; once past, one tap keeps the moment |
 | **Tasks** | | A completed "Call Marta" is proposed as a moment |
+| **Open tasks** | Ticked here, done there | Those about someone are on their page, by a label or the title; nobody needs an account |
 
 Each is a choice, all in Settings › OpenTodo, and everything that comes from there is proposed, never written by itself, except
 what People itself had sent.

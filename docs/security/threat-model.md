@@ -172,13 +172,14 @@ An invitation to a calendar, a card in a shared address book, a file to import, 
 
 - **Defended:** reaching the server's own network through an address or a redirect; a name that resolves to a private address
   after the check (DNS rebinding); a password or a key following a redirect to another site; OpenTodo learning whom a private
-  promise is about; Read learning for whom a subject is looked up; a webhook learning what was written.
+  promise is about, or whom any task is about; Read learning for whom a subject is looked up; a webhook learning what was written.
 - **Mechanism:** `internal/outbound` checks the address actually dialled, and every redirect; a request with a secret follows
-  redirects only on its own site (`sameSite`); private promises are never sent; Read is asked for words only; a webhook gets
+  redirects only on its own site (`sameSite`); private promises are never sent; whose a task is is worked out here, from the
+  titles and labels read (`internal/store/matters.go`); Read is asked for words only; a webhook gets
   what changed and ids, signed with a key of its own and a time, never a name (`tellHook`). Only the owner, in the app, adds a
   connection.
 - **Verified by:** `TestRefusesLocalAddresses`, `TestPublic`, `TestRedirectIsChecked`, `TestAKeyNeverFollowsARedirectElsewhere`,
-  `TestOnItsSite` (`internal/outbound`), `TestOpenTodo`, `TestReading`, `TestWebhooks`.
+  `TestOnItsSite` (`internal/outbound`), `TestOpenTodo`, `TestMatters`, `TestChooseWhoComes`, `TestReading`, `TestWebhooks`.
 - **Not defended:** a full-access OpenTodo token is what the link needs, and whoever takes `secrets/links.json` has it. With
   `OTPE_ALLOW_PRIVATE` the owner's own network is reachable on purpose.
 
@@ -199,10 +200,12 @@ An invitation to a calendar, a card in a shared address book, a file to import, 
 - **Defended:** the push service reading the message; another site or a token allowing a device; the server being used to
   send requests to an address of someone's choosing.
 - **Mechanism:** encrypted for one browser (RFC 8291) and signed (VAPID); devices are added in the app only, an https address
-  that passes `outbound`; one a day at most; the demo sends none.
-- **Verified by:** `TestTheDaysNotification`, `TestDevicesAreAllowedByThePerson`, `TestTheDemoNotifiesNoOne`,
+  that passes `outbound`; one a day at most, beside those before appointments
+  the owner asked for; what a click opens is a page of this app only; the demo sends none.
+- **Verified by:** `TestTheDaysNotification`, `TestBeforeAnAppointment`, `TestDevicesAreAllowedByThePerson`, `TestTheDemoNotifiesNoOne`,
   `TestTheExampleOfTheRFC`.
-- **Not defended:** a notification shows names on a locked screen, as others do. The service knows the device and the time.
+- **Not defended:** a notification shows names on a locked screen, as others do, and before an appointment also what is open
+  with them, which is why it is off at first. The service knows the device and the time.
 
 ### Whoever makes a theme or a theme link
 

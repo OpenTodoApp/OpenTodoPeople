@@ -5,6 +5,7 @@ import { go } from '../app/route'
 import { useApp } from '../app/useApp'
 import { Button, Dialog, Field, Icon, Select, Switch } from '../ui'
 import { Avatar } from './Avatar'
+import { Tick } from './Tick'
 
 /** Something to keep in mind of someone. What can be done has a round box: a promise kept, something talked about, a
  * present given. What is remembered has none. */
@@ -16,21 +17,16 @@ export function NoteRow({ note: n, named = false }: { note: Note; named?: boolea
   return (
     <li className="group flex items-start gap-3 px-4 py-2.5">
       {n.kind !== 'remember' && (
-        <button
-          type="button"
-          role="checkbox"
-          aria-checked={!!n.done}
-          aria-label={`${label}: ${n.text}`}
-          onClick={() =>
+        <Tick
+          done={!!n.done}
+          label={`${label}: ${n.text}`}
+          onTick={() =>
             void act(
               api.editNote(n.id, { done: !n.done }),
               n.done ? words.note.open : words.note.done[n.kind as 'next'],
             )
           }
-          className={`relative mt-0.5 grid size-[1.125rem] shrink-0 cursor-pointer place-items-center rounded-full border transition-colors after:absolute after:-inset-3 ${n.done ? 'border-accent bg-accent text-on-accent' : 'border-strong text-transparent hover:border-accent hover:text-accent'}`}
-        >
-          <Icon name="check" size="xs" />
-        </button>
+        />
       )}
       <div className="min-w-0 flex-1">
         <p
@@ -48,9 +44,6 @@ export function NoteRow({ note: n, named = false }: { note: Note; named?: boolea
             >
               <Avatar of={who} size="xs" /> {who.name}
             </button>
-          )}
-          {n.kind === 'promise' && !named && (
-            <span>{n.who === 'them' ? words.promise.theirs : words.promise.mine}</span>
           )}
           {n.day && (
             <span>
@@ -112,7 +105,7 @@ export function NoteDialog({
   note?: Note
   person?: number
   kind?: NoteKind
-  start?: { text?: string; url?: string }
+  start?: Pick<NoteEdit, 'text' | 'url' | 'who'>
   onClose: () => void
 }) {
   const { words, act } = useApp()
@@ -186,7 +179,7 @@ export function NoteDialog({
               <label htmlFor="note-who" className="text-meta font-medium">
                 {words.promise.who}
               </label>
-              <Select id="note-who" name="who" defaultValue={note?.who ?? 'me'}>
+              <Select id="note-who" name="who" defaultValue={note?.who ?? start?.who ?? 'me'}>
                 <option value="me">{words.promise.mine}</option>
                 <option value="them">{words.promise.theirs}</option>
               </Select>

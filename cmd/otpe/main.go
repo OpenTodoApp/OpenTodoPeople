@@ -48,6 +48,7 @@ People
   otpe rm WHO               remove someone; undo brings them back
   otpe many WHO WHO… -into CIRCLE | -out CIRCLE | -star | -archive | -rm   the same for several people
   otpe tie WHO KIND WHO     say that the second is KIND (sibling, partner, colleague…) of the first; -rm ID removes one
+  otpe ties                 who is something to whom
   otpe search WORDS         people, moments and notes
 
 What happened, what to remember
@@ -58,6 +59,9 @@ What happened, what to remember
   otpe note WHO TEXT [-kind remember] [-day DAY] [-topic WORD] [-of them]   something to remember, talk about, do or give
   otpe note -rm ID
   otpe done ID… [-undo]     a promise kept, something said, a gift given
+  otpe matters [WHO]        what is open with someone, or with everyone: what you wait for, what to talk about, what is on you
+  otpe tasks [WORDS]        the open tasks of your OpenTodo, with whom each is about; -about only those about someone,
+                            -done ID ticks one (-undo opens it again), -for WHO ID says whom one is about, -not WHO ID not
   otpe dates [-within 60]   birthdays and other dates coming up
   otpe date WHO ON [-label TEXT] [-kind birthday|anniversary|other] [-before DAYS]; -edit ID, -rm ID
   otpe appointments [-from DAY] [-to DAY]   those with people you know; -keep ID writes one down, -drop ID does not
@@ -155,7 +159,7 @@ func commands() map[string]func(*command) error {
 	return map[string]func(*command) error{
 		"today": today, "add": add, "rest": rest,
 		"people": people, "person": person, "new": newPerson, "set": setPerson, "rm": removePerson, "many": many, "tie": tie, "search": search,
-		"moments": moments, "moment": moment, "notes": notes, "note": note, "done": done, "dates": dates, "date": date, "appointments": appointments,
+		"moments": moments, "moment": moment, "notes": notes, "matters": matters, "tasks": tasks, "ties": ties, "note": note, "done": done, "dates": dates, "date": date, "appointments": appointments,
 		"circles": circles, "fields": fields, "tidy": tidy, "merge": merge, "history": history, "undo": undo,
 		"ask": ask, "brief": brief, "draft": draft, "reading": reading, "ai": showAI,
 		"import": importFile, "export": export, "links": links, "opentodo": openTodo,

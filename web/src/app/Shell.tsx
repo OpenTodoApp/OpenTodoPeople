@@ -16,6 +16,7 @@ import { PersonPage } from '../people/PersonPage'
 import { PlacesPage } from '../people/PlacesPage'
 import { PromisesPage } from '../people/PromisesPage'
 import { SearchPage } from '../people/SearchPage'
+import { TalkPage } from '../people/TalkPage'
 import { TidyPage } from '../people/TidyPage'
 import { TodayPage } from '../today/TodayPage'
 import { Button, Dialog, Drawer, Icon, PullToRefresh, Sheet } from '../ui'
@@ -27,7 +28,7 @@ import { AppContext, type AppState, type Over } from './useApp'
 
 const SettingsView = lazy(() => import('../settings/SettingsView').then((m) => ({ default: m.SettingsView })))
 
-type Said = { text: string; undo?: number[]; bad?: boolean }
+type Said = { text: string; undo?: () => Promise<unknown>; bad?: boolean }
 
 /** The app of who is signed in: the menu, the page the address says, and what opens over it. */
 export function Shell({
@@ -77,12 +78,16 @@ export function Shell({
       fields: own?.fields ?? [],
       choices,
       personOf: (id) => byId.get(id),
-      act: async (work, text) => {
+      act: async (work, text, back) => {
         try {
           const done = await work
           changed()
           const { change, changes } = (done ?? {}) as { change?: number; changes?: number[] }
-          setSaid(text ? { text, undo: changes ?? (change ? [change] : undefined) } : null)
+          const list = changes ?? (change ? [change] : [])
+          const undo = async () => {
+            for (const c of [...list].reverse()) await api.undo(c)
+          }
+          setSaid(text ? { text, undo: back ?? (list.length ? undo : undefined) } : null)
           return done
         } catch (e) {
           fail(e)
@@ -113,10 +118,10 @@ export function Shell({
     return () => document.removeEventListener('visibilitychange', on)
   }, [])
 
-  async function undo(list: number[]) {
+  async function undo(back: () => Promise<unknown>) {
     setSaid(null)
     try {
-      for (const c of [...list].reverse()) await api.undo(c)
+      await back()
       setSaid({ text: words.undone })
     } catch (e) {
       fail(e)
@@ -126,7 +131,7 @@ export function Shell({
 
   // A page begins at its top.
   const column = useRef<HTMLDivElement>(null)
-  const at = `${route.page} ${route.person ?? ''}`
+  const at = `${route.page} ${route.person ?? ''} ${route.person ? (route.section ?? '') : ''}`
   useEffect(() => {
     column.current?.scrollTo?.({ top: 0 })
     if (typeof matchMedia === 'function' && !matchMedia('(min-width: 64rem)').matches) window.scrollTo?.({ top: 0 })
@@ -167,6 +172,7 @@ export function Shell({
       case 'today':
         return <TodayPage onMenu={menu} />
       case 'people':
+        if (route.person && route.section === 'talk') return <TalkPage key={route.person} id={route.person} />
         return route.person ? (
           <PersonPage key={route.person} id={route.person} />
         ) : (
@@ -179,7 +185,7 @@ export function Shell({
       case 'places':
         return <PlacesPage onMenu={menu} />
       case 'promises':
-        return <PromisesPage onMenu={menu} />
+        return <PromisesPage query={route.query} onMenu={menu} />
       case 'search':
         return <SearchPage query={route.query} onMenu={menu} />
       case 'tidy':
@@ -263,7 +269,7 @@ export function Shell({
           words={words}
           said={said}
           high={!settings}
-          onUndo={(list) => void undo(list)}
+          onUndo={(back) => void undo(back)}
           onClose={() => setSaid(null)}
         />
       </div>
@@ -348,7 +354,7 @@ function Toast({
   words: Words
   said: Said | null
   high: boolean
-  onUndo: (list: number[]) => void
+  onUndo: (back: () => Promise<unknown>) => void
   onClose: () => void
 }) {
   // Over a dialog too, which is above everything else of the page: a popover is above both.

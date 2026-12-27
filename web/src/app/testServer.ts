@@ -33,6 +33,7 @@ export const choices: Choices = {
   before: 14,
   timezone: 'Europe/Rome',
   digest: '08:30',
+  ahead: 0,
   language: 'en',
   sort: 'name',
   kinds: [],
@@ -51,6 +52,7 @@ export const day: Today = {
   promises: [],
   appointments: [],
   suggested: [],
+  matters: [],
 }
 
 const answers: Record<string, unknown> = {
@@ -73,6 +75,9 @@ const answers: Record<string, unknown> = {
   calendars: { calendars: [] },
   books: { books: [] },
   notes: { notes: [] },
+  matters: { people: [] },
+  tasks: { tasks: [] },
+  ties: { ties: [] },
   moments: { moments: [] },
   history: { history: [] },
 }

@@ -43,6 +43,9 @@ func TestPeople(t *testing.T) {
 	}
 
 	tie := b.add("/api/v1/people/"+marta+"/ties", map[string]any{"person": num(tom), "kind": "parent"})
+	if knots := b.must(200, "GET", "/api/v1/ties", nil); count(at(knots, "ties")) != 1 {
+		t.Errorf("who is something to whom: %v", knots)
+	}
 	if at(b.must(200, "GET", "/api/v1/people/"+tom, nil), "person", "ties", 0, "kind") != "child" {
 		t.Error("the other side of a tie")
 	}

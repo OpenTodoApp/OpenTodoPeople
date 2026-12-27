@@ -10,11 +10,14 @@ export function MomentDialog({
   moment,
   people = [],
   kind,
+  text: start,
   onClose,
 }: {
   moment?: Moment
   people?: Who[]
   kind?: string
+  /** What to begin with. */
+  text?: string
   onClose: () => void
 }) {
   const { words, today, choices, act } = useApp()
@@ -81,7 +84,7 @@ export function MomentDialog({
             name="text"
             rows={3}
             maxLength={10000}
-            defaultValue={moment?.text}
+            defaultValue={moment?.text ?? start}
             placeholder={words.moment.textHint}
             className="ui-input resize-y [field-sizing:content] max-h-72 min-h-20"
           />

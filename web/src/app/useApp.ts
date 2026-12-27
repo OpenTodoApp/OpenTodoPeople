@@ -24,8 +24,8 @@ export type AppState = {
   choices?: Choices
   personOf: (id: number) => Person | undefined
   /** Waits for a change, reads the screens again and says what was done, with a way to undo it. What was refused is
-   * said too, and answers undefined. */
-  act: <T>(work: Promise<T>, said?: string) => Promise<T | undefined>
+   * said too, and answers undefined. What is not of the history here says itself how to go back. */
+  act: <T>(work: Promise<T>, said?: string, back?: () => Promise<unknown>) => Promise<T | undefined>
   note: (text: string) => void
   fail: (e: unknown) => void
   open: (over: Over) => void

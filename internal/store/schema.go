@@ -246,4 +246,22 @@ var migrations = []string{
 	   PRIMARY KEY (month, model)
 	 ) STRICT, WITHOUT ROWID;
 	 CREATE TABLE distinct_people (a INTEGER NOT NULL, b INTEGER NOT NULL, PRIMARY KEY (a, b)) STRICT, WITHOUT ROWID; -- not duplicates, the person said`,
+	`CREATE TABLE tasks ( -- open in the owner's OpenTodo, copied for a while; whom each is about is worked out when read
+	   id TEXT PRIMARY KEY,
+	   title TEXT NOT NULL,
+	   kind TEXT NOT NULL CHECK (kind IN ('waiting', 'talk', 'do')),
+	   day TEXT NOT NULL DEFAULT '',
+	   url TEXT NOT NULL DEFAULT '',
+	   labels TEXT NOT NULL DEFAULT '[]',
+	   done INTEGER NOT NULL DEFAULT 0
+	 ) STRICT;
+	 CREATE TABLE task_links ( -- the owner's word on whom a task is about
+	   id INTEGER PRIMARY KEY AUTOINCREMENT,
+	   person_id INTEGER NOT NULL REFERENCES people(id),
+	   task_id TEXT NOT NULL,
+	   about INTEGER NOT NULL, -- 0: not about them, though it names them
+	   UNIQUE (person_id, task_id)
+	 ) STRICT;
+	 ALTER TABLE books ADD COLUMN choose INTEGER NOT NULL DEFAULT 0; -- only the cards the owner chose are read
+	 ALTER TABLE books ADD COLUMN chosen TEXT NOT NULL DEFAULT '[]'; -- their addresses`,
 }

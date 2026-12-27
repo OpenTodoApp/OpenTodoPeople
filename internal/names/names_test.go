@@ -33,3 +33,12 @@ func TestFind(t *testing.T) {
 		t.Errorf("%+v", m)
 	}
 }
+
+func TestNamed(t *testing.T) {
+	k := New([]Person{{ID: 1, Name: "Marta Ferri", Nicknames: "Mart"}, {ID: 2, Name: "Tom Okafor"}, {ID: 3, Name: "Tom Baker"}})
+	for label, want := range map[string]int64{"@marta": 1, "marta_ferri": 1, "MART": 1, "Marta home": 0, "tom": 0, "tom baker": 3, "": 0, "waiting": 0} {
+		if got, _ := k.Named(label); got != want {
+			t.Errorf("%q is %d, want %d", label, got, want)
+		}
+	}
+}

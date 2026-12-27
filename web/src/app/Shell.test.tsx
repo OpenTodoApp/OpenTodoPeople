@@ -31,6 +31,8 @@ beforeEach(() => {
         moments: [],
         months: {},
         appointments: [],
+        tasks: [],
+        maybe: [],
       })
     return json({ change: 41 })
   })

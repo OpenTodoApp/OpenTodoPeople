@@ -46,12 +46,18 @@ circle SHALL leave its people.
 ### Requirement: Ties are on both pages
 
 A tie SHALL say who someone is to someone else, in a word each way, and SHALL show on both pages. Those who introduced
-someone SHALL be a tie too.
+someone SHALL be a tie too. Ties that follow from others, such as a sister's mother, SHALL be proposed with why, and written
+only when the owner adds them.
 
 #### Scenario: Parent and child
 
 - **WHEN** Anna is written as Luca's mother
 - **THEN** Luca is on Anna's page as her child
+
+#### Scenario: A tie that follows
+
+- **WHEN** Luca is Anna's child and Sara is Luca's sister
+- **THEN** Anna's page proposes Sara as her child, through Luca
 
 ### Requirement: The archive and those who died
 
@@ -83,7 +89,7 @@ picture SHALL be refused.
 
 Orbit SHALL draw everyone with a rhythm around the owner: the ring by the rhythm, the distance from it by the time
 since they last spoke, always at the same angle. Beside it a list SHALL say the same, for keyboards and screen
-readers. Places SHALL group people by where they live, with their local time.
+readers. A line SHALL join two on it who are tied, clearer when one of them is near, and named in words. Places SHALL group people by where they live, with their local time.
 
 #### Scenario: A year without a word
 

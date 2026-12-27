@@ -6,7 +6,7 @@
 const SHELL = 'otpe-shell-1'
 const DATA = 'otpe-data-1'
 const OFF = '/offline/off' // in SHELL while the owner keeps nothing here (web/src/offline/copy.ts)
-const READS = /^\/api\/v1\/(status|today|people|moments|notes|dates|circles|fields|choices)(\/|$)/
+const READS = /^\/api\/v1\/(status|today|people|moments|notes|dates|circles|fields|choices|matters|ties)(\/|$)/
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(SHELL).then((c) => c.addAll(['/', '/appearance.js', '/manifest.json', '/icon.svg'])))
@@ -42,7 +42,7 @@ self.addEventListener('fetch', (e) => {
   else if (!url.pathname.startsWith('/api/') && url.pathname !== '/mcp') e.respondWith(networkFirst(req, SHELL))
 })
 
-// The one notification of a day, from a server that this browser was allowed by (OpenSpec: notifications). What comes is
+// The notification of a day, or of an appointment, from a server that this browser was allowed by (OpenSpec: notifications). What comes is
 // encrypted by that server for this browser. Browsers ask that every message is shown, so this one always is, and today's
 // takes the place of yesterday's.
 self.addEventListener('push', (e) => {
@@ -52,13 +52,14 @@ self.addEventListener('push', (e) => {
   } catch {
     // Shown as a test: better than the browser's own "updated in the background".
   }
-  e.waitUntil(m.title ? show(m.title, m.body, 'day') : tried())
+  e.waitUntil(m.title ? show(m.title, m.body, m.path ?? 'day', m.path) : tried())
 })
 
-const show = (title, body, tag) =>
+const show = (title, body, tag, path) =>
   self.registration.showNotification(title, {
     body,
     tag,
+    data: path,
     renotify: !!tag,
     icon: '/icon-192.png',
     badge: '/badge-96.png',
@@ -74,13 +75,14 @@ async function tried() {
   for (const w of await self.clients.matchAll({ type: 'window', includeUncontrolled: true })) w.postMessage('tried')
 }
 
-// Touched, it opens the day: in the window already open, or in a new one.
+// Touched, it opens the day, or the page it is about: in the window already open, or in a new one.
 self.addEventListener('notificationclick', (e) => {
   e.notification.close()
+  const path = /^\/people\/\d+\/talk$/.test(e.notification.data) ? e.notification.data : '/'
   e.waitUntil(
     self.clients.matchAll({ type: 'window' }).then((open) => {
-      if (!open.length) return self.clients.openWindow('/')
-      open[0].postMessage('today')
+      if (!open.length) return self.clients.openWindow(path)
+      open[0].postMessage({ go: path })
       return open[0].focus()
     }),
   )

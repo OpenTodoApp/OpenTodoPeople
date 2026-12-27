@@ -22,12 +22,14 @@ The connection is `https://<their server>/mcp` over Streamable HTTP with `Author
 | Writing down one thing exactly | `add_moment`, `add_note` (`kind`: `remember`, `next`, `promise` or `gift`), `add_date` |
 | What happened, with whom, when | `list_moments` (`person`, `from`, `to`), `get_moment` |
 | What they promised, or were promised | `list_notes` with `kind: "promise"` and `who`; `change_note` with `done: true` when it is done |
+| "What am I waiting on from Tom?", "What do I need to talk to her about?", before a call or a meeting | `open_matters` with `person`; without it, everyone with something open |
+| Tasks in their OpenTodo about someone | `find_tasks` (`person`, `q`); `finish_task` ticks one there; `link_task` says whom one is about, or with `about: false` that it is not |
 | Birthdays coming up | `upcoming_dates` |
 | "What do I say when I see her?" | `get_person` and answer yourself; `prepare_for` has their own AI do it |
 | A message to someone | write it yourself from `get_person`, or `draft_message` with their AI. The user sends it, never you |
 | Something to send someone | `reading_for`: what they kept in OpenTodo Read about that person's interests |
 | Adding or correcting someone | `add_person`, `change_person`; `change_many` for a circle, starring or archiving several |
-| How people are tied to each other | `add_tie`, `remove_tie` |
+| How people are tied to each other | `list_ties` for who knows whom, `add_tie`, `remove_tie` |
 | Circles and how often to be in touch with each | `list_circles`, `add_circle`, `change_circle`, `remove_circle` |
 | Their own fields, such as "Eats" | `list_fields`, `add_field`, `change_field`, `remove_field` |
 | The same person twice | `list_duplicates`, then `merge_people` or `keep_apart` for each, after their yes |

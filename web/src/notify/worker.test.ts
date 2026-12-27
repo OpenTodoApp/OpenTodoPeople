@@ -67,7 +67,7 @@ it('opens the day, in the window already open if there is one', async () => {
   const page = { postMessage: vi.fn(), focus: vi.fn(async () => undefined) }
   const open = worker([page])
   await open.say('notificationclick', { notification })
-  expect(page.postMessage).toHaveBeenCalledWith('today')
+  expect(page.postMessage).toHaveBeenCalledWith({ go: '/' })
   expect(page.focus).toHaveBeenCalled()
   expect(open.opened).toEqual([])
 })

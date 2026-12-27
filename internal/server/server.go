@@ -159,6 +159,7 @@ func New(c Config) *Server {
 	s.feedRoutes()
 	s.davRoutes()
 	s.linkRoutes()
+	s.matterRoutes()
 	s.opentodoRoutes()
 	s.readingRoutes()
 	s.aiRoutes()

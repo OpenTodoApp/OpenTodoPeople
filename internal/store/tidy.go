@@ -231,6 +231,7 @@ func (c *Change) mergeParts(into, from int64) error {
 		"field_values":  "field_id NOT IN (SELECT field_id FROM field_values WHERE person_id = ?1)",
 		"moment_people": "moment_id NOT IN (SELECT moment_id FROM moment_people WHERE person_id = ?1)",
 		"notes":         "?1 = ?1",
+		"task_links":    "task_id NOT IN (SELECT task_id FROM task_links WHERE person_id = ?1)",
 		"dates": `NOT EXISTS (SELECT 1 FROM dates o WHERE o.person_id = ?1 AND o.kind = dates.kind AND
 			(o.kind = 'birthday' OR o.month = dates.month AND o.day = dates.day))`,
 	} {

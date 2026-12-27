@@ -184,6 +184,25 @@ func (c *Client) Complete(ctx context.Context, id string, at time.Time) error {
 	return c.Change(ctx, id, Task{CompletedAt: &ms})
 }
 
+// Reopen opens a completed task again.
+func (c *Client) Reopen(ctx context.Context, id string) error {
+	return c.do(ctx, http.MethodPatch, "/api/v1/tasks/"+url.PathEscape(id), map[string]any{"completed_at": nil}, nil)
+}
+
+// Open lists the open tasks. An OpenTodo that cannot filter, because it is encrypted or older, gives them all.
+func (c *Client) Open(ctx context.Context) ([]Task, error) {
+	var out struct {
+		Tasks []Task `json:"tasks"`
+	}
+	err := c.do(ctx, http.MethodPost, "/api/v1/tasks/query", map[string]string{"query": "no date | !no date"}, &out)
+	if err == nil || errors.Is(err, ErrToken) || errors.Is(err, outbound.ErrRefused) {
+		return out.Tasks, err
+	}
+	out.Tasks = nil
+	err = c.do(ctx, http.MethodGet, "/api/v1/tasks", nil, &out)
+	return out.Tasks, err
+}
+
 // CompletedSince lists the tasks completed at or after since.
 func (c *Client) CompletedSince(ctx context.Context, since time.Time) ([]Task, error) {
 	var out struct {

@@ -38,7 +38,7 @@ on the page of Today.
 
 ### Requirement: The rest of the day
 
-Today SHALL show appointments of the day with people the owner knows, the dates coming up, the owner's promises whose
+Today SHALL show appointments of the day with people the owner knows, and under each what is open with them, the dates coming up, the owner's promises whose
 day is near, and appointments that ended and wait for a yes. A part with nothing SHALL not show. Then it SHALL say
 that this is all.
 
@@ -46,6 +46,11 @@ that this is all.
 
 - **WHEN** there is nothing to say
 - **THEN** the page says so in one line, and proposes nothing else
+
+#### Scenario: Someone the owner waits for
+
+- **WHEN** there is an appointment with Yusuf today, and a task waits for him
+- **THEN** the task is under the appointment, and touching it opens the page to talk with him
 
 ### Requirement: No judgement
 

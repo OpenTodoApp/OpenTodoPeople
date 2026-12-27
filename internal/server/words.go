@@ -98,6 +98,32 @@ func digestOf(language string, t *store.Today) (title, body string) {
 	return title, strings.TrimSpace(strings.Join(lines[:min(3, len(lines))], "\n"))
 }
 
+// meetingOf is the notification before an appointment: the first things open with those in it.
+func meetingOf(language string, a store.Appointment, open []store.Matters) (title, body string) {
+	var lines []string
+	add := func(en, it string, list []store.Matter) {
+		if language == "it" {
+			en = it
+		}
+		for _, m := range list {
+			if m.Note != nil {
+				lines = append(lines, en+m.Note.Text)
+			} else if !m.Task.Done {
+				lines = append(lines, en+m.Task.Title)
+			}
+		}
+	}
+	for _, m := range open {
+		add("Talk about: ", "Parlare di: ", m.Talk)
+		add("You wait for: ", "Aspetti: ", m.Waiting)
+		add("On you: ", "Tocca a te: ", m.Mine)
+	}
+	for i := range lines {
+		lines[i] = shorten(lines[i], 100)
+	}
+	return a.Time + " " + shorten(a.Title, 100), strings.Join(lines[:min(3, len(lines))], "\n")
+}
+
 // shorten cuts a text to at most n characters, at a word when it can.
 func shorten(s string, n int) string {
 	r := []rune(strings.TrimSpace(s))

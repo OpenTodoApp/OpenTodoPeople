@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"time"
 )
 
@@ -74,22 +75,28 @@ type Book struct {
 	Checked time.Time         `json:"checked,omitzero"`
 	Problem string            `json:"problem,omitempty"`
 	Cards   map[string]string `json:"-"` // each card's address and the version read
+	// Choose says that only the cards the owner chose are read: Chosen, by their address.
+	Choose bool     `json:"choose"`
+	Chosen []string `json:"-"`
+	// Count is how many were chosen.
+	Count int `json:"chosen"`
 }
 
 // Books lists them.
 func (s *Store) Books(ctx context.Context) ([]Book, error) {
 	all := []Book{}
-	return all, each(ctx, s.rd, "SELECT id, name, url, login, checked_at, problem, cards FROM books ORDER BY rowid", nil, func(scan func(...any) error) error {
+	return all, each(ctx, s.rd, "SELECT id, name, url, login, checked_at, problem, cards, choose, chosen FROM books ORDER BY rowid", nil, func(scan func(...any) error) error {
 		var b Book
 		var at int64
-		var cards string
-		if err := scan(&b.ID, &b.Name, &b.URL, &b.Login, &at, &b.Problem, &cards); err != nil {
+		var cards, chosen string
+		if err := scan(&b.ID, &b.Name, &b.URL, &b.Login, &at, &b.Problem, &cards, &b.Choose, &chosen); err != nil {
 			return err
 		}
 		b.Checked = when(at)
-		if err := json.Unmarshal([]byte(cards), &b.Cards); err != nil {
+		if err := errors.Join(json.Unmarshal([]byte(cards), &b.Cards), json.Unmarshal([]byte(chosen), &b.Chosen)); err != nil {
 			return err
 		}
+		b.Count = len(b.Chosen)
 		all = append(all, b)
 		return nil
 	})
@@ -101,7 +108,7 @@ func (s *Store) AddBook(ctx context.Context, b Book, password string) (string, e
 	if err := s.SetLinkSecret("book/"+id, password); err != nil {
 		return "", err
 	}
-	_, err := s.db.ExecContext(ctx, "INSERT INTO books (id, name, url, login) VALUES (?, ?, ?, ?)", id, clip(b.Name, maxLine), b.URL, b.Login)
+	_, err := s.db.ExecContext(ctx, "INSERT INTO books (id, name, url, login, choose) VALUES (?, ?, ?, ?, ?)", id, clip(b.Name, maxLine), b.URL, b.Login, b.Choose)
 	return id, err
 }
 
@@ -117,6 +124,15 @@ func (s *Store) BookChecked(ctx context.Context, id string, cards map[string]str
 	}
 	_, err = s.db.ExecContext(ctx, "UPDATE books SET checked_at = ?, problem = ?, cards = ? WHERE id = ?", now.Unix(), clip(problem, maxLine), string(raw), id)
 	return err
+}
+
+// ChooseCards says which cards of an address book are read: all of them, or those at the addresses given.
+func (s *Store) ChooseCards(ctx context.Context, id string, all bool, cards []string) error {
+	raw, err := json.Marshal(orEmpty(cards))
+	if err != nil {
+		return err
+	}
+	return one(s.db.ExecContext(ctx, "UPDATE books SET choose = ?, chosen = ? WHERE id = ?", !all, string(raw), id))
 }
 
 // RemoveBook forgets one. The people read from it stay.

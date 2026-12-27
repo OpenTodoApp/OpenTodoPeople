@@ -154,6 +154,42 @@ func TestAddressBooks(t *testing.T) {
 	}
 }
 
+// The owner chooses who comes from an address book; nobody comes before (OpenSpec: address-book).
+func TestChooseWhoComes(t *testing.T) {
+	theirs, tb := owned(t)
+	for _, n := range []string{"Marta Ferri", "The Plumber", "Tom Okafor"} {
+		tb.add("/api/v1/people", map[string]any{"name": n, "ways": []map[string]string{{"kind": "phone", "value": "+39 333"}}})
+	}
+	secret := tb.must(201, "POST", "/api/v1/tokens", map[string]any{"name": "phone", "app": true})["secret"].(string)
+	srv := httptest.NewServer(theirs)
+	defer srv.Close()
+
+	_, b := owned(t)
+	b.add("/api/v1/people", map[string]any{"name": "Tom Okafor"})
+	got := b.must(200, "POST", "/api/v1/books", map[string]any{"url": srv.URL, "login": "a", "password": secret, "choose": true})
+	path := "/api/v1/books/" + at(got, "books", 0, "id").(string) + "/cards"
+	here := func() int { return count(b.must(200, "GET", "/api/v1/people", nil)["people"]) }
+	if here() != 1 || at(got, "books", 0, "choose") != true {
+		t.Fatalf("before choosing: %v", got)
+	}
+	cards := b.must(200, "GET", path, nil)["cards"]
+	if count(cards) != 3 || at(cards, 0, "name") != "Marta Ferri" || at(cards, 0, "chosen") != false || at(cards, 0, "detail") != "+39 333" || at(cards, 2, "here") != true {
+		t.Fatalf("to choose from: %v", cards)
+	}
+	got = b.must(200, "PUT", path, map[string]any{"cards": []any{at(cards, 0, "id")}})
+	b.must(204, "POST", "/api/v1/links/read", nil)
+	if here() != 2 || jsonNumber(at(got, "books", 0, "chosen")) != "1" {
+		t.Fatalf("chosen one: %v", got)
+	}
+	b.must(200, "PUT", path, map[string]any{"all": true})
+	if here() != 3 {
+		t.Errorf("everyone: %d", here())
+	}
+	b.must(404, "GET", "/api/v1/books/nosuch/cards", nil)
+	b.must(404, "PUT", "/api/v1/books/nosuch/cards", map[string]any{"all": true})
+	(&browser{t: t, s: theirs}).must(401, "GET", path, nil)
+}
+
 // A phone's contacts app writes, changes and removes a card, and the owner's own notes survive it (OpenSpec: address-book).
 func TestContactsOnAPhone(t *testing.T) {
 	s, b := owned(t)
@@ -248,7 +284,15 @@ func newOpenTodo(t *testing.T) *fakeOpenTodo {
 		case r.URL.Path == "/api/v1/projects":
 			answer(map[string]any{"projects": []any{map[string]any{"id": "p1", "name": "People"}}})
 		case r.URL.Path == "/api/v1/labels":
-			answer(map[string]any{"labels": []any{}})
+			answer(map[string]any{"labels": []any{map[string]any{"id": "l1", "name": "Waiting"}, map[string]any{"id": "l2", "name": "agenda"}, map[string]any{"id": "l3", "name": "marta"}, map[string]any{"id": "l4", "name": "Xavier"}}})
+		case r.URL.Path == "/api/v1/tasks/query":
+			list := []any{}
+			for _, task := range f.tasks {
+				if task["completed_at"] == nil {
+					list = append(list, task)
+				}
+			}
+			answer(map[string]any{"tasks": list, "warnings": []any{}})
 		case r.URL.Path == "/api/v1/calendar-feeds/events":
 			answer(map[string]any{"events": []any{map[string]any{"id": "e1", "uid": "e1", "summary": "Lunch with Marta", "start": map[string]any{"date": "2026-12-19", "time": "12:30", "tz": "Europe/Rome"}}}})
 		case r.URL.Path == "/api/v1/tasks" && r.Method == "POST":
@@ -345,6 +389,87 @@ func TestOpenTodo(t *testing.T) {
 	b.must(204, "DELETE", "/api/v1/opentodo", nil)
 	if got := b.must(200, "GET", "/api/v1/opentodo", nil); got["linked"] != false {
 		t.Errorf("unlinked: %v", got)
+	}
+}
+
+// Open tasks about someone, by a label or their name, are beside them without an account there (OpenSpec: matters).
+func TestMatters(t *testing.T) {
+	s, b := owned(t)
+	f := newOpenTodo(t)
+	marta := b.add("/api/v1/people", map[string]any{"name": "Marta Ferri"})
+	tom := b.add("/api/v1/people", map[string]any{"name": "Tom Okafor"})
+	b.add("/api/v1/people", map[string]any{"name": "Xavier", "private": true})
+	b.add("/api/v1/people/"+marta+"/notes", map[string]any{"kind": "promise", "who": "them", "text": "A mug"})
+	b.add("/api/v1/people/"+marta+"/notes", map[string]any{"kind": "next", "text": "The kiln"})
+	b.add("/api/v1/people/"+marta+"/notes", map[string]any{"kind": "promise", "text": "The book"})
+	for id, task := range map[string]map[string]any{
+		"w": {"title": "The address of the studio", "labels": []string{"l1", "l3"}, "due": map[string]any{"date": "2026-12-30"}},
+		"k": {"title": "Trains in July", "labels": []string{"l2", "l3"}},
+		"d": {"title": "Photos for Marta and Tom"},
+		"x": {"title": "Something for Tom", "labels": []string{"l4"}},
+		"o": {"title": "Water the plants"},
+	} {
+		task["id"] = id
+		f.tasks[id] = task
+	}
+	b.must(200, "PUT", "/api/v1/opentodo", map[string]any{"url": f.URL, "token": "good"})
+	b.must(200, "POST", "/api/v1/opentodo/sync", nil)
+
+	open := func(who string) any { return at(b.must(200, "GET", "/api/v1/matters?person="+who, nil), "people", 0) }
+	m := open(marta)
+	if count(at(m, "waiting")) != 2 || at(m, "waiting", 0, "task", "title") != "The address of the studio" || at(m, "waiting", 0, "task", "day") != "2026-12-30" ||
+		count(at(m, "talk")) != 2 || count(at(m, "mine")) != 2 { // the task made of the promise is not there twice
+		t.Fatalf("open with Marta: %v", m)
+	}
+	if got := at(m, "waiting", 0, "task", "url"); got != f.URL+"/task/w" {
+		t.Errorf("its address: %v", got)
+	}
+	if n := count(at(open(tom), "mine")); n != 2 {
+		t.Errorf("open with Tom: %d", n)
+	}
+	if all := b.must(200, "GET", "/api/v1/matters", nil)["people"]; count(all) != 3 {
+		t.Errorf("with everyone: %v", all)
+	}
+	b.must(404, "GET", "/api/v1/matters?person=999", nil)
+	b.must(404, "GET", "/api/v1/tasks?person=x", nil)
+
+	// A token sees no task that names someone private.
+	secret := b.must(201, "POST", "/api/v1/tokens", map[string]any{"name": "a script"})["secret"].(string)
+	script := (&browser{t: t, s: s})
+	script.token = secret
+	if got := jsonText(script.must(200, "GET", "/api/v1/tasks", nil)); strings.Contains(got, "Something for Tom") || !strings.Contains(got, "Photos") {
+		t.Errorf("a token sees: %s", got)
+	}
+	script.must(404, "POST", "/api/v1/tasks/x/done", map[string]any{})
+
+	// The owner's word counts more than the name, and can be undone.
+	change := b.must(200, "POST", "/api/v1/people/"+tom+"/tasks", map[string]any{"task": "d", "about": false})["change"]
+	b.must(200, "POST", "/api/v1/people/"+tom+"/tasks", map[string]any{"task": "o"})
+	b.must(404, "POST", "/api/v1/people/"+tom+"/tasks", map[string]any{"task": "nosuch"})
+	if got := jsonText(open(tom)); strings.Contains(got, "Photos") || !strings.Contains(got, "Water") {
+		t.Errorf("as the owner said: %s", got)
+	}
+	b.must(200, "POST", "/api/v1/history/"+jsonNumber(change)+"/undo", nil)
+	if got := jsonText(open(tom)); !strings.Contains(got, "Photos") {
+		t.Errorf("undone: %s", got)
+	}
+
+	// Ticked here is done there at once, and open again.
+	b.must(200, "POST", "/api/v1/tasks/w/done", map[string]any{"done": true})
+	if f.tasks["w"]["completed_at"] == nil {
+		t.Error("not completed there")
+	}
+	if got := jsonText(b.must(200, "GET", "/api/v1/tasks", nil)); strings.Contains(got, "address of the studio") {
+		t.Errorf("still open: %s", got)
+	}
+	b.must(200, "POST", "/api/v1/tasks/w/done", map[string]any{"done": false})
+	if f.tasks["w"]["completed_at"] != nil {
+		t.Error("not open again there")
+	}
+
+	b.must(204, "DELETE", "/api/v1/opentodo", nil)
+	if n := count(b.must(200, "GET", "/api/v1/tasks", nil)["tasks"]); n != 0 {
+		t.Errorf("unlinked, %d tasks stay", n)
 	}
 }
 

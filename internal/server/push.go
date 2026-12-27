@@ -1,6 +1,7 @@
 package server
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -118,6 +119,9 @@ func (s *Server) testDevice(w http.ResponseWriter, r *http.Request, v *visitor) 
 type pushed struct {
 	Title string `json:"title,omitempty"`
 	Body  string `json:"body,omitempty"`
+	Path  string `json:"path,omitempty"` // the page it opens; Today without one
+	// until is how long a device that is off may still get it; 0 is pushKept.
+	until time.Duration
 }
 
 // push sends one device a message and says whether its push service took it. A device its service no longer knows is
@@ -131,7 +135,7 @@ func (s *Server) push(ctx context.Context, d *store.Device, m pushed, topic stri
 	if err != nil {
 		return false, err
 	}
-	msg, err := key.Write(&push.Browser{Endpoint: d.Endpoint, P256DH: d.P256DH, Auth: d.Auth}, body, topic, pushKept, now)
+	msg, err := key.Write(&push.Browser{Endpoint: d.Endpoint, P256DH: d.P256DH, Auth: d.Auth}, body, topic, cmp.Or(m.until, pushKept), now)
 	if err != nil {
 		return false, err
 	}

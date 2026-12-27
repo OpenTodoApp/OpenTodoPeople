@@ -50,7 +50,7 @@ var (
 )
 
 // journaled are the tables a Change writes, in the order their rows can be deleted.
-var journaled = []string{"ways", "circle_people", "field_values", "ties", "dates", "moment_people", "notes", "moments", "circles", "fields", "people"}
+var journaled = []string{"ways", "circle_people", "field_values", "ties", "dates", "task_links", "moment_people", "notes", "moments", "circles", "fields", "people"}
 
 type image map[string]any
 

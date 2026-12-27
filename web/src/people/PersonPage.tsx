@@ -1,5 +1,5 @@
 import { useRef, useState, type ReactNode } from 'react'
-import { api, Refusal, type Dossier, type ImportantDate, type Note, type NoteKind, type PersonView } from '../api'
+import { api, OPEN, Refusal, type Dossier, type ImportantDate, type Note, type NoteKind, type PersonView } from '../api'
 import { between, dateOf, lang, near, rhythm, shortDay, timeThere, yearDay } from '../app/day'
 import { useLoad } from '../app/data'
 import { Page, Part } from '../app/Page'
@@ -11,6 +11,7 @@ import { Avatar } from './Avatar'
 import { Capture } from './Capture'
 import { DateDialog } from './DateDialog'
 import { out, reach, talk, tieName, wayIcon, wayName } from './kinds'
+import { OpenPart, TaskDialog } from './Matters'
 import { MomentDialog } from './MomentDialog'
 import { MomentRow } from './MomentRow'
 import { NoteDialog, NoteRow } from './NoteRow'
@@ -28,7 +29,8 @@ type Open =
   | 'brief'
   | 'draft'
   | 'rest'
-  | { note: NoteKind }
+  | 'task'
+  | { note: NoteKind; who?: Note['who'] }
   | { date?: ImportantDate }
 
 /** Someone: who they are and when they were last in touch, then what there is of them in the order the owner chose. */
@@ -127,9 +129,14 @@ function Shown({ view }: { view: PersonView }) {
               </div>
             </div>
             <div className="flex flex-wrap items-center gap-2 max-lg:w-full max-lg:justify-center">
-              <Button variant="primary" onClick={() => setOpen('moment')}>
-                <Icon name="plus" size="xs" /> {words.moment.add}
-              </Button>
+              <span className="flex gap-2 max-lg:w-full max-lg:justify-center">
+                <Button variant="primary" onClick={() => setOpen('moment')}>
+                  <Icon name="plus" size="xs" /> {words.moment.add}
+                </Button>
+                <Button onClick={() => go(`/people/${p.id}/talk`)}>
+                  <Icon name="messages-square" size="xs" /> {words.matters.talk}
+                </Button>
+              </span>
               <Button
                 className="ui-btn--icon"
                 aria-label={words.person.star}
@@ -151,6 +158,7 @@ function Shown({ view }: { view: PersonView }) {
                         null,
                       ]
                     : []),
+                  { label: words.matters.link, icon: 'check', run: () => setOpen('task') },
                   { label: words.person.pause, icon: 'clock', run: () => setOpen('rest') },
                   { label: words.person.addTie, icon: 'users', run: () => setOpen('tie') },
                   { label: words.person.merge, icon: 'merge', run: () => setOpen('merge') },
@@ -236,12 +244,13 @@ function Shown({ view }: { view: PersonView }) {
       {open === 'edit' && <PersonDialog person={p} onClose={close} />}
       {open === 'moment' && <MomentDialog people={[p]} onClose={close} />}
       {open === 'tie' && <TieDialog person={p} onClose={close} />}
+      {open === 'task' && <TaskDialog person={p} onClose={close} />}
       {open === 'merge' && <MergeDialog person={p} onClose={close} />}
       {open === 'rest' && <RestDialog person={p} onClose={close} />}
       {open === 'erase' && <EraseDialog person={p} onClose={close} />}
       {(open === 'brief' || open === 'draft') && <Written kind={open} person={p} onClose={close} />}
       {open && typeof open === 'object' && 'note' in open && (
-        <NoteDialog person={p.id} kind={open.note} onClose={close} />
+        <NoteDialog person={p.id} kind={open.note} start={{ who: open.who }} onClose={close} />
       )}
       {open && typeof open === 'object' && !('note' in open) && (
         <DateDialog person={p.id} date={open.date} onClose={close} />
@@ -381,11 +390,19 @@ function Section({ name, view, open }: { name: string; view: PersonView; open: (
     const all = p.notes.filter((n) => n.kind === kind)
     return <Notes key={kind} title={title} notes={all} action={add(words.note.add[kind], { note: kind })} />
   }
+  const matters = (kind: (typeof OPEN)[number], label: string, what: Open) => (
+    <OpenPart key={kind} kind={kind} person={p} notes={p.notes} tasks={view.tasks} action={add(label, what)} />
+  )
   switch (name) {
     case 'next':
-      return notes('next', words.sections.next)
+      return matters('talk', words.note.add.next, { note: 'next' })
     case 'promises':
-      return notes('promise', words.sections.promises)
+      return (
+        <>
+          {matters('waiting', words.matters.addWaiting, { note: 'promise', who: 'them' })}
+          {matters('mine', words.note.add.promise, { note: 'promise', who: 'me' })}
+        </>
+      )
     case 'remember':
       return notes('remember', words.sections.remember)
     case 'gifts':
@@ -420,8 +437,12 @@ function Section({ name, view, open }: { name: string; view: PersonView; open: (
       )
     case 'ties':
       return (
-        <Part title={words.sections.ties} action={add(words.person.addTie, 'tie')} plain={!p.ties.length}>
-          {p.ties.length > 0 && (
+        <Part
+          title={words.sections.ties}
+          action={add(words.person.addTie, 'tie')}
+          plain={!p.ties.length && !view.maybe.length}
+        >
+          {p.ties.length + view.maybe.length > 0 && (
             <ul className="divide-y divide-soft">
               {p.ties.map((t) => (
                 <li key={t.id} className="group flex items-center gap-1 pe-2 hover:bg-hover">
@@ -444,6 +465,24 @@ function Section({ name, view, open }: { name: string; view: PersonView; open: (
                     onClick={() => void act(api.removeTie(t.id), words.person.untied)}
                   >
                     <Icon name="x" size="xs" />
+                  </Button>
+                </li>
+              ))}
+              {view.maybe.map((t) => (
+                <li key={`maybe-${t.id}`} className="flex items-center gap-3 py-2 ps-4 pe-2">
+                  <Avatar of={t} size="sm" className="opacity-70" />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-body text-default">{t.name}</span>
+                    <span className="block text-meta text-muted">
+                      {words.person.maybe(tieName(t.kind, words), t.through)}
+                    </span>
+                  </span>
+                  <Button
+                    size="sm"
+                    aria-label={`${words.add}: ${t.name}`}
+                    onClick={() => void act(api.addTie(p.id, t.id, t.kind), words.saved)}
+                  >
+                    {words.add}
                   </Button>
                 </li>
               ))}

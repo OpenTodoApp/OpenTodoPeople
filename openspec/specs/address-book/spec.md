@@ -56,3 +56,25 @@ public one unless private ones are allowed.
 
 - **WHEN** someone signed out adds one
 - **THEN** the answer is 401
+
+### Requirement: Choosing who comes across
+
+When an address book is added the owner SHALL say whether everyone comes or only those they choose; choosing SHALL be
+what is proposed. They SHALL choose from its names, find them by words, see who is here already, and change the choice at
+any time. Until they choose, nobody SHALL come. Taking someone out of the choice SHALL not remove them here. Cards that are
+groups SHALL be left out. Tokens and the demo SHALL not choose.
+
+#### Scenario: Four of eight hundred
+
+- **WHEN** the owner chooses four people of an address book of eight hundred
+- **THEN** four are here, and a new card there does not come by itself
+
+#### Scenario: A token
+
+- **WHEN** a token asks to change the choice
+- **THEN** the answer is 403
+
+#### Scenario: Signed out of the choice
+
+- **WHEN** someone signed out asks for its cards
+- **THEN** the answer is 401 `signed_out`

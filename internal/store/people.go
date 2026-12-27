@@ -457,7 +457,7 @@ func (c *Change) removePerson(id int64) error {
 	if err != nil {
 		return err
 	}
-	for _, t := range []string{"ways", "circle_people", "field_values", "dates", "notes", "moment_people"} {
+	for _, t := range []string{"ways", "circle_people", "field_values", "dates", "notes", "task_links", "moment_people"} {
 		if err := c.removeWhere(t, "person_id = ?", id); err != nil {
 			return err
 		}

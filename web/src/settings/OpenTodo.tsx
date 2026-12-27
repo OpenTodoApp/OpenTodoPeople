@@ -10,6 +10,7 @@ import type { PageProps } from './page'
 export function OpenTodo({ words, onNote, onFail }: PageProps) {
   const [view, setView] = useState<OTDView | null>(null)
   const [projects, setProjects] = useState<OTDNamed[]>([])
+  const [labels, setLabels] = useState<OTDNamed[]>([])
   const [busy, setBusy] = useState(false)
   const t = words.set.otd
   useEffect(() => {
@@ -21,7 +22,10 @@ export function OpenTodo({ words, onNote, onFail }: PageProps) {
   useEffect(() => {
     if (linked)
       api.otdProjects().then(
-        (r) => setProjects(r.projects ?? []),
+        (r) => {
+          setProjects(r.projects ?? [])
+          setLabels(r.labels ?? [])
+        },
         () => {},
       ) // the one chosen is shown by its name
   }, [linked])
@@ -72,6 +76,7 @@ export function OpenTodo({ words, onNote, onFail }: PageProps) {
       words={words}
       view={view}
       projects={projects}
+      labels={labels}
       busy={busy}
       onChoose={set}
       onSync={() => void sync()}
@@ -92,6 +97,7 @@ export function OpenTodoView({
   words,
   view,
   projects,
+  labels,
   busy,
   onChoose,
   onSync,
@@ -100,6 +106,7 @@ export function OpenTodoView({
   words: Words
   view: OTDView
   projects: OTDNamed[]
+  labels: OTDNamed[]
   busy: boolean
   onChoose: (c: Partial<OTDChoices>) => void
   onSync: () => void
@@ -107,7 +114,7 @@ export function OpenTodoView({
 }) {
   const t = words.set.otd
   const c = view.choices
-  const turn = (key: 'promises' | 'hellos' | 'dates' | 'calendar' | 'tasks', icon: IconName) => (
+  const turn = (key: 'promises' | 'hellos' | 'dates' | 'calendar' | 'tasks' | 'beside', icon: IconName) => (
     <SettingRow
       icon={icon}
       label={t.does[key][0]}
@@ -123,6 +130,22 @@ export function OpenTodoView({
         />
       }
       inline
+    />
+  )
+  const label = (key: 'waitingLabel' | 'talkLabel', name: string, none: string) => (
+    <SettingRow
+      label={name}
+      htmlFor={`otd-${key}`}
+      control={
+        <Select id={`otd-${key}`} value={c[key]} onChange={(e) => onChoose({ [key]: e.target.value })}>
+          <option value="">{none}</option>
+          {labels.map((l) => (
+            <option key={l.id} value={l.id}>
+              {l.name}
+            </option>
+          ))}
+        </Select>
+      }
     />
   )
   const known = projects.some((p) => p.id === c.project)
@@ -194,6 +217,9 @@ export function OpenTodoView({
         />
       </SettingsSection>
       <SettingsSection title={t.here} description={t.hereLine}>
+        {turn('beside', 'users-round')}
+        {c.beside && label('waitingLabel', t.waiting, t.byName)}
+        {c.beside && label('talkLabel', t.talk, t.talkByName)}
         {turn('calendar', 'calendar')}
         {turn('tasks', 'check')}
       </SettingsSection>

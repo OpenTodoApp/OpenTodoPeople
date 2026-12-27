@@ -114,6 +114,7 @@ func samplePeople(ctx context.Context, st *store.Store, language string, now tim
 	m.note(giulia, store.NoteEdit{Kind: new("gift"), Text: new(w("The new Camilla Läckberg", "L'ultimo di Camilla Läckberg")), Topic: new(w("birthday", "compleanno"))})
 	m.note(giulia, store.NoteEdit{Kind: new("remember"), Text: new(w("Sleeps in the morning after night shifts: call after two", "Dorme la mattina dopo i turni di notte: chiamare dopo le due"))})
 	m.note(elena, store.NoteEdit{Kind: new("promise"), Text: new(w("Look for the opera tickets", "Cercare i biglietti per l'opera")), Day: due(0)})
+	m.note(yusuf, store.NoteEdit{Kind: new("next"), Text: new(w("A rematch, and at whose place?", "La rivincita: da chi giochiamo?"))})
 	m.note(priya, store.NoteEdit{Kind: new("next"), Text: new(w("Has she decided about her own studio?", "Ha deciso per il suo studio?"))})
 	m.note(priya, store.NoteEdit{Kind: new("remember"), Text: new(w("Partner is Sam, they have a dog called Kern", "Sta con Sam, hanno un cane di nome Kern"))})
 	m.note(sofia, store.NoteEdit{Kind: new("next"), Text: new(w("Göteborg: how did the screening go?", "Göteborg: com'è andata la proiezione?"))})
@@ -131,6 +132,17 @@ func samplePeople(ctx context.Context, st *store.Store, language string, now tim
 		{UID: "3", Day: day.Add(m.today, 6), Time: "20:00", Title: w("Concert with Marta and Carlo", "Concerto con Marta e Carlo"), Place: "Lisbon"},
 		{UID: "4", Day: day.Add(m.today, 13), Time: "10:00", Title: w("Call with Priya", "Chiamata con Priya")},
 	}, now); err != nil {
+		return err
+	}
+	// What an OpenTodo linked to it would have.
+	if err := st.SaveTasks(ctx, []store.OpenTask{
+		{ID: "demo-1", Title: w("Send Yusuf the photos of the tournament", "Mandare a Yusuf le foto del torneo"), Kind: "do", Day: day.Add(m.today, 1)},
+		{ID: "demo-2", Title: w("Yusuf: the name of his watchmaker", "Yusuf: il nome del suo orologiaio"), Kind: "waiting"},
+		{ID: "demo-3", Title: w("The keys to the bike cellar", "Le chiavi della cantina delle bici"), Kind: "talk", Labels: []string{"Yusuf"}},
+		{ID: "demo-4", Title: w("The address of the new studio", "L'indirizzo dello studio nuovo"), Kind: "waiting", Day: day.Add(m.today, 4), Labels: []string{"Marta Ferri"}},
+		{ID: "demo-5", Title: w("Priya: her notes on the draft", "Priya: le sue note sulla bozza"), Kind: "waiting", Day: day.Add(m.today, 8)},
+		{ID: "demo-6", Title: w("Water the plants on the landing", "Annaffiare le piante sul pianerottolo"), Kind: "do"},
+	}); err != nil {
 		return err
 	}
 	return st.Forget(ctx, now) // how it was made is not the visitor's history

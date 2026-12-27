@@ -101,6 +101,25 @@ export type Note = {
   created: string
 }
 export type Tie = { id: number; person: number; name: string; kind: string }
+/** A tie seen from outside: b is a's kind. */
+export type Knot = { a: number; b: number; kind: string }
+/** Who may be something to someone, because of what another is to both. */
+export type MaybeTie = Who & { kind: string; through: string }
+/** An open task of the owner's OpenTodo, with whom of the people here it is about. */
+export type OpenTask = {
+  id: string
+  title: string
+  kind: 'waiting' | 'talk' | 'do'
+  day?: Day
+  url?: string
+  done?: boolean
+  with: Who[]
+}
+/** One thing open with someone: a note here or a task there. */
+export type Matter = { note: Note; task?: undefined } | { task: OpenTask; note?: undefined }
+export const OPEN = ['waiting', 'talk', 'mine'] as const
+/** What is open with someone: what they owe the owner, what to talk about, what the owner has to do. */
+export type Matters = { person: Who } & Record<(typeof OPEN)[number], Matter[]>
 /** All that is written about someone. */
 export type Dossier = Person & {
   ways: Way[]
@@ -137,6 +156,8 @@ export type PersonView = {
   /** How many moments each month, as 2026-11. */
   months: Record<string, number>
   appointments: Appointment[]
+  tasks: OpenTask[]
+  maybe: MaybeTie[]
 }
 export type Hello = Person & { state: 'open' | 'done' | 'later'; moment?: Moment; next: Note[]; task?: string }
 export type Today = {
@@ -148,6 +169,8 @@ export type Today = {
   appointments: Appointment[]
   /** What was in the calendar with someone, to keep as a moment. */
   suggested: Appointment[]
+  /** What is open with those of the appointments. */
+  matters: Matters[]
 }
 export type Circle = { id: number; name: string; hue: Hue; rhythm: number; people: number }
 export type FieldKind = 'text' | 'number' | 'date' | 'yesno' | 'choice' | 'link'
@@ -237,6 +260,8 @@ export type Choices = {
   before: number
   timezone: string
   digest: string
+  /** How many minutes before an appointment to say what is open with them; 0 never. */
+  ahead: number
   language: 'en' | 'it'
   sort: Sort
   kinds: OwnKind[]
@@ -249,7 +274,7 @@ export type Choices = {
   hues: Hue[]
 }
 export type ChoicesEdit = Partial<
-  Pick<Choices, 'hellos' | 'before' | 'timezone' | 'digest' | 'language' | 'sort' | 'page'> & {
+  Pick<Choices, 'hellos' | 'before' | 'timezone' | 'digest' | 'ahead' | 'language' | 'sort' | 'page'> & {
     kinds: (Omit<OwnKind, 'id'> & { id?: string })[]
   }
 >
@@ -276,6 +301,8 @@ export type Import = {
   /** A table asks which column is what. */
   table?: { header: string[]; sample: string[][]; rows: number; columns: string[] }
   targets?: string[]
+  /** Who is in it, to take only some. */
+  names?: string[]
 }
 
 export type Provider = 'anthropic' | 'openai' | 'gemini' | 'ollama' | 'compatible' | 'demo'
@@ -308,6 +335,10 @@ export type OTDChoices = {
   project: string
   projectName: string
   labels: string[]
+  /** Whether the open tasks about someone are beside them. */
+  beside: boolean
+  waitingLabel: string
+  talkLabel: string
 }
 export type OTDView = {
   linked: boolean
@@ -332,7 +363,18 @@ export type OTDTried = {
 export type OTDDone = { sent: number; doneHere: number; doneThere: number; events: number; problem?: string }
 export type ReadLink = { linked: boolean; url: string }
 export type Calendar = { id: string; name: string; checked?: string; problem?: string }
-export type Book = { id: string; name: string; url: string; login: string; checked?: string; problem?: string }
+export type Book = {
+  id: string
+  name: string
+  url: string
+  login: string
+  checked?: string
+  problem?: string
+  choose: boolean
+  chosen: number
+}
+/** A card of an address book elsewhere: whether the owner chose it, and whether it is here already. */
+export type Card = { id: string; name: string; detail?: string; chosen: boolean; here: boolean }
 export type Hook = { id: string; url: string; created: string; told?: string; problem?: string }
 export type Backup = { name: string; size: number; createdAt: string }
 
@@ -406,6 +448,18 @@ async function patient<T>(method: string, path: string, body?: unknown): Promise
 const id = (x: number | string) => encodeURIComponent(x)
 const people = (x: number) => `/api/v1/people/${x}`
 
+/** Numbers in order as 0-4,8: the address of a request has room for everyone. */
+export const ranges = (list: number[]) =>
+  list
+    .reduce<[number, number][]>((all, n) => {
+      const last = all.at(-1)
+      if (last && last[1] === n - 1) last[1] = n
+      else all.push([n, n])
+      return all
+    }, [])
+    .map(([a, b]) => (a === b ? `${a}` : `${a}-${b}`))
+    .join(',')
+
 /** Where a photo is; its address changes with the photo. */
 export const photoOf = (hash: string) => `/api/v1/photos/${hash}`
 
@@ -451,6 +505,7 @@ export const api = {
   rest: (x: number, r: { days: number } | { until: Day } | { never: true }) =>
     call<Changed>('POST', `${people(x)}/rest`, r),
   addTie: (x: number, person: number, kind: string) => call<Changed>('POST', `${people(x)}/ties`, { person, kind }),
+  ties: () => call<{ ties: Knot[] }>('GET', '/api/v1/ties'),
   removeTie: (x: number) => call<Changed>('DELETE', `/api/v1/ties/${x}`),
   addDate: (x: number, d: DateEdit) => call<Changed>('POST', `${people(x)}/dates`, d),
   editDate: (x: number, d: DateEdit) => call<Changed>('PATCH', `/api/v1/dates/${x}`, d),
@@ -472,6 +527,14 @@ export const api = {
   addNote: (x: number, n: NoteEdit) => call<Changed>('POST', `${people(x)}/notes`, n),
   editNote: (x: number, n: NoteEdit) => call<Changed>('PATCH', `/api/v1/notes/${x}`, n),
   removeNote: (x: number) => call<Changed>('DELETE', `/api/v1/notes/${x}`),
+  /** What is open with everyone, or with one. */
+  matters: (person?: number) =>
+    call<{ people: Matters[] }>('GET', `/api/v1/matters${person ? `?person=${person}` : ''}`),
+  tasks: (q = '') => call<{ tasks: OpenTask[] }>('GET', `/api/v1/tasks?q=${encodeURIComponent(q)}`),
+  /** Done, or open again, where it is: in OpenTodo. */
+  tickTask: (x: string, done: boolean) => call<{ task: OpenTask }>('POST', `/api/v1/tasks/${id(x)}/done`, { done }),
+  /** That a task is about someone, or is not though it names them. */
+  linkTask: (x: number, task: string, about: boolean) => call<Changed>('POST', `${people(x)}/tasks`, { task, about }),
   capture: (text: string, about: number[], lang: string, ai = false) =>
     patient<{ items: Captured[] }>('POST', '/api/v1/capture', { text, with: about, lang, ai }),
   saveCapture: (items: Captured[]) =>
@@ -537,8 +600,11 @@ export const api = {
     call<{ calendars: Calendar[] }>('POST', '/api/v1/calendars', { name, url }),
   removeCalendar: (x: string) => call<void>('DELETE', `/api/v1/calendars/${id(x)}`),
   books: () => call<{ books: Book[] }>('GET', '/api/v1/books'),
-  addBook: (url: string, login: string, password: string) =>
-    call<{ books: Book[] }>('POST', '/api/v1/books', { url, login, password }),
+  addBook: (url: string, login: string, password: string, choose: boolean) =>
+    call<{ books: Book[] }>('POST', '/api/v1/books', { url, login, password, choose }),
+  cards: (x: string) => call<{ cards: Card[]; choose: boolean }>('GET', `/api/v1/books/${id(x)}/cards`),
+  chooseCards: (x: string, all: boolean, cards: string[]) =>
+    call<{ books: Book[] }>('PUT', `/api/v1/books/${id(x)}/cards`, { all, cards }),
   removeBook: (x: string) => call<void>('DELETE', `/api/v1/books/${id(x)}`),
   readLinks: () => call<void>('POST', '/api/v1/links/read'),
   feed: () => call<{ url: string }>('GET', '/api/v1/feed'),
@@ -559,10 +625,11 @@ export const api = {
   testDevice: () => call<void>('POST', '/api/v1/push/test'),
 
   // In and out
-  /** With preview, only what the file holds. Columns say what each one of a table is. */
-  import: (file: Blob, preview: boolean, columns?: string[]) => {
+  /** With preview, only what the file holds. Columns say what each one of a table is; only, whom to take. */
+  import: (file: Blob, preview: boolean, columns?: string[], only?: number[]) => {
     const q = new URLSearchParams({ preview: String(preview) })
     if (columns) q.set('columns', columns.join(','))
+    if (only) q.set('only', ranges(only))
     return call<Import>('POST', `/api/v1/import?${q}`, undefined, file)
   },
   backups: () => call<{ backups: Backup[]; keep: number; folder: string }>('GET', '/api/v1/backups'),

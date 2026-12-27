@@ -7,6 +7,7 @@ What each part of People is for and how to use it. The question mark beside a ti
 - [Write something down](capture.md)
 - [People](people.md)
 - [Promises](promises.md)
+- [When you talk](matters.md)
 - [Circles](circles.md)
 - [Orbit](orbit.md)
 - [Places](places.md)

@@ -4,6 +4,7 @@ import { lang } from '../app/day'
 import { CopySection } from '../offline/CopySection'
 import { useApp } from '../app/useApp'
 import { Button, Icon, Notice, Problem, Select, SettingRow, SettingsSection } from '../ui'
+import { ChooseDialog } from './ChooseDialog'
 import type { PageProps } from './page'
 
 /** Settings › Your data: bringing people in, taking everything away, and the copies of the server. */
@@ -45,14 +46,18 @@ function Bring() {
   const [problem, setProblem] = useState('')
   const [busy, setBusy] = useState(false)
   const [over, setOver] = useState(false)
+  /** Whom to take, by their place in the file; all of them until the owner chooses. */
+  const [only, setOnly] = useState<string[]>()
+  const [choosing, setChoosing] = useState(false)
 
   async function look(f?: File) {
     if (!f) return
     setBusy(true)
     setProblem('')
     setSeen(undefined)
+    setOnly(undefined)
     try {
-      const i = await api.import(f, true)
+      const { done: _, ...i } = await api.import(f, true) // what it would do is no news yet
       setFile(f)
       setSeen(i)
       setColumns(i.table?.columns ?? [])
@@ -62,10 +67,17 @@ function Bring() {
       setBusy(false)
     }
   }
+  /** Another meaning of a column may give other names, or other people. */
+  async function say(next: string[]) {
+    setColumns(next)
+    setOnly(undefined)
+    const i = file && (await api.import(file, true, next).catch(() => undefined))
+    if (i) setSeen({ ...i, done: undefined })
+  }
   async function take() {
     if (!file) return
     setBusy(true)
-    const work = api.import(file, false, seen?.table && columns)
+    const work = api.import(file, false, seen?.table && columns, only?.map(Number))
     const done = await act(
       work.then((i) => ({ ...i, change: i.done?.change })),
       t.taken,
@@ -132,7 +144,7 @@ function Bring() {
                     aria-label={t.columnIs(h)}
                     className="w-44! shrink-0"
                     value={columns[i] ?? ''}
-                    onChange={(e) => setColumns(columns.map((c, j) => (j === i ? e.target.value : c)))}
+                    onChange={(e) => void say(columns.map((c, j) => (j === i ? e.target.value : c)))}
                   >
                     <option value="">{t.leave}</option>
                     {seen.targets?.filter(Boolean).map((x) => (
@@ -148,11 +160,28 @@ function Bring() {
         )}
         {seen && !seen.done && (
           <div className="flex flex-wrap items-center gap-3">
-            <Button variant="primary" disabled={busy || (!!table && !named)} onClick={() => void take()}>
-              {t.take(table ? table.rows : seen.people)}
+            <Button
+              variant="primary"
+              disabled={busy || (!!table && !named) || only?.length === 0}
+              onClick={() => void take()}
+            >
+              {only?.length === 0 ? t.nobody : t.take(only?.length ?? (table ? table.rows : seen.people))}
             </Button>
+            {(seen.names?.length ?? 0) > 1 && <Button onClick={() => setChoosing(true)}>{t.pick}</Button>}
             <span className="text-meta text-muted">{table && !named ? t.needName : t.same}</span>
           </div>
+        )}
+        {choosing && seen?.names && (
+          <ChooseDialog
+            title={t.pick}
+            all={seen.names.map((name, i) => ({ id: String(i), name }))}
+            chosen={only ?? seen.names.map((_, i) => String(i))}
+            onKeep={async (chosen) => {
+              setOnly(chosen.length === seen.names?.length ? undefined : chosen)
+              setChoosing(false)
+            }}
+            onClose={() => setChoosing(false)}
+          />
         )}
         {seen?.done && (
           <Notice tone="success">

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { api, type Appointment, type Coming, type Hello, type Today } from '../api'
+import { api, type Appointment, type Coming, type Hello, type Matters, type Today } from '../api'
 import { Near, near, rhythm, title, yearDay } from '../app/day'
 import { Empty, Page, Part } from '../app/Page'
 import { useLoad } from '../app/data'
@@ -8,6 +8,7 @@ import { useApp } from '../app/useApp'
 import { Avatar, Avatars } from '../people/Avatar'
 import { Capture } from '../people/Capture'
 import { momentIcon, out, talk, wayName } from '../people/kinds'
+import { MattersBeside } from '../people/Matters'
 import { MomentDialog } from '../people/MomentDialog'
 import { NoteRow } from '../people/NoteRow'
 import { Button, Icon, Problem } from '../ui'
@@ -89,7 +90,7 @@ function Day({ day }: { day: Today }) {
         <Part title={words.day.appointments}>
           <ul className="divide-y divide-soft">
             {day.appointments.map((a) => (
-              <AppointmentRow key={a.id} of={a} />
+              <AppointmentRow key={a.id} of={a} matters={day.matters} />
             ))}
           </ul>
         </Part>
@@ -235,17 +236,22 @@ function Suggested({ of: a }: { of: Appointment }) {
   )
 }
 
-export function AppointmentRow({ of: a }: { of: Appointment }) {
+/** Something in the calendar with someone, and what is open with them under it. */
+export function AppointmentRow({ of: a, matters = [] }: { of: Appointment; matters?: Matters[] }) {
   const { today } = useApp()
+  const open = matters.filter((m) => a.with.some((w) => w.id === m.person.id))
   return (
-    <li className="flex items-center gap-3 px-4 py-2.5">
-      <Avatars of={a.with} most={3} />
-      <span className="min-w-0 flex-1">
-        <span className="block truncate text-body text-default">{a.title}</span>
-        <span className="block truncate text-meta text-muted">
-          {[a.day === today ? '' : Near(a.day, today), a.time, a.place].filter(Boolean).join(' · ')}
+    <li className="px-4 py-2.5">
+      <div className="flex items-center gap-3">
+        <Avatars of={a.with} most={3} />
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-body text-default">{a.title}</span>
+          <span className="block truncate text-meta text-muted">
+            {[a.day === today ? '' : Near(a.day, today), a.time, a.place].filter(Boolean).join(' · ')}
+          </span>
         </span>
-      </span>
+      </div>
+      <MattersBeside of={open} />
     </li>
   )
 }
