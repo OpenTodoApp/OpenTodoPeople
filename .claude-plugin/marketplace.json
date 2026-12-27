@@ -1,0 +1,15 @@
+{
+  "name": "opentodo-people",
+  "description": "OpenTodo People for Claude Code: connect Claude to your own OpenTodo People server, with skills that use it safely.",
+  "owner": {
+    "name": "OpenTodo",
+    "url": "https://people.open-todo.app"
+  },
+  "plugins": [
+    {
+      "name": "opentodo-people",
+      "source": "./deploy/claude-plugin/opentodo-people",
+      "description": "The people you know in OpenTodo People: whom to say hello to, what you last spoke of, birthdays and promises, from Claude Code, through your server's MCP endpoint and a token you control."
+    }
+  ]
+}

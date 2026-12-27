@@ -1,0 +1,71 @@
+# What CI runs, in the same order. `make check` before every pull request.
+.PHONY: check web server specs deploy release-prepare openapi image run storybook proposal-shots ui-check ui-baselines gosec gosec-sarif govulncheck-sarif
+
+check: web server specs deploy
+
+web:
+	cd web && npm ci --no-fund --no-audit && npm run check && npm test
+
+server:
+	./scripts/check-go.sh
+
+# The API description, recorded from the server's tests (docs/api.md); `make server` checks it is up to date.
+openapi:
+	UPDATE_OPENAPI=1 go test ./internal/server
+
+specs:
+	OPENSPEC_TELEMETRY=0 npx --yes @fission-ai/openspec@1.14.0 validate --all --strict
+
+# The templates in deploy/, for every platform People installs on (deploy/README.md).
+deploy:
+	./scripts/check-deploy.sh
+
+# Moves everything that names a version: make release-prepare VERSION=0.2.0
+release-prepare:
+	./scripts/release/prepare.sh $(VERSION)
+
+image:
+	docker build -t opentodopeople .
+	./scripts/check-image.sh opentodopeople
+
+# The built app on http://localhost:8080, with its data in ./.data.
+run:
+	cd web && npm run build
+	OTPE_DATA_DIR=.data OTPE_PUBLIC_URL=http://localhost:8080 go run ./cmd/opentodopeople
+
+# The design workbench (primitives, foundations, proposals) on http://localhost:6006.
+storybook:
+	cd web && npm run storybook
+
+# Shots of a design proposal for the maintainer to choose: make proposal-shots NAME=orbit-look
+proposal-shots:
+	cd web && STORYBOOK_DISABLE_TELEMETRY=1 npm run build-storybook
+	node scripts/proposal-shots.mjs $(NAME)
+
+# The UI gates CI runs on every story (axe in light and dark, visual regression), in the pinned Playwright image.
+ui-check:
+	cd web && STORYBOOK_DISABLE_TELEMETRY=1 npm run build-storybook
+	./scripts/ui-check/run.sh check
+
+# Rewrites web/src/ui/__screenshots__ after a wanted change; commit the new images with it.
+ui-baselines:
+	cd web && STORYBOOK_DISABLE_TELEMETRY=1 npm run build-storybook
+	./scripts/ui-check/run.sh baselines
+
+# gosec, security analysis of the Go code, pinned like staticcheck. G101 (names like secrets that hold none) and G304
+# (files opened from the data directory) are left out as false positives, as in OpenTodo. CI
+# (.github/workflows/security.yml) runs gosec-sarif and sends the findings to the Security tab.
+GOSEC := GOTOOLCHAIN=$$(go env GOVERSION) go run github.com/securego/gosec/v2/cmd/gosec@v2.30.0 -exclude=G101,G304 -exclude-generated
+
+gosec:
+	mkdir -p web/dist && touch web/dist/.keep
+	$(GOSEC) -quiet ./...
+
+gosec-sarif:
+	mkdir -p web/dist && touch web/dist/.keep
+	$(GOSEC) -no-fail -fmt sarif -out gosec.sarif ./...
+
+# govulncheck for the Security tab; scripts/check-go.sh runs the same version and fails on any finding.
+govulncheck-sarif:
+	mkdir -p web/dist && touch web/dist/.keep
+	GOTOOLCHAIN=$$(go env GOVERSION) go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 -format sarif ./... >govulncheck.sarif

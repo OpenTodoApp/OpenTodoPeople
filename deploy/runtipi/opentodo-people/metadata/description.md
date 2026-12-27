@@ -1,0 +1,18 @@
+# OpenTodo People
+
+A self-hosted personal CRM: the people who matter, remembered.
+
+## First start
+
+Open it after installing: it asks for the **Setup code** you chose, then you make your account. A server is for one
+person.
+
+## Your data
+
+Everything is in the app's `data` folder, with a backup a day in `data/backups`.
+
+## Links
+
+- Website: https://people.open-todo.app
+- Guide: https://github.com/OpenTodoApp/OpenTodoPeople/blob/main/docs/install.md#runtipi
+- Issues: https://github.com/OpenTodoApp/OpenTodoPeople/issues

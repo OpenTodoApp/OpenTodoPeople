@@ -1,0 +1,32 @@
+manifestVersion: 1
+id: opentodo-people
+category: files
+name: OpenTodo People
+version: "0.1.0"
+tagline: The people who matter, remembered
+description: >-
+  OpenTodo People keeps what you want to remember about the people in your life: when you last spoke, what you promised,
+  their birthdays, what they love. Each day it says who to write to, and why. It works with your phone's contacts, your
+  calendars and OpenTodo.
+
+
+  The first time, it asks for a code: it is the password Umbrel shows for this app. It is for one person, works without
+  any AI, and takes one of your choice (Anthropic, OpenAI, Gemini or Ollama on your network). Agents and scripts use it
+  through its API, an MCP server and a command line.
+releaseNotes: ""
+
+developer: OpenTodo
+website: https://people.open-todo.app
+dependencies: []
+repo: https://github.com/OpenTodoApp/OpenTodoPeople
+support: https://github.com/OpenTodoApp/OpenTodoPeople/issues
+
+port: 8419
+gallery: []
+path: ""
+
+defaultUsername: ""
+deterministicPassword: true
+
+submitter: OpenTodo
+submission: https://github.com/getumbrel/umbrel-apps/pull/0000

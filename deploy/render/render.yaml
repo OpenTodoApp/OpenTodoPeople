@@ -1,0 +1,25 @@
+# OpenTodo People on Render: one web service with a disk on /data. A disk needs a paid instance, so plan is the smallest.
+# Every install made with the button follows this file on main: change it with care. Guide: https://github.com/OpenTodoApp/OpenTodoPeople/blob/main/docs/install.md#render
+services:
+  - type: web
+    name: opentodo-people
+    runtime: image
+    image:
+      url: ghcr.io/opentodoapp/opentodopeople:latest
+    plan: 0.5c-512mb
+    healthCheckPath: /healthz
+    disk:
+      name: opentodo-people-data
+      mountPath: /data
+      sizeGB: 1
+    envVars:
+      - key: PORT
+        value: "8080"
+      - key: OTPE_PUBLIC_URL
+        fromService:
+          name: opentodo-people
+          type: web
+          envVarKey: RENDER_EXTERNAL_URL
+      # The first visit asks for it; it is shown under Environment.
+      - key: OTPE_SETUP_CODE
+        generateValue: true

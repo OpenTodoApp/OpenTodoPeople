@@ -1,0 +1,28 @@
+# What is worth waking up for. docs/observability.md
+groups:
+  - name: opentodo-people
+    rules:
+      - alert: PeopleDown
+        expr: up{job="opentodo-people"} == 0 or otpe_database_up == 0
+        for: 5m
+        annotations:
+          summary: People does not answer, or cannot read its database.
+      - alert: PeopleBackupLate
+        expr: time() - otpe_job_last_run_seconds{job="backup"} > 129600
+        for: 15m
+        annotations:
+          summary: No backup has been made for a day and a half.
+      - alert: PeopleJobFailing
+        expr: otpe_job_failures >= 5
+        annotations:
+          summary: The job {{ $labels.job }} failed {{ $value }} times in a row. otpe health says why.
+      - alert: PeopleErrors
+        expr: sum(rate(otpe_http_request_duration_seconds_count{status=~"5.."}[10m])) > 0.05
+        for: 10m
+        annotations:
+          summary: Requests fail with a server error.
+      - alert: PeopleDiskAlmostFull
+        expr: otpe_disk_free_bytes < 1e9
+        for: 30m
+        annotations:
+          summary: Less than 1 GB left where the data folder is.

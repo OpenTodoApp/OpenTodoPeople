@@ -1,0 +1,48 @@
+name: OpenTodo People
+description: "A self-hosted personal CRM: the people who matter, remembered."
+instructions:
+  Open the domain of the service. The first visit asks for a code to make your
+  account; it is OTPE_SETUP_CODE in the service's Environment tab. If you change
+  the domain, set OTPE_PUBLIC_URL to the new https address. Your data lives in
+  the "data" volume, mounted at /data.
+changeLog:
+  - date: 2026-12-21
+    description: First Release
+links:
+  - label: Website
+    url: https://people.open-todo.app/
+  - label: Documentation
+    url: https://github.com/OpenTodoApp/OpenTodoPeople/blob/main/docs/install.md#easypanel
+  - label: Github
+    url: https://github.com/OpenTodoApp/OpenTodoPeople
+contributors:
+  - name: Raffaele Pizzari
+    url: https://github.com/pixari
+schema:
+  type: object
+  required:
+    - appServiceName
+    - appServiceImage
+  properties:
+    appServiceName:
+      type: string
+      title: App Service Name
+      default: opentodo-people
+    appServiceImage:
+      type: string
+      title: App Service Image
+      default: ghcr.io/opentodoapp/opentodopeople:0.1.0
+benefits:
+  - title: Who to Write to Today
+    description: A short list each day, with the reason beside each name.
+  - title: Nothing Forgotten
+    description: Moments, dates, promises and gifts, person by person.
+features:
+  - title: Your Contacts and Calendars
+    description: Contacts on the phone through CardDAV, calendars, vCard and CSV.
+  - title: For Agents Too
+    description: A REST API, an MCP server and a command line.
+tags:
+  - CRM
+  - Contacts
+  - Self-Hosted

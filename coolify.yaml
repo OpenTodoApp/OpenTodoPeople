@@ -1,0 +1,19 @@
+# OpenTodo People on Coolify, built from this repository. Step by step: docs/coolify.md
+# The public demo (demo-people.open-todo.app) is this file with OTPE_DEMO=true.
+services:
+  people:
+    build: .
+    restart: unless-stopped
+    environment:
+      - SERVICE_URL_PEOPLE_8080
+      - OTPE_PUBLIC_URL=${SERVICE_URL_PEOPLE}
+      - OTPE_DEMO=${OTPE_DEMO:-false}
+      - TZ=${TZ:-UTC}
+    volumes:
+      - people-data:/data
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+
+volumes:
+  people-data:

@@ -1,0 +1,285 @@
+// Command opentodopeople serves OpenTodo People: the people who matter to someone, remembered in one place.
+package main
+
+import (
+	"context"
+	"crypto/rand"
+	"errors"
+	"fmt"
+	"io"
+	"log/slog"
+	"net"
+	"net/http"
+	"os"
+	"os/signal"
+	"sync"
+	"syscall"
+	"time"
+	_ "time/tzdata" // the image has no time zones of its own; the days and the birthdays are the person's
+
+	"github.com/OpenTodoApp/OpenTodoPeople/internal/backup"
+	"github.com/OpenTodoApp/OpenTodoPeople/internal/observe"
+	"github.com/OpenTodoApp/OpenTodoPeople/internal/oidc"
+	"github.com/OpenTodoApp/OpenTodoPeople/internal/outbound"
+	"github.com/OpenTodoApp/OpenTodoPeople/internal/server"
+	"github.com/OpenTodoApp/OpenTodoPeople/internal/store"
+	"github.com/OpenTodoApp/OpenTodoPeople/web"
+)
+
+// version is set by the release build with -ldflags "-X main.version=…".
+var version = "dev"
+
+func main() {
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	if err := run(ctx, os.Args[1:], os.Getenv); err != nil {
+		fmt.Fprintln(os.Stderr, "opentodopeople:", err)
+		stop()
+		os.Exit(1)
+	}
+}
+
+func run(ctx context.Context, args []string, getenv func(string) string) error {
+	switch {
+	case len(args) == 0:
+		return serve(ctx, getenv)
+	case len(args) == 1 && args[0] == "healthcheck":
+		return healthcheck(ctx, getenv)
+	case len(args) == 1 && args[0] == "version":
+		fmt.Println(version)
+		return nil
+	case len(args) == 1 && args[0] == "backup":
+		return makeBackup(ctx, getenv)
+	case len(args) == 1 && args[0] == "reset-password":
+		return resetPassword(ctx, getenv, os.Stdout)
+	case len(args) == 2 && args[0] == "restore":
+		return restore(args[1], getenv)
+	default:
+		return errors.New("usage: opentodopeople [healthcheck | version | backup | restore ARCHIVE | reset-password]")
+	}
+}
+
+func serve(ctx context.Context, getenv func(string) string) error {
+	set, err := readSettings(getenv)
+	if err != nil {
+		return err
+	}
+	log := logger(set, os.Stderr)
+	st, err := store.Open(ctx, set.dataDir)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = st.Close() }()
+
+	client := outbound.New("OpenTodoPeople/"+version+" (+https://github.com/OpenTodoApp/OpenTodoPeople)", set.allowPrivate)
+	var tracer *observe.Tracer
+	if set.otlpURL != nil {
+		tracer = &observe.Tracer{URL: set.otlpURL.String(), Header: set.otlpHeader, Client: outbound.ForCollector("OpenTodoPeople/" + version),
+			Version: version, Log: log, Now: time.Now}
+	}
+	watch := observe.New(time.Now, tracer)
+	code := set.setupCode
+	if code == "" {
+		code = setupCode()
+	}
+	var backups *backup.Backups
+	if !set.demo && set.backups > 0 {
+		backups = &backup.Backups{Store: st, DataDir: set.dataDir, Keep: set.backups, Version: version}
+	}
+	var sso *oidc.Provider
+	if set.sso != nil {
+		sso = oidc.New(*set.sso, outbound.ForSignIn("OpenTodoPeople/"+version), time.Now)
+	}
+	app := server.New(server.Config{PublicURL: set.publicURL, Demo: set.demo, Backups: backups, Version: version, SetupCode: code, Store: st,
+		Client: client, ModelHTTP: outbound.ForModel("OpenTodoPeople/" + version), App: web.App(),
+		Log: log, Observe: watch, MetricsToken: set.metricsToken, SSO: sso, Now: time.Now})
+	if set.demo {
+		if err := app.PrepareDemo(ctx); err != nil {
+			return err
+		}
+	}
+	srv := &http.Server{
+		Handler:           app,
+		ReadHeaderTimeout: 10 * time.Second,
+		ReadTimeout:       30 * time.Second,
+		IdleTimeout:       2 * time.Minute,
+		MaxHeaderBytes:    16 << 10,
+		ErrorLog:          slog.NewLogLogger(log.Handler(), slog.LevelDebug),
+	}
+	listener, err := (&net.ListenConfig{}).Listen(ctx, "tcp", set.addr)
+	if err != nil {
+		return err
+	}
+	address := "any this server is reached at"
+	if set.publicURL != nil {
+		address = set.publicURL.String()
+	}
+	log.Info("ready", "address", address, "listening", listener.Addr().String(), "demo", set.demo, "traces", set.otlpURL != nil, "sso", set.sso != nil)
+	if has, err := st.HasOwner(ctx); err != nil {
+		return err
+	} else if !has && !set.demo {
+		log.Warn("open the address and make the owner's account with this code", "code", code)
+	}
+	// The background work ends before the store closes (defers run last first): it is told to stop and waited for.
+	work, stopWork := context.WithCancel(ctx)
+	var workers sync.WaitGroup
+	defer func() {
+		stopWork()
+		workers.Wait()
+	}()
+	workers.Go(func() { app.Run(work) })
+	workers.Go(func() { tracer.Run(work) })
+	failed := make(chan error, 1)
+	go func() { failed <- srv.Serve(listener) }()
+	select {
+	case err := <-failed:
+		return err
+	case <-ctx.Done():
+	}
+	grace, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	return srv.Shutdown(grace)
+}
+
+// logger writes the log as the owner asked: text or JSON, from the level they chose.
+func logger(set settings, out io.Writer) *slog.Logger {
+	options := &slog.HandlerOptions{Level: set.logLevel}
+	if set.logJSON {
+		return slog.New(slog.NewJSONHandler(out, options))
+	}
+	return slog.New(slog.NewTextHandler(out, options))
+}
+
+// makeBackup makes a backup of the data folder now, beside the daily ones; the server may be running.
+func makeBackup(ctx context.Context, getenv func(string) string) error {
+	set, err := readSettings(getenv)
+	if err != nil {
+		return err
+	}
+	st, err := store.Open(ctx, set.dataDir)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = st.Close() }()
+	made, err := (&backup.Backups{Store: st, DataDir: set.dataDir, Keep: max(set.backups, 1), Version: version}).Make(ctx, time.Now())
+	if err != nil {
+		return err
+	}
+	fmt.Printf("%s/%s/%s (%d bytes)\n", set.dataDir, backup.Folder, made.Name, made.Size)
+	return nil
+}
+
+// restore replaces the data folder's database and secrets with those of an archive; the server must be stopped.
+func restore(archive string, getenv func(string) string) error {
+	set, err := readSettings(getenv)
+	if err != nil {
+		return err
+	}
+	m, err := backup.Restore(archive, set.dataDir, time.Now())
+	if err != nil {
+		return err
+	}
+	fmt.Printf("Restored the backup of %s (app %s). What it replaced is beside it, named *.before-restore-*. Start the server.\n",
+		m.CreatedAt, m.AppVersion)
+	return nil
+}
+
+// resetPassword gives the owner a new password, for whoever forgot it, and prints it once; the server may be running.
+// Reaching the data folder is the proof that the server is theirs. OTPE_NEW_PASSWORD chooses the password instead, for a
+// host whose terminal cannot be used, and is never printed; an argument would end up in a shell's history.
+func resetPassword(ctx context.Context, getenv func(string) string, out io.Writer) error {
+	set, err := readSettings(getenv)
+	if err != nil {
+		return err
+	}
+	if set.demo {
+		return errors.New("nobody signs in to the demo with a password")
+	}
+	st, err := store.Open(ctx, set.dataDir)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = st.Close() }()
+	owner, err := st.Owner(ctx)
+	if errors.Is(err, store.ErrNotFound) {
+		return fmt.Errorf("%s has no account yet: open the server's address to make it", set.dataDir)
+	}
+	if err != nil {
+		return err
+	}
+	password := getenv("OTPE_NEW_PASSWORD")
+	said := "The password is now the one in OTPE_NEW_PASSWORD. Every device is signed out. Sign in with it, then remove the variable.\n"
+	if password == "" {
+		password = code(5)
+		said = "New password: " + password + "\nEvery device is signed out. Sign in with it, then choose your own in the settings.\n"
+	} else if !server.PasswordFits(password) {
+		return errors.New("OTPE_NEW_PASSWORD must have at least 10 characters")
+	}
+	// Only the provider may sign in (OTPE_OIDC_SSO_ONLY), and it may be what does not work any more: without its identity
+	// the password does again.
+	if _, err := st.Identity(ctx); err == nil {
+		said += "Your provider (OpenID Connect) is disconnected: connect it again in the settings.\n"
+	} else if !errors.Is(err, store.ErrNotFound) {
+		return err
+	}
+	if err := st.ForgetIdentity(ctx, nil); err != nil {
+		return err
+	}
+	if err := st.SetPassword(ctx, password, nil); err != nil {
+		return err
+	}
+	// Whoever changed the address may have forgotten it too, or have written it wrong.
+	_, err = io.WriteString(out, "Email address: "+owner.Email+"\n"+said)
+	return err
+}
+
+// setupCode is what makes the owner's account on a new server.
+func setupCode() string { return code(3) }
+
+// code is groups of four letters and digits that are hard to mix up, almost 20 random bits each.
+func code(groups int) string {
+	const alphabet = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
+	// A byte from 248 up is drawn again, so every letter is as likely (248 is 8 × 31).
+	const fair = 256 - 256%len(alphabet)
+	var out []byte
+	b := make([]byte, 1)
+	for n := 0; n < 4*groups; {
+		_, _ = rand.Read(b)
+		if int(b[0]) >= fair {
+			continue
+		}
+		if n > 0 && n%4 == 0 {
+			out = append(out, '-')
+		}
+		out = append(out, alphabet[int(b[0])%len(alphabet)])
+		n++
+	}
+	return string(out)
+}
+
+// healthcheck asks the server in the same container whether it is up; the image has no shell and no curl.
+func healthcheck(ctx context.Context, getenv func(string) string) error {
+	addr := getenv("OTPE_ADDR")
+	if addr == "" {
+		addr = ":8080"
+	}
+	_, port, err := net.SplitHostPort(addr)
+	if err != nil {
+		return err
+	}
+	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
+	defer cancel()
+	r, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://127.0.0.1:"+port+"/healthz", nil)
+	if err != nil {
+		return err
+	}
+	answer, err := http.DefaultClient.Do(r)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = answer.Body.Close() }()
+	if answer.StatusCode != http.StatusOK {
+		return fmt.Errorf("the server answers %s", answer.Status)
+	}
+	return nil
+}

@@ -1,0 +1,14 @@
+# A Prometheus that watches People. docs/observability.md
+global:
+  scrape_interval: 30s
+
+rule_files: [alerts.yml]
+
+scrape_configs:
+  - job_name: opentodo-people
+    scheme: https
+    authorization:
+      # The value of OTPE_METRICS_TOKEN, in a file only Prometheus can read.
+      credentials_file: /etc/prometheus/people-token
+    static_configs:
+      - targets: [people.example.com]
