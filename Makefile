@@ -16,7 +16,7 @@ openapi:
 specs:
 	OPENSPEC_TELEMETRY=0 npx --yes @fission-ai/openspec@1.14.0 validate --all --strict
 
-# The templates in deploy/, for every platform Read installs on (deploy/README.md).
+# The templates in deploy/, for every platform People installs on (deploy/README.md).
 deploy:
 	./scripts/check-deploy.sh
 
