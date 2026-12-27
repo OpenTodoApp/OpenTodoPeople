@@ -1,4 +1,4 @@
-import { useState, type FormEvent, type ReactNode } from 'react'
+import { useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Refusal } from '../api'
 import { lang } from '../app/day'
 import type { Words } from '../i18n/words'
@@ -67,6 +67,8 @@ export type Asked = {
   type?: 'url' | 'text' | 'password'
   placeholder?: string
   optional?: boolean
+  /** What it is for the services people use most, one press away. */
+  known?: [name: string, value: string][]
 }
 
 /** What linking something asks for. It says beside the fields why it did not work, and empties them when it did. */
@@ -86,14 +88,16 @@ export function LinkForm({
 }) {
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState('')
+  const at = useId()
+  const form = useRef<HTMLFormElement>(null)
   async function link(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
-    const form = e.currentTarget
+    const it = e.currentTarget
     setBusy(true)
     setProblem('')
     try {
-      await onLink(Object.fromEntries([...new FormData(form)].map(([k, v]) => [k, String(v).trim()])))
-      form.reset()
+      await onLink(Object.fromEntries([...new FormData(it)].map(([k, v]) => [k, String(v).trim()])))
+      it.reset()
     } catch (err) {
       setProblem(err instanceof Refusal && err.message ? err.message : words.offline)
     } finally {
@@ -101,11 +105,14 @@ export function LinkForm({
     }
   }
   return (
-    <form className="grid gap-4 py-4 sm:grid-cols-2" onSubmit={(e) => void link(e)}>
+    <form ref={form} className="grid gap-4 py-4 sm:grid-cols-2" onSubmit={(e) => void link(e)}>
       {fields.map((f) => (
-        <label key={f.name} className={`flex min-w-0 flex-col gap-1.5 ${f.type === 'url' ? 'sm:col-span-2' : ''}`}>
-          <span className="text-meta font-medium">{f.label}</span>
+        <div key={f.name} className={`flex min-w-0 flex-col gap-1.5 ${f.type === 'url' ? 'sm:col-span-2' : ''}`}>
+          <label htmlFor={`${at}-${f.name}`} className="text-meta font-medium">
+            {f.label}
+          </label>
           <input
+            id={`${at}-${f.name}`}
             name={f.name}
             className="ui-input"
             type={f.type === 'url' ? 'text' : (f.type ?? 'text')}
@@ -115,9 +122,31 @@ export function LinkForm({
             spellCheck={false}
             placeholder={f.placeholder}
             required={!f.optional}
+            aria-describedby={f.hint ? `${at}-${f.name}-hint` : undefined}
           />
-          {f.hint && <span className="text-meta text-muted">{f.hint}</span>}
-        </label>
+          {f.known && (
+            <div className="flex flex-wrap gap-1.5">
+              {f.known.map(([name, value]) => (
+                <Button
+                  key={name}
+                  size="sm"
+                  onClick={() => {
+                    const input = form.current?.elements.namedItem(f.name) as HTMLInputElement
+                    input.value = value
+                    input.focus()
+                  }}
+                >
+                  {name}
+                </Button>
+              ))}
+            </div>
+          )}
+          {f.hint && (
+            <span id={`${at}-${f.name}-hint`} className="text-meta text-muted">
+              {f.hint}
+            </span>
+          )}
+        </div>
       ))}
       {children && <div className="sm:col-span-2">{children}</div>}
       <div className="flex flex-col items-start gap-3 sm:col-span-2">

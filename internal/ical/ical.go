@@ -308,6 +308,71 @@ func escape(s string) string {
 	return strings.NewReplacer("\\", "\\\\", "\n", " ", "\r", "", ",", "\\,", ";", "\\;").Replace(s)
 }
 
+// fold writes a line in pieces of 75 bytes, never in the middle of a letter.
+func fold(w *bytes.Buffer, l string) {
+	for first := true; len(l) > 0; first = false {
+		n := 75
+		if !first {
+			w.WriteByte(' ')
+			n = 74
+		}
+		if n >= len(l) {
+			n = len(l)
+		} else {
+			for !utf8.RuneStart(l[n]) {
+				n--
+			}
+		}
+		w.WriteString(l[:n] + "\r\n")
+		l = l[n:]
+	}
+}
+
+// Meeting is an appointment to put in a calendar; without a Time it takes the whole day.
+type Meeting struct {
+	UID, Title, Place, Day, Time string
+	Minutes                      int
+	// File is the calendar with it alone.
+	File []byte
+}
+
+// Plan writes a meeting as a calendar of its own, with its hour in UTC. It invites nobody.
+func Plan(m Meeting, zone *time.Location, now time.Time) (Meeting, error) {
+	on, err := time.ParseInLocation("2006-01-02", m.Day, zone)
+	if err != nil || strings.TrimSpace(m.Title) == "" || len(m.Title) > 500 || len(m.Place) > 500 || m.Minutes < 1 || m.Minutes > 24*60 {
+		return m, errors.New("not a meeting")
+	}
+	var w bytes.Buffer
+	line := func(l string) { fold(&w, l) }
+	line("BEGIN:VCALENDAR")
+	line("VERSION:2.0")
+	line("PRODID:-//OpenTodo//People//EN")
+	line("BEGIN:VEVENT")
+	line("UID:" + m.UID)
+	line("DTSTAMP:" + now.UTC().Format(utcTime))
+	if m.Time == "" {
+		line("DTSTART;VALUE=DATE:" + on.Format("20060102"))
+		line("DTEND;VALUE=DATE:" + on.AddDate(0, 0, 1).Format("20060102"))
+	} else {
+		start, err := time.ParseInLocation("2006-01-02 15:04", m.Day+" "+m.Time, zone)
+		if err != nil {
+			return m, err
+		}
+		line("DTSTART:" + start.UTC().Format(utcTime))
+		line("DTEND:" + start.Add(time.Duration(m.Minutes)*time.Minute).UTC().Format(utcTime))
+	}
+	line("SUMMARY:" + escape(m.Title))
+	if m.Place != "" {
+		line("LOCATION:" + escape(m.Place))
+	}
+	line("END:VEVENT")
+	line("END:VCALENDAR")
+	m.File = w.Bytes()
+	return m, nil
+}
+
+const utcTime = "20060102T150405Z"
+
 // Yearly is a day that comes round every year.
 type Yearly struct {
 	UID, Title string
@@ -320,24 +385,7 @@ type Yearly struct {
 // Write writes a calendar of days that come round.
 func Write(name string, all []Yearly, now time.Time) []byte {
 	var w bytes.Buffer
-	line := func(l string) {
-		for first := true; len(l) > 0; first = false {
-			n := 75
-			if !first {
-				w.WriteByte(' ')
-				n = 74
-			}
-			if n >= len(l) {
-				n = len(l)
-			} else {
-				for !utf8.RuneStart(l[n]) {
-					n--
-				}
-			}
-			w.WriteString(l[:n] + "\r\n")
-			l = l[n:]
-		}
-	}
+	line := func(l string) { fold(&w, l) }
 	line("BEGIN:VCALENDAR")
 	line("VERSION:2.0")
 	line("PRODID:-//OpenTodo//People//EN")
@@ -356,7 +404,7 @@ func Write(name string, all []Yearly, now time.Time) []byte {
 		}
 		line("BEGIN:VEVENT")
 		line("UID:" + escape(y.UID))
-		line("DTSTAMP:" + now.UTC().Format("20060102T150405Z"))
+		line("DTSTAMP:" + now.UTC().Format(utcTime))
 		line("DTSTART;VALUE=DATE:" + on)
 		line("RRULE:" + rule)
 		line("TRANSP:TRANSPARENT")

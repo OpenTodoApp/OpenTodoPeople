@@ -362,7 +362,19 @@ export type OTDTried = {
 }
 export type OTDDone = { sent: number; doneHere: number; doneThere: number; events: number; problem?: string }
 export type ReadLink = { linked: boolean; url: string }
-export type Calendar = { id: string; name: string; checked?: string; problem?: string }
+/** A calendar it reads. One with a login is of an account (CalDAV), where an appointment can be put too. */
+export type Calendar = { id: string; name: string; login?: string; checked?: string; problem?: string }
+/** A calendar found in an account, to choose. */
+export type Place = { url: string; name: string }
+export type Plan = {
+  people: number[]
+  title: string
+  day: string
+  time: string
+  minutes: number
+  place: string
+  calendar?: string
+}
 export type Book = {
   id: string
   name: string
@@ -598,6 +610,13 @@ export const api = {
   calendars: () => call<{ calendars: Calendar[] }>('GET', '/api/v1/calendars'),
   addCalendar: (name: string, url: string) =>
     call<{ calendars: Calendar[] }>('POST', '/api/v1/calendars', { name, url }),
+  findCalendars: (url: string, login: string, password: string) =>
+    call<{ calendars: Place[] }>('POST', '/api/v1/calendars/find', { url, login, password }),
+  addAccount: (login: string, password: string, calendars: Place[]) =>
+    call<{ calendars: Calendar[] }>('POST', '/api/v1/calendars', { login, password, calendars }),
+  plan: (plan: Plan) => call<{ uid: string; file: string; saved: boolean }>('POST', '/api/v1/plans', plan),
+  unplan: (uid: string, calendar: string) =>
+    call<void>('DELETE', `/api/v1/plans/${id(uid)}?calendar=${encodeURIComponent(calendar)}`),
   removeCalendar: (x: string) => call<void>('DELETE', `/api/v1/calendars/${id(x)}`),
   books: () => call<{ books: Book[] }>('GET', '/api/v1/books'),
   addBook: (url: string, login: string, password: string, choose: boolean) =>

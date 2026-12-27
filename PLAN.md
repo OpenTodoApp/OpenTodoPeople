@@ -87,7 +87,8 @@ choice of what a person's page shows, themes.
 ### In and out
 vCard, Google, Outlook and LinkedIn CSV, any CSV, Monica's export. Export to vCard, CSV and JSON. A calendar address with
 everyone's dates. **CardDAV**: the phone's own Contacts app reads and writes People; and an address book you have elsewhere
-(iCloud, Nextcloud, Fastmail) can be read from, only adding, and only whom you choose.
+(iCloud, Nextcloud, Fastmail) can be read from, only adding, and only whom you choose. **CalDAV**: the calendars you choose in an
+account are read, and a meeting planned with someone goes into one of them, inviting nobody.
 
 ### For agents and scripts
 REST with an OpenAPI description, the `otpe` command, an MCP server, skills for agents, signed webhooks. Tokens that read only.

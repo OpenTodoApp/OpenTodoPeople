@@ -29,13 +29,7 @@ afterEach(() => {
 it('shows what a file holds, lets the owner choose whom, and writes only then', async () => {
   render(
     <AppContext value={pretend(en)}>
-      <Data
-        words={en}
-        me={{ email: 'ada@example.com', name: 'Ada' }}
-        demo
-        onNote={() => {}}
-        onFail={() => {}}
-      />
+      <Data words={en} me={{ email: 'ada@example.com', name: 'Ada' }} demo onNote={() => {}} onFail={() => {}} />
     </AppContext>,
   )
   fireEvent.change(document.querySelector('input[type=file]')!, { target: { files: [new File(['x'], 'a.vcf')] } })

@@ -23,7 +23,7 @@ for people who run People and the disclosure policy.
 | Account credentials | `owner` (argon2id), `sessions`, `tokens` (SHA-256 of random secrets, app passwords too) | Account takeover |
 | Who the owner is to their sign-in provider | The `identity` setting; the client secret only in the server's variables | Whoever changes it signs in as the owner |
 | The AI provider's key | `<data>/secrets/ai.json` (0600) | Spending the owner's AI account |
-| Passwords and tokens of what is connected: OpenTodo, Read, address books; the secret addresses of calendars, also that of the calendar of dates; the keys of webhooks | `<data>/secrets/links.json` (0600) | Reads and writes the owner's tasks, contacts and calendars elsewhere |
+| Passwords and tokens of what is connected: OpenTodo, Read, address books, calendar accounts; the secret addresses of calendars, also that of the calendar of dates; the keys of webhooks | `<data>/secrets/links.json` (0600) | Reads and writes the owner's tasks, contacts and calendars elsewhere |
 | The server's own key for notifications | `<data>/secrets/server.json` (0600) | Passing for this server to a browser |
 | Backups | `<data>/backups/people-*.tar.gz` (0600, folder 0700): the database and every secrets file | Everything above at once |
 | The copy on a device, to read without a network | The browser's storage (`web/src/offline/`) | People's names and notes on a phone |
@@ -36,7 +36,7 @@ for people who run People and the disclosure policy.
 | Internet → server | The app's files, `/api/v1/*`, `/mcp`, `/healthz`, `/readyz`, `/metrics` | Anyone; the owner signed in; tokens of scripts, the CLI and agents |
 | Contacts app → server | `/dav/*`, `/.well-known/carddav` | A phone or computer with an app password |
 | Calendar app → server | `/feeds/{secret}/dates.ics` | Whoever has the address |
-| Server → calendars and address books | `internal/server/links.go` through `outbound` | The servers the owner named, with their password for an address book |
+| Server → calendars and address books | `internal/server/links.go`, `calendars.go`, `elsewhere.go` through `outbound` | The servers the owner named, with their password for an address book or a calendar account |
 | Server → OpenTodo and OpenTodo Read | `internal/opentodo`, `internal/server/reading.go` through `outbound` | The owner's other servers, with a token made there |
 | Server → webhooks | `tellHook` through `outbound` | The https addresses the owner added |
 | Server → push services | `internal/push` through `outbound` | Google's, Apple's, Mozilla's, for a browser the owner allowed |
@@ -172,16 +172,20 @@ An invitation to a calendar, a card in a shared address book, a file to import, 
 
 - **Defended:** reaching the server's own network through an address or a redirect; a name that resolves to a private address
   after the check (DNS rebinding); a password or a key following a redirect to another site; OpenTodo learning whom a private
-  promise is about, or whom any task is about; Read learning for whom a subject is looked up; a webhook learning what was written.
+  promise is about, or whom any task is about; Read learning for whom a subject is looked up; a webhook learning what was written;
+  a calendar account sending its password elsewhere; anyone but the owner being invited, or an appointment People did not make being changed.
 - **Mechanism:** `internal/outbound` checks the address actually dialled, and every redirect; a request with a secret follows
   redirects only on its own site (`sameSite`); private promises are never sent; whose a task is is worked out here, from the
   titles and labels read (`internal/store/matters.go`); Read is asked for words only; a webhook gets
-  what changed and ids, signed with a key of its own and a time, never a name (`tellHook`). Only the owner, in the app, adds a
+  what changed and ids, signed with a key of its own and a time, never a name (`tellHook`); a calendar or
+  address book on another site than its account is left out (`sameOwner`); a plan has no guests, is written only where nothing is yet
+  (`If-None-Match: *`), and only an id made here can be removed (`internal/server/calendars.go`). Only the owner, in the app, adds a
   connection.
 - **Verified by:** `TestRefusesLocalAddresses`, `TestPublic`, `TestRedirectIsChecked`, `TestAKeyNeverFollowsARedirectElsewhere`,
-  `TestOnItsSite` (`internal/outbound`), `TestOpenTodo`, `TestMatters`, `TestChooseWhoComes`, `TestReading`, `TestWebhooks`.
+  `TestOnItsSite` (`internal/outbound`), `TestOpenTodo`, `TestMatters`, `TestChooseWhoComes`, `TestReading`, `TestWebhooks`, `TestCalendarAccount`.
 - **Not defended:** a full-access OpenTodo token is what the link needs, and whoever takes `secrets/links.json` has it. With
-  `OTPE_ALLOW_PRIVATE` the owner's own network is reachable on purpose.
+  `OTPE_ALLOW_PRIVATE` the owner's own network is reachable on purpose. A token that may write can put appointments in a calendar whose account is
+  connected, and take back those made here.
 
 ### The AI provider
 

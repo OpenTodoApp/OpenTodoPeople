@@ -30,5 +30,7 @@ The first version.
   for good, with no trace.
 - **For scripts and agents:** a REST API with its OpenAPI description, `otpe` for the terminal, an MCP server with every feature, a
   plugin for Claude Code, signed webhooks, tokens that only read.
+- **Your calendars, from any account.** iCloud, Fastmail, Nextcloud or any CalDAV server: choose which calendars are read, and plan to
+  meet someone from their page straight into one of them. Google and Outlook by a secret address. It invites nobody.
 - **Your calendar knows the birthdays**, through a private address any calendar app can follow.
 - **Runs anywhere.** One container, one SQLite file, no other service, no telemetry. AGPL-3.0.

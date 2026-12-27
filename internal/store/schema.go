@@ -263,5 +263,6 @@ var migrations = []string{
 	   UNIQUE (person_id, task_id)
 	 ) STRICT;
 	 ALTER TABLE books ADD COLUMN choose INTEGER NOT NULL DEFAULT 0; -- only the cards the owner chose are read
-	 ALTER TABLE books ADD COLUMN chosen TEXT NOT NULL DEFAULT '[]'; -- their addresses`,
+	 ALTER TABLE books ADD COLUMN chosen TEXT NOT NULL DEFAULT '[]'; -- their addresses
+	 ALTER TABLE calendars ADD COLUMN login TEXT NOT NULL DEFAULT ''; -- of a CalDAV account; its password is with the secrets`,
 }

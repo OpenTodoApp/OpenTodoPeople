@@ -34,6 +34,7 @@ The connection is `https://<their server>/mcp` over Streamable HTTP with `Author
 | Their own fields, such as "Eats" | `list_fields`, `add_field`, `change_field`, `remove_field` |
 | The same person twice | `list_duplicates`, then `merge_people` or `keep_apart` for each, after their yes |
 | Appointments with people they know | `list_appointments`; `keep_appointment` writes one down as a moment, `drop_appointment` stops proposing it |
+| "Put dinner with Marta on Thursday at eight in my calendar" | `list_calendars` for one with a `login`, then `plan_meeting`; `cancel_meeting` takes it back. It invites nobody: say so |
 | What changed, or taking something back | `history`, `undo` with the `change` of the answer |
 | A question over everything they wrote | `search` and answer yourself, or `ask_people` with their AI |
 | A copy of it all | `export_people` |

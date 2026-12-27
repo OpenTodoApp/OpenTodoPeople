@@ -90,6 +90,10 @@ export function Contacts({ words, onNote, onFail }: PageProps) {
               type: 'url',
               hint: t.addressHint,
               placeholder: 'https://cloud.example.com/remote.php/dav',
+              known: [
+                ['iCloud', 'https://contacts.icloud.com'],
+                ['Fastmail', 'https://carddav.fastmail.com'],
+              ],
             },
             { name: 'login', label: words.set.app.user },
             { name: 'password', label: words.set.app.password, type: 'password', hint: t.passwordHint },

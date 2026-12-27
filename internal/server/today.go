@@ -154,15 +154,17 @@ func (s *Server) readCapture(w http.ResponseWriter, r *http.Request, v *visitor)
 
 // captured is one thing read from a sentence, as the person confirmed it.
 type captured struct {
-	Kind   string   `json:"kind"`
-	People []int64  `json:"people"`
-	New    []string `json:"new"` // names of people to add
-	Text   string   `json:"text"`
-	Day    string   `json:"day"`
-	Time   string   `json:"time"`
-	Moment string   `json:"moment"`
-	Who    string   `json:"who"`
-	On     string   `json:"on"`
+	Kind   string  `json:"kind"`
+	People []int64 `json:"people"`
+	// Unsure is there so that what capture gave can be sent back as it is; a name that is still unclear is refused.
+	Unsure []capture.Choice `json:"unsure"`
+	New    []string         `json:"new"` // names of people to add
+	Text   string           `json:"text"`
+	Day    string           `json:"day"`
+	Time   string           `json:"time"`
+	Moment string           `json:"moment"`
+	Who    string           `json:"who"`
+	On     string           `json:"on"`
 }
 
 var errCaptured = &failure{http.StatusBadRequest, "captured", "Say who it is about, and what it is: moment, promise, remember, next, gift or birthday."}
@@ -178,7 +180,7 @@ func (s *Server) saveCapture(w http.ResponseWriter, r *http.Request, _ *visitor)
 		return errCaptured
 	}
 	for _, it := range in.Items {
-		if len(it.People)+len(it.New) == 0 || len(it.People)+len(it.New) > 50 {
+		if len(it.Unsure) > 0 || len(it.People)+len(it.New) == 0 || len(it.People)+len(it.New) > 50 {
 			return errCaptured
 		}
 		switch it.Kind {

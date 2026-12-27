@@ -2,9 +2,11 @@ package main
 
 import (
 	"cmp"
+	"errors"
 	"flag"
 	"fmt"
 	"net/url"
+	"os"
 	"strconv"
 	"strings"
 )
@@ -493,4 +495,74 @@ func appointments(c *command) error {
 		row(w, a.ID, a.Day, a.Time, a.Title, strings.Join(with, ", "), a.Place)
 	}
 	return w.Flush()
+}
+
+// calendar finds one that can be written in by its name or id; without a name, there must be only one.
+func (c *command) calendar(name string) (id, called string, err error) {
+	var got struct {
+		Calendars []struct{ ID, Name, Login string }
+	}
+	if err := c.call(c.ctx, "GET", "/api/v1/calendars", nil, &got); err != nil {
+		return "", "", err
+	}
+	var names []string
+	for _, k := range got.Calendars {
+		if k.Login == "" {
+			continue
+		}
+		if k.ID == name || strings.EqualFold(k.Name, name) {
+			return k.ID, k.Name, nil
+		}
+		names = append(names, k.Name)
+	}
+	if len(names) == 0 {
+		return "", "", errors.New("no calendar can be written in: connect an account in Settings › Links, or use -o FILE")
+	}
+	return "", "", fmt.Errorf("no such calendar: there is %s", strings.Join(names, ", "))
+}
+
+func plan(c *command) error {
+	var title, on, at, place, name, file, cancel string
+	var minutes int
+	words, err := c.flags(func(fs *flag.FlagSet) {
+		fs.StringVar(&title, "title", "", "")
+		fs.StringVar(&on, "day", "", "")
+		fs.StringVar(&at, "time", "", "")
+		fs.IntVar(&minutes, "minutes", 60, "")
+		fs.StringVar(&place, "place", "", "")
+		fs.StringVar(&name, "calendar", "", "")
+		fs.StringVar(&file, "o", "", "")
+		fs.StringVar(&cancel, "cancel", "", "")
+	})
+	if err != nil {
+		return err
+	}
+	if (cancel == "" && (len(words) == 0 || on == "")) || (cancel != "" && name == "") || (name == "") == (file == "") {
+		return c.usage("plan WHO… -day DAY [-time 18:30] [-title TEXT] -calendar NAME | -o FILE")
+	}
+	var id, called string
+	if name != "" {
+		if id, called, err = c.calendar(name); err != nil {
+			return err
+		}
+	}
+	if cancel != "" {
+		return c.change("DELETE", "/plans/"+url.PathEscape(cancel)+"?calendar="+url.QueryEscape(id), nil, "Taken out of "+called)
+	}
+	people, _, err := c.everyone(words)
+	if err != nil {
+		return err
+	}
+	var made struct{ UID, File string }
+	body := map[string]any{"people": people, "title": title, "day": on, "time": at, "minutes": minutes, "place": place, "calendar": id}
+	if printed, err := c.ask("POST", "/plans", body, &made); err != nil || printed && file == "" {
+		return err
+	}
+	if file == "" {
+		return c.say("In %s. Take it back with: otpe plan -cancel %s -calendar %q", called, made.UID, called)
+	}
+	if err := os.WriteFile(file, []byte(made.File), 0o600); err != nil {
+		return err
+	}
+	return c.say("Written to %s", file)
 }

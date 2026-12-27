@@ -11,6 +11,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -524,4 +525,100 @@ func TestAppPasswordsThatOnlyRead(t *testing.T) {
 	if n := len(b.must(200, "GET", "/api/v1/people", nil)["people"].([]any)); n != 1 {
 		t.Errorf("%d people", n)
 	}
+}
+
+// The calendars of an account are found, chosen, read, and take what the owner plans; nothing else there changes.
+func TestCalendarAccount(t *testing.T) {
+	s, b := owned(t)
+	now, ticks := s.Now(), atomic.Int64{}
+	s.Now = func() time.Time { return now.Add(time.Duration(ticks.Add(1))) } // a calendar is never read twice in the same instant
+	marta := b.add("/api/v1/people", map[string]any{"name": "Marta Ferri"})
+	const event = "BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:1\r\nDTSTART:20261227T180000Z\r\nSUMMARY:Dinner with Marta\r\nEND:VEVENT\r\nEND:VCALENDAR"
+	files := map[string]string{"/cal/home/1.ics": event}
+	var mu sync.Mutex
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		defer mu.Unlock()
+		if _, p, _ := r.BasicAuth(); p != "app-password" {
+			w.WriteHeader(401)
+			return
+		}
+		reply := func(body string) {
+			w.WriteHeader(207)
+			_, _ = io.WriteString(w, `<d:multistatus xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav">`+body+`</d:multistatus>`)
+		}
+		one := func(href, prop string) string {
+			return `<d:response><d:href>` + href + `</d:href><d:propstat><d:prop>` + prop + `</d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>`
+		}
+		calendar := func(name, holds string) string {
+			return `<d:displayname>` + name + `</d:displayname><d:resourcetype><d:collection/><c:calendar/></d:resourcetype><c:supported-calendar-component-set><c:comp name="` + holds + `"/></c:supported-calendar-component-set>`
+		}
+		switch {
+		case r.URL.Path == "/.well-known/caldav":
+			http.Redirect(w, r, "/me/", http.StatusMovedPermanently)
+		case r.Method == "PROPFIND" && r.URL.Path == "/me/":
+			reply(one("/me/", `<c:calendar-home-set><d:href>/cal/</d:href></c:calendar-home-set>`))
+		case r.Method == "PROPFIND" && r.URL.Path == "/cal/":
+			reply(one("/cal/", `<d:resourcetype><d:collection/></d:resourcetype>`) + one("/cal/home/", calendar("Home", "VEVENT")) + one("/cal/todo/", calendar("Reminders", "VTODO")) +
+				one("https://elsewhere.example/cal/", calendar("Bait", "VEVENT")))
+		case r.Method == "REPORT" && r.URL.Path == "/cal/home/":
+			var all string
+			for at, f := range files {
+				all += one(at, `<c:calendar-data>`+f+`</c:calendar-data>`)
+			}
+			reply(all)
+		case r.Method == "PUT" && r.Header.Get("If-None-Match") == "*":
+			raw, _ := io.ReadAll(r.Body)
+			files[r.URL.Path] = string(raw)
+			w.WriteHeader(201)
+		case r.Method == "DELETE":
+			delete(files, r.URL.Path)
+			w.WriteHeader(204)
+		default:
+			w.WriteHeader(404)
+		}
+	}))
+	defer srv.Close()
+	in := map[string]any{"url": srv.URL, "login": "ada", "password": "wrong"}
+	b.must(400, "POST", "/api/v1/calendars/find", in)
+	in["password"] = "app-password"
+	found := b.must(200, "POST", "/api/v1/calendars/find", in)["calendars"]
+	if count(found) != 1 || at(found, 0, "name") != "Home" { // no reminders, and nothing on another site
+		t.Fatalf("found: %v", found)
+	}
+	agentOf(b).must(403, "POST", "/api/v1/calendars/find", in)
+	in["calendars"] = found
+	list := b.must(200, "POST", "/api/v1/calendars", in)
+	if b.must(200, "POST", "/api/v1/calendars", in); count(b.must(200, "GET", "/api/v1/calendars", nil)["calendars"]) != 1 {
+		t.Error("the same one is there twice")
+	}
+	if at(list, "calendars", 0, "login") != "ada" || strings.Contains(jsonText(list), "app-password") {
+		t.Fatalf("calendars: %v", list)
+	}
+	id := at(list, "calendars", 0, "id").(string)
+	titles := func() string {
+		return jsonText(b.must(200, "GET", "/api/v1/appointments", nil)["appointments"])
+	}
+	if !strings.Contains(titles(), "Dinner with Marta") {
+		t.Fatalf("appointments: %s", titles())
+	}
+
+	plan := map[string]any{"people": []any{num(marta)}, "title": "Walk with Marta, by the river", "day": "2027-01-03", "time": "18:30", "place": "Milan"}
+	made := b.must(201, "POST", "/api/v1/plans", plan)
+	if made["saved"] != false || !strings.Contains(made["file"].(string), "DTSTART:20270103T") || strings.Contains(made["file"].(string), "ATTENDEE") || len(files) != 1 {
+		t.Fatalf("only a file: %v", made)
+	}
+	plan["calendar"] = id
+	made = b.must(201, "POST", "/api/v1/plans", plan)
+	if made["saved"] != true || len(files) != 2 || !strings.Contains(titles(), "Walk with Marta, by the river") {
+		t.Fatalf("in the calendar: %v %s", made, titles())
+	}
+	b.must(204, "DELETE", "/api/v1/plans/"+made["uid"].(string)+"?calendar="+id, nil)
+	if len(files) != 1 || strings.Contains(titles(), "Walk") {
+		t.Errorf("taken back: %v", files)
+	}
+	b.must(404, "DELETE", "/api/v1/plans/1?calendar="+id, nil) // not made here
+	b.must(404, "POST", "/api/v1/plans", map[string]any{"people": []any{999}, "title": "x", "day": "2027-01-03"})
+	b.must(400, "POST", "/api/v1/plans", map[string]any{"title": "x", "day": "soon"})
+	b.must(204, "DELETE", "/api/v1/calendars/"+id, nil)
 }

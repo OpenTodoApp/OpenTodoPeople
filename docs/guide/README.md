@@ -20,6 +20,7 @@ What each part of People is for and how to use it. The question mark beside a ti
 - [With OpenTodo Read](read.md)
 - [Calendars](calendars.md)
 - [Contacts](contacts.md)
+- [Integrations](integrations.md)
 - [The AI](ai.md)
 - [Connected apps](agents.md)
 - [Your data](data.md)

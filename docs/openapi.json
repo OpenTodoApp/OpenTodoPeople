@@ -1164,6 +1164,9 @@
                           "id": {
                             "type": "integer"
                           },
+                          "place": {
+                            "type": "string"
+                          },
                           "source": {
                             "type": "string"
                           },
@@ -2218,6 +2221,9 @@
                           "id": {
                             "type": "string"
                           },
+                          "login": {
+                            "type": "string"
+                          },
                           "name": {
                             "type": "string"
                           },
@@ -2228,8 +2234,7 @@
                         "required": [
                           "checked",
                           "id",
-                          "name",
-                          "problem"
+                          "name"
                         ],
                         "type": "object"
                       },
@@ -2270,7 +2275,27 @@
               "schema": {
                 "additionalProperties": false,
                 "properties": {
+                  "calendars": {
+                    "items": {
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "url": {
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  "login": {
+                    "type": "string"
+                  },
                   "name": {
+                    "type": "string"
+                  },
+                  "password": {
                     "type": "string"
                   },
                   "url": {
@@ -2297,6 +2322,9 @@
                             "type": "string"
                           },
                           "id": {
+                            "type": "string"
+                          },
+                          "login": {
                             "type": "string"
                           },
                           "name": {
@@ -2358,7 +2386,109 @@
             "session": []
           }
         ],
-        "summary": "Reads a calendar at an iCalendar address.",
+        "summary": "Reads a calendar at an iCalendar address, or the `calendars` chosen of a CalDAV account.",
+        "tags": [
+          "Links"
+        ]
+      }
+    },
+    "/api/v1/calendars/find": {
+      "post": {
+        "description": "Signed in, with a session or a token. A person in the app, not a token. Closed on the public demo.",
+        "operationId": "postCalendarsFind",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "login": {
+                    "type": "string"
+                  },
+                  "password": {
+                    "type": "string"
+                  },
+                  "url": {
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "calendars": {
+                      "items": {
+                        "properties": {
+                          "name": {
+                            "type": "string"
+                          },
+                          "url": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "name",
+                          "url"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "calendars"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Bad Request: `calendar`"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unauthorized: `signed_out`"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Forbidden: `demo`, `humans_only`"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "The calendars of a CalDAV account such as iCloud, Fastmail or Nextcloud, to choose from. Nothing is kept.",
         "tags": [
           "Links"
         ]
@@ -2572,6 +2702,10 @@
                         "text": {
                           "type": "string"
                         },
+                        "unsure": {
+                          "items": {},
+                          "type": "array"
+                        },
                         "who": {
                           "type": "string"
                         }
@@ -2624,7 +2758,7 @@
                 }
               }
             },
-            "description": "Bad Request: `captured`, `invalid`"
+            "description": "Bad Request: `captured`, `invalid`, `unclear`"
           },
           "401": {
             "content": {
@@ -9329,6 +9463,166 @@
         "summary": "A photo.",
         "tags": [
           "People"
+        ]
+      }
+    },
+    "/api/v1/plans": {
+      "post": {
+        "description": "Signed in, with a session or a token.",
+        "operationId": "postPlans",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "calendar": {
+                    "type": "string"
+                  },
+                  "day": {
+                    "type": "string"
+                  },
+                  "minutes": {
+                    "type": "integer"
+                  },
+                  "people": {
+                    "items": {
+                      "type": "integer"
+                    },
+                    "type": "array"
+                  },
+                  "place": {
+                    "type": "string"
+                  },
+                  "time": {
+                    "type": "string"
+                  },
+                  "title": {
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "file": {
+                      "type": "string"
+                    },
+                    "saved": {
+                      "type": "boolean"
+                    },
+                    "uid": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "file",
+                    "saved",
+                    "uid"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Bad Request: `plan`"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unauthorized: `signed_out`"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not Found: `not_found`"
+          }
+        },
+        "summary": "Makes an appointment with someone: its iCalendar `file`, and with a `calendar` of an account it is put there too. Nobody is invited.",
+        "tags": [
+          "Moments"
+        ]
+      }
+    },
+    "/api/v1/plans/{uid}": {
+      "delete": {
+        "description": "Signed in, with a session or a token.",
+        "operationId": "deletePlansUid",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "uid",
+            "required": true,
+            "schema": {
+              "type": [
+                "integer",
+                "string"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "calendar",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unauthorized: `signed_out`"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not Found: `not_found`"
+          }
+        },
+        "summary": "Takes back an appointment made here from the `calendar` it was put in.",
+        "tags": [
+          "Moments"
         ]
       }
     },

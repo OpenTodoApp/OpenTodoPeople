@@ -45,31 +45,33 @@ export function ChooseDialog({
   return (
     <Dialog title={title} words={words} onClose={onClose}>
       {line && <p className="text-body text-muted">{line}</p>}
-      <div className="flex items-center gap-2">
-        <input
-          type="search"
-          className="ui-input min-w-0 flex-1"
-          aria-label={t.find}
-          placeholder={t.find}
-          value={typed}
-          onChange={(e) => setTyped(e.target.value)}
-          autoComplete="off"
-          data-focus
-        />
-        <Button
-          variant="ghost"
-          onClick={() =>
-            set(
-              found.map((c) => c.id),
-              !every,
-            )
-          }
-          disabled={!found.length}
-        >
-          {every ? t.none : t.all}
-        </Button>
-      </div>
-      <ul className="-mx-2 h-[min(24rem,50dvh)] overflow-y-auto" aria-label={title}>
+      {all.length > 8 && (
+        <div className="flex items-center gap-2">
+          <input
+            type="search"
+            className="ui-input min-w-0 flex-1"
+            aria-label={t.find}
+            placeholder={t.find}
+            value={typed}
+            onChange={(e) => setTyped(e.target.value)}
+            autoComplete="off"
+            data-focus
+          />
+          <Button
+            variant="ghost"
+            onClick={() =>
+              set(
+                found.map((c) => c.id),
+                !every,
+              )
+            }
+            disabled={!found.length}
+          >
+            {every ? t.none : t.all}
+          </Button>
+        </div>
+      )}
+      <ul className={`-mx-2 overflow-y-auto ${all.length > 8 ? 'h-[min(24rem,50dvh)]' : ''}`} aria-label={title}>
         {found.map((c) => {
           const on = chosen.has(c.id)
           return (

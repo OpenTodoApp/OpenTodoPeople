@@ -1,3 +1,4 @@
+import { saveFile } from '../app/saveFile'
 import type { ThemeDocument } from './kit/theme-kit.js'
 
 /** `nord.opentodo-theme.json`, as OpenTodo names its exports. */
@@ -14,12 +15,7 @@ export function themeFileName(name: string): string {
 
 /** Gives the person a theme as a file that the apps of the family import. */
 export function saveTheme(doc: ThemeDocument): void {
-  const url = URL.createObjectURL(new Blob([JSON.stringify(doc, null, 2) + '\n'], { type: 'application/json' }))
-  const a = document.createElement('a')
-  a.href = url
-  a.download = themeFileName(doc.name)
-  a.click()
-  setTimeout(() => URL.revokeObjectURL(url), 10_000)
+  saveFile(themeFileName(doc.name), 'application/json', JSON.stringify(doc, null, 2) + '\n')
 }
 
 /** What a text brought: themes to add, or why not. */

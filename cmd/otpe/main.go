@@ -65,6 +65,9 @@ What happened, what to remember
   otpe dates [-within 60]   birthdays and other dates coming up
   otpe date WHO ON [-label TEXT] [-kind birthday|anniversary|other] [-before DAYS]; -edit ID, -rm ID
   otpe appointments [-from DAY] [-to DAY]   those with people you know; -keep ID writes one down, -drop ID does not
+  otpe plan WHO… -day DAY [-time 18:30] [-minutes 60] [-title TEXT] [-place PLACE] [-calendar NAME | -o FILE]
+                            an appointment with them, in a calendar of an account or as a file; it invites nobody
+  otpe plan -cancel UID -calendar NAME   takes one back
 
 In order
   otpe circles [-add NAME | -edit ID | -rm ID] [-name NAME] [-every DAYS] [-colour HUE]
@@ -159,7 +162,7 @@ func commands() map[string]func(*command) error {
 	return map[string]func(*command) error{
 		"today": today, "add": add, "rest": rest,
 		"people": people, "person": person, "new": newPerson, "set": setPerson, "rm": removePerson, "many": many, "tie": tie, "search": search,
-		"moments": moments, "moment": moment, "notes": notes, "matters": matters, "tasks": tasks, "ties": ties, "note": note, "done": done, "dates": dates, "date": date, "appointments": appointments,
+		"moments": moments, "moment": moment, "notes": notes, "matters": matters, "tasks": tasks, "ties": ties, "note": note, "done": done, "dates": dates, "date": date, "appointments": appointments, "plan": plan,
 		"circles": circles, "fields": fields, "tidy": tidy, "merge": merge, "history": history, "undo": undo,
 		"ask": ask, "brief": brief, "draft": draft, "reading": reading, "ai": showAI,
 		"import": importFile, "export": export, "links": links, "opentodo": openTodo,

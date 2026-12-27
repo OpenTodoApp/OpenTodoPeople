@@ -122,6 +122,11 @@ func TestCapture(t *testing.T) {
 	if n := count(b.must(200, "GET", "/api/v1/notes?kind=promise", nil)["notes"]); n != 1 {
 		t.Errorf("%d promises", n)
 	}
+	// What was read goes back as it was, unless a name is still unclear.
+	b.must(201, "POST", "/api/v1/capture/save", map[string]any{"items": b.must(200, "POST", "/api/v1/capture", map[string]any{"text": "Call with Marta about the boat"})["items"]})
+	b.must(400, "POST", "/api/v1/capture/save", map[string]any{"items": []any{
+		map[string]any{"kind": "moment", "people": []int64{num(marta)}, "text": "Boat", "unsure": []any{map[string]any{"word": "Tom", "ids": []int64{1, 2}}}},
+	}})
 	// All or none.
 	before := count(b.must(200, "GET", "/api/v1/moments", nil)["moments"])
 	b.must(400, "POST", "/api/v1/capture/save", map[string]any{"items": []any{

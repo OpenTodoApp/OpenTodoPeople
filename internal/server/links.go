@@ -1,13 +1,11 @@
 package server
 
 import (
-	"bytes"
 	"context"
 	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -15,8 +13,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/OpenTodoApp/OpenTodoPeople/internal/day"
-	"github.com/OpenTodoApp/OpenTodoPeople/internal/ical"
 	"github.com/OpenTodoApp/OpenTodoPeople/internal/outbound"
 	"github.com/OpenTodoApp/OpenTodoPeople/internal/store"
 )
@@ -39,7 +35,10 @@ func (s *Server) linkRoutes() {
 	mine := signedIn.demoDenied().humansOnly() // what this server reaches, and what it tells, a person decides
 	s.handle("GET /api/v1/calendars", signedIn, s.calendars)
 	s.handle("POST /api/v1/calendars", mine, s.addCalendar)
+	s.handle("POST /api/v1/calendars/find", mine, s.findCalendars)
 	s.handle("DELETE /api/v1/calendars/{id}", mine, s.removeCalendar)
+	s.handle("POST /api/v1/plans", signedIn, s.plan)
+	s.handle("DELETE /api/v1/plans/{uid}", signedIn, s.unplan)
 	s.handle("GET /api/v1/books", signedIn, s.books)
 	s.handle("POST /api/v1/books", mine, s.addBook)
 	s.handle("DELETE /api/v1/books/{id}", mine, s.removeBook)
@@ -70,97 +69,6 @@ func (s *Server) linkAddress(raw string) (string, error) {
 	return u.String(), nil
 }
 
-func (s *Server) calendars(w http.ResponseWriter, r *http.Request, _ *visitor) error {
-	list, err := s.Store.Calendars(r.Context())
-	if err != nil {
-		return err
-	}
-	s.answer(w, http.StatusOK, map[string]any{"calendars": list})
-	return nil
-}
-
-func (s *Server) addCalendar(w http.ResponseWriter, r *http.Request, v *visitor) error {
-	if err := s.slow(r); err != nil {
-		return err
-	}
-	var in struct {
-		Name string `json:"name"`
-		URL  string `json:"url"`
-	}
-	if err := read(r, &in); err != nil {
-		return err
-	}
-	at, err := s.linkAddress(in.URL)
-	if err != nil {
-		return err
-	}
-	if list, err := s.Store.Calendars(r.Context()); err != nil {
-		return err
-	} else if len(list) >= linksMost {
-		return errMost
-	}
-	data, err := s.fetchCalendar(r.Context(), at)
-	if err != nil {
-		return &failure{http.StatusBadRequest, "calendar", "This calendar could not be read " + shortError(err) + "."}
-	}
-	if in.Name = strings.TrimSpace(in.Name); in.Name == "" {
-		in.Name = shorten(ical.Name(data), 80)
-	}
-	if in.Name == "" {
-		u, _ := url.Parse(at)
-		in.Name = u.Hostname()
-	}
-	id, err := s.Store.AddCalendar(r.Context(), in.Name, at)
-	if err != nil {
-		return err
-	}
-	if err := s.keepCalendar(r.Context(), id, data); err != nil {
-		return err
-	}
-	return s.calendars(w, r, v)
-}
-
-func (s *Server) removeCalendar(w http.ResponseWriter, r *http.Request, _ *visitor) error {
-	if err := s.Store.RemoveCalendar(r.Context(), r.PathValue("id")); err != nil {
-		return err
-	}
-	w.WriteHeader(http.StatusNoContent)
-	return nil
-}
-
-var errNoCalendar = errors.New("it is not a calendar")
-
-func (s *Server) fetchCalendar(ctx context.Context, at string) ([]byte, error) {
-	a, err := s.Client.Get(ctx, outbound.Request{URL: at, Accept: "text/calendar, */*;q=0.5", Limit: 20 << 20})
-	if err != nil {
-		return nil, err
-	}
-	if a.Status != http.StatusOK {
-		return nil, fmt.Errorf("it answered %d", a.Status)
-	}
-	if !bytes.Contains(a.Body, []byte("BEGIN:VCALENDAR")) {
-		return nil, errNoCalendar
-	}
-	return a.Body, nil
-}
-
-func (s *Server) keepCalendar(ctx context.Context, id string, data []byte) error {
-	c, err := s.Store.Choices(ctx)
-	if err != nil {
-		return err
-	}
-	today := s.today(ctx)
-	from, to := day.Add(today, -14), day.Add(today, 60)
-	events, err := ical.Read(data, from, to, c.Zone())
-	problem := ""
-	if err != nil {
-		problem = "it is not a calendar"
-	} else if err := s.Store.SaveEvents(ctx, id, from, to, events, s.Now()); err != nil {
-		return err
-	}
-	return s.Store.CalendarChecked(ctx, id, problem, s.Now())
-}
-
 // readLinks reads every calendar and address book now.
 func (s *Server) readLinks(w http.ResponseWriter, r *http.Request, _ *visitor) error {
 	if err := s.slow(r); err != nil {
@@ -184,21 +92,7 @@ func (s *Server) readAllLinks(ctx context.Context, now bool) error {
 		if !now && s.Now().Sub(c.Checked) < readerEvery {
 			continue
 		}
-		at, err := s.Store.LinkSecret("calendar/" + c.ID)
-		if err != nil {
-			return err
-		}
-		data, err := s.fetchCalendar(ctx, at)
-		if ctx.Err() != nil {
-			return ctx.Err()
-		}
-		if err != nil {
-			if err := s.Store.CalendarChecked(ctx, c.ID, shortError(err), s.Now()); err != nil {
-				return err
-			}
-			continue
-		}
-		if err := s.keepCalendar(ctx, c.ID, data); err != nil {
+		if err := s.readCalendar(ctx, c); err != nil {
 			return err
 		}
 	}

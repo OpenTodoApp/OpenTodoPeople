@@ -45,6 +45,7 @@ The address and the token are kept in `otpe/config.json` in the user's config fo
 | Tasks in their OpenTodo about someone | `otpe tasks -about`; `otpe tasks -done ID`; `otpe tasks -for WHO ID` says whom one is about, `-not WHO ID` that it is not |
 | Birthdays | `otpe dates -within 30`; `otpe date WHO 1986-04-12` |
 | Appointments with people they know | `otpe appointments`; `-keep ID` writes one down |
+| Planning to meet someone | `otpe plan WHO -day 2027-01-03 -time 18:30 -calendar NAME` when they said when; it invites nobody. Without a calendar account, `-o walk.ics` |
 | Circles and their rhythm, their own fields | `otpe circles`, `otpe fields` |
 | Someone there twice | `otpe tidy`, then `otpe merge KEEP OTHER` or `otpe tidy -apart ID ID` |
 | What changed, taking it back | `otpe history`, `otpe undo NUMBER` |

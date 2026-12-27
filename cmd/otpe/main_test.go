@@ -117,6 +117,12 @@ func TestADayWithOtpe(t *testing.T) {
 	says(t, "today", "-more")
 	says(t, "rest", "tom", "-days", "10")
 	says(t, "appointments")
+	ics := filepath.Join(t.TempDir(), "walk.ics")
+	says(t, "plan", "marta", "tom", "-day", "2027-01-03", "-time", "18:30", "-o", ics)
+	if raw, err := os.ReadFile(ics); err != nil || !strings.Contains(string(raw), "SUMMARY:Marta Ferri\\, Tom Okafor") {
+		t.Errorf("the plan: %s %v", raw, err)
+	}
+	has(t, fails(t, "plan", "marta", "-day", "2027-01-03", "-calendar", "Home"), "no calendar can be written in")
 	says(t, "tie", "marta", "friend", "tom")
 	has(t, says(t, "person", "tom"), "friend", "Marta Ferri")
 	has(t, says(t, "ties"), "Marta Ferri", "friend", "Tom Okafor")

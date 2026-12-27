@@ -13,6 +13,7 @@ import { DateDialog } from './DateDialog'
 import { out, reach, talk, tieName, wayIcon, wayName } from './kinds'
 import { OpenPart, TaskDialog } from './Matters'
 import { MomentDialog } from './MomentDialog'
+import { PlanDialog } from './PlanDialog'
 import { MomentRow } from './MomentRow'
 import { NoteDialog, NoteRow } from './NoteRow'
 import { MergeDialog, TieDialog } from './Others'
@@ -30,6 +31,7 @@ type Open =
   | 'draft'
   | 'rest'
   | 'task'
+  | 'plan'
   | { note: NoteKind; who?: Note['who'] }
   | { date?: ImportantDate }
 
@@ -158,6 +160,7 @@ function Shown({ view }: { view: PersonView }) {
                         null,
                       ]
                     : []),
+                  { label: words.plan.title, icon: 'calendar', run: () => setOpen('plan') },
                   { label: words.matters.link, icon: 'check', run: () => setOpen('task') },
                   { label: words.person.pause, icon: 'clock', run: () => setOpen('rest') },
                   { label: words.person.addTie, icon: 'users', run: () => setOpen('tie') },
@@ -245,6 +248,7 @@ function Shown({ view }: { view: PersonView }) {
       {open === 'moment' && <MomentDialog people={[p]} onClose={close} />}
       {open === 'tie' && <TieDialog person={p} onClose={close} />}
       {open === 'task' && <TaskDialog person={p} onClose={close} />}
+      {open === 'plan' && <PlanDialog person={p} onClose={close} />}
       {open === 'merge' && <MergeDialog person={p} onClose={close} />}
       {open === 'rest' && <RestDialog person={p} onClose={close} />}
       {open === 'erase' && <EraseDialog person={p} onClose={close} />}

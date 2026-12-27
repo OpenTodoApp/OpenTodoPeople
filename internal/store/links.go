@@ -11,6 +11,7 @@ import (
 type Calendar struct {
 	ID      string    `json:"id"`
 	Name    string    `json:"name"`
+	Login   string    `json:"login,omitempty"` // of its account (CalDAV): one that can be written in
 	Checked time.Time `json:"checked,omitzero"`
 	Problem string    `json:"problem,omitempty"`
 }
@@ -25,18 +26,18 @@ func when(unix int64) time.Time {
 // Calendars lists them.
 func (s *Store) Calendars(ctx context.Context) ([]Calendar, error) {
 	all := []Calendar{}
-	return all, each(ctx, s.rd, "SELECT id, name, checked_at, problem FROM calendars ORDER BY rowid", nil, func(scan func(...any) error) error {
+	return all, each(ctx, s.rd, "SELECT id, name, login, checked_at, problem FROM calendars ORDER BY rowid", nil, func(scan func(...any) error) error {
 		var c Calendar
 		var at int64
-		err := scan(&c.ID, &c.Name, &at, &c.Problem)
+		err := scan(&c.ID, &c.Name, &c.Login, &at, &c.Problem)
 		c.Checked = when(at)
 		all = append(all, c)
 		return err
 	})
 }
 
-// AddCalendar adds one and keeps its address with the secrets.
-func (s *Store) AddCalendar(ctx context.Context, name, address string) (string, error) {
+// AddCalendar adds one and keeps its address with the secrets, and the password when it is of an account (CalDAV).
+func (s *Store) AddCalendar(ctx context.Context, name, address, login, password string) (string, error) {
 	name, err := line("The name", name)
 	if err != nil {
 		return "", err
@@ -45,7 +46,12 @@ func (s *Store) AddCalendar(ctx context.Context, name, address string) (string, 
 	if err := s.SetLinkSecret("calendar/"+id, address); err != nil {
 		return "", err
 	}
-	_, err = s.db.ExecContext(ctx, "INSERT INTO calendars (id, name) VALUES (?, ?)", id, name)
+	if login != "" {
+		if err := s.SetLinkSecret("calendar-password/"+id, password); err != nil {
+			return "", err
+		}
+	}
+	_, err = s.db.ExecContext(ctx, "INSERT INTO calendars (id, name, login) VALUES (?, ?, ?)", id, name, login)
 	return id, err
 }
 
@@ -63,7 +69,7 @@ func (s *Store) RemoveCalendar(ctx context.Context, id string) error {
 	if err := s.ForgetEvents(ctx, id); err != nil {
 		return err
 	}
-	return s.SetLinkSecret("calendar/"+id, "")
+	return errors.Join(s.SetLinkSecret("calendar/"+id, ""), s.SetLinkSecret("calendar-password/"+id, ""))
 }
 
 // Book is an address book elsewhere, read from and never written to.

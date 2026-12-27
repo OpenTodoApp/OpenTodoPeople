@@ -20,6 +20,7 @@ export const PAGES = [
   'read',
   'calendars',
   'contacts',
+  'integrations',
   'ai',
   'agents',
   'data',
