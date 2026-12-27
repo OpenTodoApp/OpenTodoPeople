@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { api, Refusal, type Me, type Status } from '../api'
 import type { Words } from '../i18n/words'
 import { CommandBar } from '../keys/CommandBar'
@@ -17,7 +17,6 @@ import { PlacesPage } from '../people/PlacesPage'
 import { PromisesPage } from '../people/PromisesPage'
 import { SearchPage } from '../people/SearchPage'
 import { TidyPage } from '../people/TidyPage'
-import { SettingsView } from '../settings/SettingsView'
 import { TodayPage } from '../today/TodayPage'
 import { Button, Dialog, Drawer, Icon, PullToRefresh, Sheet } from '../ui'
 import { changed, useLoad } from './data'
@@ -25,6 +24,8 @@ import { dayOf } from './day'
 import { pathTo, places, Sidebar, TabBar, tabBarRoom } from './Menu'
 import { go, useRoute } from './route'
 import { AppContext, type AppState, type Over } from './useApp'
+
+const SettingsView = lazy(() => import('../settings/SettingsView').then((m) => ({ default: m.SettingsView })))
 
 type Said = { text: string; undo?: number[]; bad?: boolean }
 
@@ -148,6 +149,15 @@ export function Shell({
     goSettings: () => go('/settings'),
   })
 
+  // The first time, the day is the one of the device the owner is on.
+  const unset = choices?.timezone === '' && !status.demo
+  useEffect(() => {
+    if (!unset) return
+    const { timeZone } = Intl.DateTimeFormat().resolvedOptions()
+    const language = document.documentElement.lang === 'it' ? 'it' : 'en'
+    api.choose({ timezone: timeZone, language }).then(changed, () => {}) // the next time
+  }, [unset])
+
   const close = () => setOver(null)
   const menu = () => setDrawer(true)
   const page = () => {
@@ -174,15 +184,17 @@ export function Shell({
         return <TidyPage onMenu={menu} />
       case 'settings':
         return (
-          <SettingsView
-            words={words}
-            me={me}
-            demo={status.demo}
-            version={status.version}
-            section={route.section}
-            onMe={onMe}
-            onOut={onOut}
-          />
+          <Suspense fallback={<div className="flex-1" />}>
+            <SettingsView
+              words={words}
+              me={me}
+              demo={status.demo}
+              version={status.version}
+              section={route.section}
+              onMe={onMe}
+              onOut={onOut}
+            />
+          </Suspense>
         )
     }
   }
@@ -347,7 +359,7 @@ function Toast({
     <div
       ref={box}
       popover="manual"
-      aria-live={said?.bad ? 'assertive' : 'polite'}
+      aria-live="polite"
       className={`pointer-events-none fixed inset-auto inset-x-4 m-0 w-auto justify-center border-0 bg-transparent p-0 ${said ? 'flex' : ''} ${high ? 'bottom-[calc(1rem+env(safe-area-inset-bottom))] max-lg:bottom-[calc(6rem+env(safe-area-inset-bottom))]' : 'bottom-[calc(1rem+env(safe-area-inset-bottom))]'}`}
     >
       {said && (
@@ -358,7 +370,9 @@ function Toast({
           <span className={said.bad ? 'text-danger' : 'text-success'}>
             <Icon name={said.bad ? 'x' : 'check'} />
           </span>
-          <p className="min-w-0 py-1 wrap-anywhere">{said.text}</p>
+          <p role={said.bad ? 'alert' : undefined} className="min-w-0 py-1 wrap-anywhere">
+            {said.text}
+          </p>
           {said.undo && (
             <Button
               variant="ghost"

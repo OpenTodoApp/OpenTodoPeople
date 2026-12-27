@@ -3,7 +3,6 @@ import type { Words } from '../i18n/words'
 
 // Days as people say them. A day is written 2026-12-27 and has no time zone: it is read as one of this device.
 
-
 /** The app's language, as this device writes it: English is not the same day in London and in New York. */
 export function lang(): string {
   const app = document.documentElement.lang || 'en'

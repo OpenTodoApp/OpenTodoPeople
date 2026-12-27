@@ -4,13 +4,13 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { api } from '../api'
 import { onReach, reach } from './reach'
 
-const fromServer = () => Promise.resolve(new Response('{"labels":[]}'))
-const fromCopy = () => Promise.resolve(new Response('{"labels":[]}', { headers: { 'Otr-Copy': '1' } }))
+const fromServer = () => Promise.resolve(new Response('{"circles":[]}'))
+const fromCopy = () => Promise.resolve(new Response('{"circles":[]}', { headers: { 'Otpe-Copy': '1' } }))
 const nothing = () => Promise.reject(new TypeError('no answer'))
 
 afterEach(async () => {
   vi.stubGlobal('fetch', fromServer)
-  await api.labels()
+  await api.circles()
   vi.unstubAllGlobals()
 })
 
@@ -18,13 +18,13 @@ it('knows that the server is silent from the answers, though the device has a ne
   const changed = vi.fn()
   const stop = onReach(changed)
   vi.stubGlobal('fetch', fromCopy)
-  await api.labels()
+  await api.circles()
   expect(reach()).toBe('no-server')
   vi.stubGlobal('fetch', fromServer)
-  await api.labels()
+  await api.circles()
   expect(reach()).toBe('server')
   vi.stubGlobal('fetch', nothing)
-  await expect(api.labels()).rejects.toMatchObject({ code: 'offline' })
+  await expect(api.circles()).rejects.toMatchObject({ code: 'offline' })
   expect(reach()).toBe('no-server')
   expect(changed).toHaveBeenCalledTimes(3)
   stop()
@@ -33,7 +33,7 @@ it('knows that the server is silent from the answers, though the device has a ne
 it('says that the device has no network when it has none, and believes one that is back', async () => {
   const stop = onReach(() => {})
   vi.stubGlobal('fetch', nothing)
-  await api.labels().catch(() => {})
+  await api.circles().catch(() => {})
   const network = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
   expect(reach()).toBe('no-network')
   network.mockRestore()
@@ -52,25 +52,26 @@ function worker(fetched: () => Promise<Response>) {
   }
   const self = {
     addEventListener: (type: string, handler: (e: unknown) => void) => (on[type] = handler),
-    location: { origin: 'https://read.test' },
+    location: { origin: 'https://people.test' },
   }
   const code = readFileSync(join(import.meta.dirname, '../../public/sw.js'), 'utf8')
   new Function('self', 'caches', 'fetch', code)(self, { open: async () => cache }, () => fetched())
   return async (path: string) => {
     let answer: Promise<Response> | undefined
-    const request = new Request(`https://read.test${path}`)
+    const request = new Request(`https://people.test${path}`)
     on.fetch({ request, respondWith: (r: Promise<Response>) => (answer = r) })
     return answer
   }
 }
 
-it('keeps the pins with the reading data, and marks what it gives from the device', async () => {
-  let answers = () => Promise.resolve(new Response('{"pins":[1]}', { headers: { 'Content-Type': 'application/json' } }))
+it('keeps what it read of people, and marks what it gives from the device', async () => {
+  let answers = () =>
+    Promise.resolve(new Response('{"people":[1]}', { headers: { 'Content-Type': 'application/json' } }))
   const ask = worker(() => answers())
-  expect((await ask('/api/v1/pins'))?.headers.has('Otr-Copy')).toBe(false)
+  expect((await ask('/api/v1/people'))?.headers.has('Otpe-Copy')).toBe(false)
   answers = nothing
-  const copy = await ask('/api/v1/pins')
-  expect(copy?.headers.get('Otr-Copy')).toBe('1')
+  const copy = await ask('/api/v1/people')
+  expect(copy?.headers.get('Otpe-Copy')).toBe('1')
   expect(copy?.headers.get('Content-Type')).toBe('application/json')
-  expect(await copy?.json()).toEqual({ pins: [1] })
+  expect(await copy?.json()).toEqual({ people: [1] })
 })

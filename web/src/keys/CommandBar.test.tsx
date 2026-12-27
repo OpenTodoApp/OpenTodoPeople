@@ -9,7 +9,7 @@ afterEach(cleanup)
 const command = (label: string, more: Partial<Command> = {}): Command => ({
   id: label,
   label,
-  icon: 'rss',
+  icon: 'users',
   group: 'go',
   run: () => {},
   ...more,
@@ -33,7 +33,7 @@ describe('what answers the words typed', () => {
   })
 
   it('keeps a group together, where its best is, and stops at the limit', () => {
-    const all = [command('A news'), command('News', { group: 'follow' }), command('My news', { group: 'follow' })]
+    const all = [command('A news'), command('News', { group: 'people' }), command('My news', { group: 'people' })]
     expect(names(find(all, 'news'))).toEqual(['News', 'My news', 'A news'])
     expect(
       find(

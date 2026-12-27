@@ -1,9 +1,11 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { it as words } from '../i18n/words'
-import { TabBar } from '../reader/TabBar'
+import { TabBar } from '../app/Menu'
+import { AppContext } from '../app/useApp'
+import { pretend } from '../app/testServer'
 import { UpdateNoticeView } from './UpdateNotice'
 
-const meta: Meta = { title: 'Reader/New version', parameters: { layout: 'fullscreen' } }
+const meta: Meta = { title: 'App/New version', parameters: { layout: 'fullscreen' } }
 export default meta
 
 const nothing = () => {}
@@ -13,7 +15,9 @@ export const Ready: StoryObj = {
   render: () => (
     <div className="group/app relative h-60 translate-0 bg-canvas">
       <UpdateNoticeView words={words} shown onReload={nothing} onClose={nothing} />
-      <TabBar words={words} current="today" onTab={nothing} onAsk={nothing} />
+      <AppContext value={pretend(words)}>
+        <TabBar page="today" />
+      </AppContext>
     </div>
   ),
 }

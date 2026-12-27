@@ -7,7 +7,6 @@ import { en } from './i18n/words'
 afterEach(() => {
   cleanup()
   vi.restoreAllMocks()
-  delete window.ReadApp
   history.replaceState(null, '', '/')
 })
 
@@ -42,19 +41,5 @@ describe('Gate', () => {
     history.replaceState(null, '', '/?signin=constructor')
     gate({ name: 'Authentik', only: false })
     expect(screen.queryByRole('alert')).toBeNull()
-  })
-
-  it('offers the provider in a phone app that can open it', () => {
-    window.ReadApp = { postMessage: () => {} }
-    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Mozilla/5.0 OpenTodoPeople-Android/0.9.0 SignIn/1')
-    gate({ name: 'Authentik', only: true })
-    expect(link()).toBeTruthy()
-  })
-
-  it('sends whoever is in an older phone app to the browser', () => {
-    window.ReadApp = { postMessage: () => {} }
-    gate({ name: 'Authentik', only: true })
-    expect(link()).toBeNull()
-    expect(screen.getByText(en.ssoInBrowser('Authentik'))).toBeTruthy()
   })
 })

@@ -1,6 +1,6 @@
 @import 'tailwindcss';
 
-/* OpenTodo's design tokens (OpenTodo web/src/index.css and docs/design-system.md), so that Read is one family with it:
+/* OpenTodo's design tokens (OpenTodo web/src/index.css and docs/design-system.md), so that People is one family with it:
    raw values in --ot-* properties, light on :root, dark under the system preference and under [data-theme="dark"]
    (the workbench and any subtree). The two dark blocks stay identical (src/ui/tokens.test.ts). `@theme inline` maps
    them to the same semantic utilities as OpenTodo: bg-canvas, bg-surface, text-muted, border-input, rounded-card …
@@ -38,8 +38,6 @@
     Arial,
     sans-serif
   );
-  /* Reading: a serif from the system, no download. */
-  --font-serif: ui-serif, 'Iowan Old Style', 'Charter', Georgia, serif;
   --color-canvas: var(--ot-canvas);
   --color-surface: var(--ot-surface);
   --color-paper: var(--ot-paper);
@@ -86,11 +84,6 @@
   --color-sidebar-current: color-mix(in oklab, var(--ot-accent-text) 12%, var(--ot-surface));
   --text-color-own: color-mix(in oklab, var(--ot-muted) 40%, var(--ot-text));
   --text-color-quiet: color-mix(in oklab, var(--ot-muted) 80%, var(--ot-text));
-  /* Charts: what only arrived, what was opened, what stays (the accent as text, which dark mode lifts), an empty track. */
-  --color-stat-rest: color-mix(in oklab, var(--ot-muted) 38%, var(--ot-surface));
-  --color-stat-mid: color-mix(in oklab, var(--ot-accent-text) 58%, var(--ot-surface));
-  --color-stat-top: var(--ot-accent-text);
-  --color-stat-track: color-mix(in oklab, var(--ot-muted) 12%, var(--ot-surface));
   --color-highlight: var(--ot-highlight);
   /* Buy Me a Coffee's yellow, as OpenTodo's button; the same in light and dark. */
   --color-coffee: var(--ot-coffee);
@@ -621,7 +614,7 @@
   /* Touch like an app, as in OpenTodo (spec phone-app, "Touch like an app"). The browser's grey flash on a tap is off:
      a control shows its own pressed state. On a touch screen the page never bounces or glows past its end; lists and
      sheets keep scrolling in their own scrollers. A held control or the app's bars select no words and open no
-     callout or link preview; an article's text, fields and notes stay selectable. Zero specificity: `select-text`
+     callout or link preview; a note's text, fields and notes stay selectable. Zero specificity: `select-text`
      still wins. */
   html {
     -webkit-tap-highlight-color: transparent;
@@ -787,201 +780,6 @@
   }
 }
 
-/* An article: a serif, a readable measure, and the content of any source made calm. */
-.article-title {
-  /* It grows half as much as the text, or a long word would not fit a phone. */
-  font: 400 calc(1.875rem * (0.5 + var(--read-scale, 1) / 2)) / 1.12 var(--font-serif);
-  letter-spacing: -0.015em;
-  overflow-wrap: anywhere;
-  @media (min-width: 64rem) {
-    font-size: calc(2.375rem * (0.5 + var(--read-scale, 1) / 2));
-    line-height: 1.1;
-  }
-}
-.article {
-  font-family: var(--font-serif);
-  /* --read-scale is the size the person chose on this device (reader/textLook.ts). */
-  font-size: calc(1.1875rem * var(--read-scale, 1));
-  line-height: 1.65;
-  overflow-wrap: anywhere;
-  @media (min-width: 64rem) {
-    font-size: calc(1.25rem * var(--read-scale, 1));
-    line-height: 1.7;
-  }
-  /* Going to a paragraph stops below the bar above the article. */
-  & * {
-    scroll-margin-top: calc(4.5rem + env(safe-area-inset-top));
-  }
-  /* A note's number is narrower than a finger: it can be pressed around it. A long link may wrap a word sooner. */
-  & a[href^='#'] {
-    @media (pointer: coarse) {
-      margin-inline: -0.75rem;
-      padding: 0.375rem 0.75rem;
-    }
-  }
-  /* Many sources wrap their text in a box or two: the paragraphs in it keep their space. */
-  & > * + *,
-  & * + :is(p, div, section, article, ul, ol, dl, figure, blockquote, pre, table, hr) {
-    margin-top: 1em;
-  }
-  & h1,
-  & h2,
-  & h3,
-  & h4 {
-    font-family: var(--font-sans);
-    font-weight: 650;
-    line-height: 1.3;
-    margin-top: 1.6em;
-  }
-  & h1,
-  & h2 {
-    /* At the title's pace, or at the largest size a heading would stand above it. */
-    font-size: calc(1.35em * (0.5 + var(--read-scale, 1) / 2) / var(--read-scale, 1));
-  }
-  & h3,
-  & h4 {
-    font-size: 1.1em;
-  }
-  /* What is said in an episode: each paragraph says when, and the one being said stands out. */
-  & [data-clock]::before {
-    content: attr(data-clock);
-    display: block;
-    font-family: var(--font-sans);
-    font-size: 0.75rem;
-    line-height: 1.5;
-    font-variant-numeric: tabular-nums;
-    color: var(--ot-muted);
-  }
-  [data-said] & :is([data-at], [data-now]) {
-    border-radius: 0.5rem;
-    box-shadow: 0 0 0 0.5rem transparent;
-    transition:
-      background-color var(--duration-ui),
-      box-shadow var(--duration-ui);
-    &[data-at] {
-      cursor: pointer;
-    }
-    &[data-now] {
-      background: var(--ot-accent-soft);
-      box-shadow: 0 0 0 0.5rem var(--ot-accent-soft);
-    }
-    &[data-now]::before {
-      color: var(--ot-accent-text);
-    }
-    @media (hover: hover) {
-      &:hover::before {
-        color: var(--ot-accent-text);
-      }
-    }
-  }
-  & mark[data-mark] {
-    background: var(--color-highlight);
-    color: var(--ot-highlight-text);
-    border-radius: 2px;
-    cursor: pointer;
-  }
-  /* A book brought in from another app has no text but its highlights: each is a quote, with air around it. */
-  &.article--quotes p {
-    padding-inline-start: 1rem;
-    border-inline-start: 2px solid var(--ot-accent);
-    &:not(:first-child) {
-      margin-top: 1.75em;
-    }
-    & mark[data-mark] {
-      background: none;
-      color: inherit;
-    }
-  }
-  &.article--quotes:not([data-margin]) [data-beside] {
-    margin-inline-start: 1rem;
-  }
-  /* The person's note on a highlight: under its paragraph, or in the margin beside the words where there is room
-     (memory/marks.ts, layBeside). */
-  & [data-beside] {
-    display: block;
-    max-width: 100%;
-    min-height: 2.75rem;
-    margin-top: 0.75rem;
-    padding-inline-start: 0.75rem;
-    border-inline-start: 2px solid var(--color-highlight);
-    font-family: var(--font-sans);
-    font-size: 0.875rem;
-    line-height: 1.5;
-    text-align: start;
-    white-space: pre-line;
-    color: var(--ot-text);
-    cursor: pointer;
-  }
-  &[data-margin] [data-beside] {
-    position: absolute;
-    top: var(--beside, 0);
-    inset-inline-start: calc(100% + 2rem);
-    width: 13rem;
-    min-height: 0;
-    margin-top: 0;
-  }
-  & a {
-    color: var(--ot-accent-text);
-    text-decoration: underline;
-    text-underline-offset: 2px;
-  }
-  & img,
-  & video,
-  & picture {
-    max-width: 100%;
-    height: auto;
-    border-radius: 0.5rem;
-  }
-  & figcaption {
-    font-family: var(--font-sans);
-    font-size: 0.8em;
-    color: var(--ot-muted);
-    margin-top: 0.4em;
-  }
-  & blockquote {
-    border-left: 3px solid var(--ot-border);
-    padding-left: 1em;
-    color: var(--ot-muted);
-  }
-  & ul {
-    list-style: disc;
-    padding-left: 1.4em;
-  }
-  & ol {
-    list-style: decimal;
-    padding-left: 1.4em;
-  }
-  & pre {
-    font-size: 0.8em;
-    background: var(--ot-sunken);
-    padding: 0.8em 1em;
-    border-radius: 0.5rem;
-    overflow-x: auto;
-  }
-  & code {
-    font-size: 0.85em;
-  }
-  & :not(pre) > code {
-    background: var(--ot-sunken);
-    padding: 0.1em 0.3em;
-    border-radius: 0.25rem;
-  }
-  & table {
-    font-family: var(--font-sans);
-    font-size: 0.85em;
-    display: block;
-    overflow-x: auto;
-  }
-  & td,
-  & th {
-    border: 1px solid var(--ot-border);
-    padding: 0.3em 0.6em;
-  }
-  & hr {
-    border-color: var(--ot-border);
-  }
-}
-
 /* Into the settings and back (settings/motion.ts), as OpenTodo's page transitions: for the length of the slide the page
    and what stays around it have names, so only the page moves. Taps reach the new page at once. */
 :root[data-nav] {
@@ -991,14 +789,10 @@
   & [data-sidebar] {
     view-transition-name: sidebar;
   }
-  & [data-player-bar] {
-    view-transition-name: player;
-  }
   &::view-transition {
     pointer-events: none;
   }
-  &::view-transition-group(sidebar),
-  &::view-transition-group(player) {
+  &::view-transition-group(sidebar) {
     z-index: 1;
   }
   /* The page that leaves goes under it, not through it. */
@@ -1065,44 +859,14 @@
   }
 }
 
-/* Routes: what comes on the page rises, the line follows its stops, a crossing is drawn. */
+/* A face of the orbit goes to its place when a rhythm changes (people/OrbitPage.tsx). */
 @media (prefers-reduced-motion: no-preference) {
-  .route-rise {
-    animation: route-rise 400ms cubic-bezier(0.22, 1, 0.36, 1) both;
-  }
-  .rise-in {
-    animation: rise-in 300ms cubic-bezier(0.22, 1, 0.36, 1) both;
-  }
-  .route-line {
-    transition: d 250ms ease-out;
-  }
-  .route-dim {
-    transition: opacity 250ms;
-  }
-  .route-draw {
-    stroke-dasharray: 1;
-    animation: route-draw 400ms ease-out both;
-  }
-}
-@keyframes route-rise {
-  from {
-    opacity: 0;
-    translate: 0 12px;
-  }
-}
-/* Comes up without fading: its text has its full contrast from the first frame. */
-@keyframes rise-in {
-  from {
-    translate: 0 8px;
-  }
-}
-@keyframes route-draw {
-  from {
-    stroke-dashoffset: 1;
+  .orbit-face {
+    transition: transform var(--duration-emphasis) var(--ease-spring);
   }
 }
 
-/* The round window over a photo being cropped (settings/PhotoCrop.tsx): what is outside it will not show. */
+/* The round window over a photo being cropped (people/PhotoDialog.tsx): what is outside it will not show. */
 .photo-window {
   box-shadow:
     inset 0 0 0 2px white,

@@ -2,45 +2,13 @@ import type { Tried } from '../api'
 import type { Words } from '../i18n/words'
 import { Button, SettingRow } from '../ui'
 
-// Rows the AI's and the search model's settings share.
+// Rows of the AI's settings.
 
 /** Why a try failed, in words, and what the provider said. */
 export function Failure({ words, t }: { words: Words; t: Tried }) {
   return (
     <>
       <span className="font-medium">{words.tryWhy(t.why)}</span> <span className="opacity-80">{t.problem}</span>
-    </>
-  )
-}
-
-/** Instructions the AI follows, in the person's words: the whole width of its section. */
-export function PromptField({
-  id,
-  label,
-  value,
-  placeholder,
-  onChange,
-}: {
-  id: string
-  label: string
-  value: string
-  placeholder?: string
-  onChange: (value: string) => void
-}) {
-  return (
-    <>
-      <label htmlFor={id} className="sr-only">
-        {label}
-      </label>
-      <textarea
-        id={id}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        placeholder={placeholder}
-        maxLength={2000}
-        rows={5}
-        className="w-full resize-y rounded-card bg-sunken px-3 py-2 text-body text-default outline-none placeholder:text-faint focus:ring-2 focus:ring-focus/30"
-      />
     </>
   )
 }

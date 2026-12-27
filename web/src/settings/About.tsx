@@ -53,25 +53,25 @@ export function About({ words, version }: { words: Words; version: string }) {
         </Links>
       </div>
 
-        <section
-          aria-labelledby="about-support"
-          className="flex flex-wrap items-center gap-x-6 gap-y-4 rounded-card border border-soft bg-surface p-4 max-lg:rounded-phone-card max-lg:border-0"
-        >
-          <div className="min-w-0 flex-1 basis-60">
-            <h2 id="about-support" className="text-body font-semibold text-strong">
-              {words.support}
-            </h2>
-            <p className="mt-1 text-meta text-muted">{words.supportLine}</p>
-          </div>
-          <div className="flex flex-wrap gap-2 max-sm:w-full max-sm:flex-col">
-            <a className="ui-btn ui-btn--md bg-coffee text-on-coffee hover:brightness-95" {...out(LINKS.coffee)}>
-              <Icon name="coffee" /> {words.coffee}
-            </a>
-            <a className="ui-btn ui-btn--secondary ui-btn--md" {...out(LINKS.sponsors)}>
-              <Icon name="heart" /> {words.sponsor}
-            </a>
-          </div>
-        </section>
+      <section
+        aria-labelledby="about-support"
+        className="flex flex-wrap items-center gap-x-6 gap-y-4 rounded-card border border-soft bg-surface p-4 max-lg:rounded-phone-card max-lg:border-0"
+      >
+        <div className="min-w-0 flex-1 basis-60">
+          <h2 id="about-support" className="text-body font-semibold text-strong">
+            {words.support}
+          </h2>
+          <p className="mt-1 text-meta text-muted">{words.supportLine}</p>
+        </div>
+        <div className="flex flex-wrap gap-2 max-sm:w-full max-sm:flex-col">
+          <a className="ui-btn ui-btn--md bg-coffee text-on-coffee hover:brightness-95" {...out(LINKS.coffee)}>
+            <Icon name="coffee" /> {words.coffee}
+          </a>
+          <a className="ui-btn ui-btn--secondary ui-btn--md" {...out(LINKS.sponsors)}>
+            <Icon name="heart" /> {words.sponsor}
+          </a>
+        </div>
+      </section>
       {writing && <FeedbackDialog words={words} version={version} onClose={() => setWriting(false)} />}
     </>
   )

@@ -2,17 +2,18 @@ import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } fr
 import { api, type Token } from '../api'
 import type { Words } from '../i18n/words'
 import { LINKS } from '../links'
-import { Button, copyText, Icon, SettingsSection, type IconName } from '../ui'
+import { Button, copyText, Icon, SettingsSection, Switch, type IconName } from '../ui'
+import { Hooks } from './Hooks'
 import type { PageProps } from './page'
 
-/** What can use this Read. The server knows a token from an RSS app's password; the rest is which steps to show. */
+/** What can use this People. The server knows a token from a contacts app's password; the rest is which steps to show. */
 type Kind = keyof Words['connect']
 const kinds: { id: Kind; icon: IconName }[] = [
   { id: 'claude', icon: 'message-square' },
   { id: 'claudeCode', icon: 'terminal' },
   { id: 'agent', icon: 'bot' },
   { id: 'otpe', icon: 'code' },
-  { id: 'app', icon: 'rss' },
+  { id: 'app', icon: 'smartphone' },
   { id: 'script', icon: 'key-round' },
 ]
 const iconOf = (kind: Kind) => kinds.find((k) => k.id === kind)!.icon
@@ -93,7 +94,10 @@ function waysFor(words: Words, kind: Kind, secret: string, email: string): Way[]
       return [
         {
           steps: [
-            { text: words.connectSteps.otpe, values: [{ label: words.command, value: `otpe login ${here} ${secret}` }] },
+            {
+              text: words.connectSteps.otpe,
+              values: [{ label: words.command, value: `otpe login ${here} ${secret}` }],
+            },
           ],
         },
       ]
@@ -104,9 +108,9 @@ function waysFor(words: Words, kind: Kind, secret: string, email: string): Way[]
             {
               text: words.connectSteps.app,
               values: [
-                { label: words.rssAppAddress, value: `${here}/api/greader.php` },
-                { label: words.rssAppUser, value: email },
-                { label: words.rssAppPassword, value: secret },
+                { label: words.set.app.address, value: here },
+                { label: words.set.app.user, value: email },
+                { label: words.set.app.password, value: secret },
               ],
             },
           ],
@@ -130,7 +134,7 @@ function waysFor(words: Words, kind: Kind, secret: string, email: string): Way[]
 }
 
 /** Settings › Connected apps: what is connected, then what else can be: choose it, name it and follow its steps. */
-export function Tokens({ words, me, onFail }: PageProps) {
+export function Tokens({ words, me, onNote, onFail }: PageProps) {
   const [tokens, setTokens] = useState<Token[] | null>(null)
   const [kind, setKind] = useState<Kind | null>(null)
   const [made, setMade] = useState<Made | null>(null)
@@ -142,9 +146,9 @@ export function Tokens({ words, me, onFail }: PageProps) {
     )
   }, [])
 
-  async function make(kind: Kind, name: string) {
+  async function make(kind: Kind, name: string, readOnly: boolean) {
     try {
-      const { token, secret } = await api.addToken(name, kind === 'app')
+      const { token, secret } = await api.addToken(name, { app: kind === 'app', readOnly })
       setTokens((list) => [token, ...(list ?? [])])
       setMade({ kind, token, secret })
       setKind(null)
@@ -161,7 +165,7 @@ export function Tokens({ words, me, onFail }: PageProps) {
         words={words}
         kind={kind}
         taken={(tokens ?? []).map((t) => t.name)}
-        onMake={(name) => make(kind, name)}
+        onMake={(name, readOnly) => make(kind, name, readOnly)}
         onBack={() => setKind(null)}
       />
     )
@@ -203,6 +207,7 @@ export function Tokens({ words, me, onFail }: PageProps) {
           ))}
         </div>
       </section>
+      <Hooks words={words} onNote={onNote} onFail={onFail} />
     </>
   )
 }
@@ -235,7 +240,7 @@ function Name({
   words: Words
   kind: Kind
   taken: string[]
-  onMake: (name: string) => Promise<void>
+  onMake: (name: string, readOnly: boolean) => Promise<void>
   onBack: () => void
 }) {
   const [name, setName] = useState(() => {
@@ -244,6 +249,7 @@ function Name({
     while (taken.includes(n > 1 ? `${example} ${n}` : example)) n++
     return n > 1 ? `${example} ${n}` : example
   })
+  const [readOnly, setReadOnly] = useState(false)
   const [busy, setBusy] = useState(false)
   const id = useId()
   const field = useRef<HTMLInputElement>(null)
@@ -251,7 +257,7 @@ function Name({
   async function submit(e: FormEvent) {
     e.preventDefault()
     setBusy(true)
-    await onMake(name)
+    await onMake(name, readOnly)
     setBusy(false)
   }
   return (
@@ -283,6 +289,13 @@ function Name({
       <Button variant="ghost" onClick={onBack}>
         {words.cancel}
       </Button>
+      <div className="w-full">
+        <Switch
+          checked={readOnly}
+          onChange={setReadOnly}
+          label={kind === 'app' ? words.set.app.readOnly : words.set.app.lookOnly}
+        />
+      </div>
       <p className="w-full text-meta text-muted">
         {kind === 'claude' && `${words.claudeSteps.before} `}
         {words.connectNext}
@@ -434,12 +447,17 @@ function Connected({ words, token: t, onRemove }: { words: Words; token: Token; 
   return (
     <div className="flex items-center gap-3 py-3">
       <span className="text-muted">
-        <Icon name={t.app ? 'rss' : 'plug'} />
+        <Icon name={t.app ? 'smartphone' : 'plug'} />
       </span>
       <div className="min-w-0 flex-1">
         <p className="truncate text-body font-medium text-strong">{t.name}</p>
         <p className="text-meta text-muted">
-          {[t.app && words.rssApp, words.added(day(t.created)), t.used ? words.lastUsed(day(t.used)) : words.neverUsed]
+          {[
+            t.app && words.set.app.name,
+            t.readOnly && words.set.app.looks,
+            words.added(day(t.created)),
+            t.used ? words.lastUsed(day(t.used)) : words.neverUsed,
+          ]
             .filter(Boolean)
             .join(' · ')}
         </p>

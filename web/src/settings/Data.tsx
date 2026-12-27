@@ -1,0 +1,220 @@
+import { useEffect, useRef, useState } from 'react'
+import { api, Refusal, type Backup, type Import } from '../api'
+import { lang } from '../app/day'
+import { CopySection } from '../offline/CopySection'
+import { useApp } from '../app/useApp'
+import { Button, Icon, Notice, Problem, Select, SettingRow, SettingsSection } from '../ui'
+import type { PageProps } from './page'
+
+/** Settings › Your data: bringing people in, taking everything away, and the copies of the server. */
+export function Data(props: PageProps) {
+  const { words, demo } = props
+  const t = words.set.data
+  return (
+    <>
+      <Bring />
+      <SettingsSection title={t.out} description={t.outLine}>
+        {(['json', 'vcf', 'csv'] as const).map((f) => (
+          <SettingRow
+            key={f}
+            label={t.formats[f][0]}
+            description={t.formats[f][1]}
+            control={
+              <a className="ui-btn ui-btn--secondary ui-btn--sm" href={`/api/v1/export?format=${f}`} download>
+                <Icon name="download" size="xs" /> {t.download}
+              </a>
+            }
+            inline
+          />
+        ))}
+      </SettingsSection>
+      <CopySection words={words} />
+      {!demo && <Backups {...props} />}
+    </>
+  )
+}
+
+/** A file is first read, then shown, then taken: nothing is written before the owner says so, and it can be undone. */
+function Bring() {
+  const { words, act } = useApp()
+  const t = words.set.data
+  const picker = useRef<HTMLInputElement>(null)
+  const [file, setFile] = useState<File>()
+  const [seen, setSeen] = useState<Import>()
+  const [columns, setColumns] = useState<string[]>([])
+  const [problem, setProblem] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [over, setOver] = useState(false)
+
+  async function look(f?: File) {
+    if (!f) return
+    setBusy(true)
+    setProblem('')
+    setSeen(undefined)
+    try {
+      const i = await api.import(f, true)
+      setFile(f)
+      setSeen(i)
+      setColumns(i.table?.columns ?? [])
+    } catch (e) {
+      setProblem(e instanceof Refusal && e.message ? e.message : words.offline)
+    } finally {
+      setBusy(false)
+    }
+  }
+  async function take() {
+    if (!file) return
+    setBusy(true)
+    const work = api.import(file, false, seen?.table && columns)
+    const done = await act(
+      work.then((i) => ({ ...i, change: i.done?.change })),
+      t.taken,
+    )
+    if (done) setSeen(done)
+    setBusy(false)
+  }
+  const table = !seen?.done && seen?.table
+  const named = columns.some((c) => ['name', 'given', 'family'].includes(c))
+  return (
+    <SettingsSection title={t.in} description={t.inLine}>
+      <div className="space-y-4 py-4">
+        <button
+          type="button"
+          onClick={() => picker.current?.click()}
+          onDragOver={(e) => {
+            e.preventDefault()
+            setOver(true)
+          }}
+          onDragLeave={() => setOver(false)}
+          onDrop={(e) => {
+            e.preventDefault()
+            setOver(false)
+            void look(e.dataTransfer.files[0])
+          }}
+          className={`flex w-full cursor-pointer flex-col items-center gap-1 rounded-card border border-dashed px-4 py-7 text-center ${over ? 'border-accent bg-accent-soft' : 'border-strong hover:bg-hover'}`}
+        >
+          <span className="text-accent">
+            <Icon name="upload" size="md" />
+          </span>
+          <span className="text-body font-medium text-strong">{file ? file.name : t.choose}</span>
+          <span className="text-meta text-muted">{t.kinds}</span>
+        </button>
+        <input
+          ref={picker}
+          type="file"
+          hidden
+          aria-label={t.choose}
+          accept=".vcf,.csv,.tsv,.json,text/vcard,text/csv,application/json"
+          onChange={(e) => {
+            const f = e.target.files?.[0]
+            e.target.value = ''
+            void look(f)
+          }}
+        />
+        <Problem>{problem}</Problem>
+        {table && (
+          <div className="space-y-3">
+            <p className="text-meta text-muted">{t.columns}</p>
+            <ul className="divide-y divide-soft">
+              {table.header.map((h, i) => (
+                <li key={i} className="flex items-center gap-3 py-2">
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-body text-strong">{h || `#${i + 1}`}</span>
+                    <span className="block truncate text-meta text-muted">
+                      {table.sample
+                        .map((r) => r[i])
+                        .filter(Boolean)
+                        .slice(0, 2)
+                        .join(', ')}
+                    </span>
+                  </span>
+                  <Select
+                    aria-label={t.columnIs(h)}
+                    className="w-44! shrink-0"
+                    value={columns[i] ?? ''}
+                    onChange={(e) => setColumns(columns.map((c, j) => (j === i ? e.target.value : c)))}
+                  >
+                    <option value="">{t.leave}</option>
+                    {seen.targets?.filter(Boolean).map((x) => (
+                      <option key={x} value={x}>
+                        {t.targets[x] ?? x}
+                      </option>
+                    ))}
+                  </Select>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+        {seen && !seen.done && (
+          <div className="flex flex-wrap items-center gap-3">
+            <Button variant="primary" disabled={busy || (!!table && !named)} onClick={() => void take()}>
+              {t.take(table ? table.rows : seen.people)}
+            </Button>
+            <span className="text-meta text-muted">{table && !named ? t.needName : t.same}</span>
+          </div>
+        )}
+        {seen?.done && (
+          <Notice tone="success">
+            {t.done(seen.done.added, seen.done.filled, seen.done.same)}
+            {seen.done.skipped?.length > 0 && ` ${t.skipped(seen.done.skipped.length)}`}
+          </Notice>
+        )}
+      </div>
+    </SettingsSection>
+  )
+}
+
+function Backups({ words, onNote, onFail }: PageProps) {
+  const t = words.set.data
+  const [kept, setKept] = useState<{ backups: Backup[]; keep: number } | null>(null)
+  const [busy, setBusy] = useState(false)
+  const load = () => api.backups().then(setKept, onFail)
+  useEffect(() => {
+    void load()
+    // Once, when the page opens.
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+  const size = (n: number) => new Intl.NumberFormat(lang(), { maximumFractionDigits: 1 }).format(n / 1e6)
+  return (
+    <SettingsSection title={t.backups} description={t.backupsLine(kept?.keep ?? 7)}>
+      <SettingRow
+        label={t.backupNow}
+        control={
+          <Button
+            size="sm"
+            disabled={busy}
+            onClick={() => {
+              setBusy(true)
+              void api
+                .makeBackup()
+                .then(() => onNote(t.backedUp), onFail)
+                .then(load)
+                .finally(() => setBusy(false))
+            }}
+          >
+            {t.backupMake}
+          </Button>
+        }
+        inline
+      />
+      {kept?.backups.map((b) => (
+        <SettingRow
+          key={b.name}
+          label={new Date(b.createdAt).toLocaleString(lang(), { dateStyle: 'medium', timeStyle: 'short' })}
+          description={`${size(b.size)} MB`}
+          control={
+            <a
+              className="ui-btn ui-btn--ghost ui-btn--sm"
+              href={`/api/v1/backups/${encodeURIComponent(b.name)}`}
+              download
+            >
+              <Icon name="download" size="xs" /> {t.download}
+            </a>
+          }
+          inline
+        />
+      ))}
+    </SettingsSection>
+  )
+}

@@ -12,7 +12,6 @@ async function start() {
 afterEach(() => {
   localStorage.clear()
   vi.unstubAllGlobals()
-  delete window.ReadApp
 })
 
 it('zooms in a browser, as any page', async () => {
@@ -21,19 +20,15 @@ it('zooms in a browser, as any page', async () => {
   expect(viewport()).not.toContain('user-scalable')
 })
 
-it('does not zoom in the phone apps or from the home screen', async () => {
-  window.ReadApp = { postMessage: () => {} }
-  await start()
-  expect(stopped()).toBe(true)
-  expect(viewport()).toContain('user-scalable=no')
-  delete window.ReadApp
+it('does not zoom from the home screen', async () => {
   vi.stubGlobal('matchMedia', (q: string) => ({ matches: q.includes('standalone') }))
   await start()
   expect(stopped()).toBe(true)
+  expect(viewport()).toContain('user-scalable=no')
 })
 
 it("keeps the person's choice over the usual", async () => {
-  window.ReadApp = { postMessage: () => {} }
+  vi.stubGlobal('matchMedia', (q: string) => ({ matches: q.includes('standalone') }))
   const { setZoom } = await start()
   setZoom(true)
   expect(stopped()).toBe(false)

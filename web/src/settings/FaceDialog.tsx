@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ChangeEvent, type KeyboardEvent, type ReactNode } from 'react'
-import { api, type Drawn, type Person } from '../api'
+import { api, type Drawn, type Me } from '../api'
 import type { Words } from '../i18n/words'
 import { Button, Dialog, Face, HUES, Problem, SegmentedControl } from '../ui'
 import { COVERS, FIRST_FACE } from '../ui/Face'
@@ -62,8 +62,8 @@ export function FaceDialog({
   start,
 }: {
   words: Words
-  me: Person
-  onDone: (me: Person) => void
+  me: Me
+  onDone: (me: Me) => void
   onClose: () => void
   /** A photo already chosen, for the stories. */
   start?: ImageBitmap

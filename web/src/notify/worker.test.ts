@@ -7,7 +7,7 @@ type Handler = (e: unknown) => void
 
 type Page = { postMessage: (m: unknown) => void; focus: () => Promise<unknown> }
 
-function worker(open: Page[] = [], there: { data: unknown }[] = []) {
+function worker(open: Page[] = []) {
   const on: Record<string, Handler> = {}
   const shown: [string, NotificationOptions][] = []
   const opened: string[] = []
@@ -16,7 +16,6 @@ function worker(open: Page[] = [], there: { data: unknown }[] = []) {
     addEventListener: (type: string, handler: Handler) => (on[type] = handler),
     registration: {
       showNotification: async (title: string, options: NotificationOptions) => void shown.push([title, options]),
-      getNotifications: async () => there,
       pushManager: { subscribe: async () => subscribed },
     },
     clients: { matchAll: async () => open, openWindow: async (at: string) => void opened.push(at) },
@@ -32,23 +31,12 @@ function worker(open: Page[] = [], there: { data: unknown }[] = []) {
   return { say, shown, opened, fetched }
 }
 
-it('shows what a watcher found in place of its last notification', async () => {
+it('shows the day in place of the one before', async () => {
   const { say, shown } = worker()
-  await say('push', { data: { json: () => ({ watcher: 'w1', title: 'SQLite', body: 'Why SQLite (+2)' }) } })
-  expect(shown[0][0]).toBe('SQLite')
-  expect(shown[0][1]).toMatchObject({ body: 'Why SQLite (+2)', tag: 'w1', renotify: true, data: { watcher: 'w1' } })
-})
-
-it('replaces a recent one quietly, and one that has been there for an hour as a new one', async () => {
-  const minutesAgo = (n: number) => [{ data: { watcher: 'w1', at: Date.now() - n * 60_000 } }]
-  const renotify = async (there: { data: unknown }[]) => {
-    const { say, shown } = worker([], there)
-    await say('push', { data: { json: () => ({ watcher: 'w1', title: 'SQLite', body: 'Again' }) } })
-    return shown[0][1] as NotificationOptions & { renotify: boolean }
-  }
-  const recent = minutesAgo(5)
-  expect(await renotify(recent)).toMatchObject({ renotify: false, data: recent[0].data })
-  expect(await renotify(minutesAgo(61))).toMatchObject({ renotify: true })
+  await say('push', { data: { json: () => ({ title: 'Today', body: 'Say hello to Marta' }) } })
+  expect(shown).toEqual([
+    ['Today', expect.objectContaining({ body: 'Say hello to Marta', tag: 'day', renotify: true })],
+  ])
 })
 
 it('tells the open pages that a test came', async () => {
@@ -69,17 +57,17 @@ it('shows a test, and what it cannot read, in the person’s language', async ()
   expect(shown).toHaveLength(2)
 })
 
-it('opens what the watcher found, in the window already open if there is one', async () => {
-  const notification = { close: vi.fn(), data: { watcher: 'w1' } }
+it('opens the day, in the window already open if there is one', async () => {
+  const notification = { close: vi.fn() }
   const closed = worker()
   await closed.say('notificationclick', { notification })
-  expect(closed.opened).toEqual(['/?watcher=w1'])
+  expect(closed.opened).toEqual(['/'])
   expect(notification.close).toHaveBeenCalled()
 
   const page = { postMessage: vi.fn(), focus: vi.fn(async () => undefined) }
   const open = worker([page])
   await open.say('notificationclick', { notification })
-  expect(page.postMessage).toHaveBeenCalledWith({ watcher: 'w1' })
+  expect(page.postMessage).toHaveBeenCalledWith('today')
   expect(page.focus).toHaveBeenCalled()
   expect(open.opened).toEqual([])
 })

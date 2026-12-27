@@ -83,46 +83,6 @@ export function Appearance({ words, onNote, onFail }: PageProps) {
           if (!used) onNote(words.themeAdded(docs.map((d) => d.name).join(', ')))
         }}
       />
-      <SettingsSection title={words.sidebar}>
-        <SettingRow
-          label={words.sidebarFolders}
-          control={
-            <Switch
-              checked={!!looks.sidebarFolders}
-              onChange={(sidebarFolders) => change({ sidebarFolders })}
-              label={words.sidebarFolders}
-              hideLabel
-            />
-          }
-          inline
-        />
-      </SettingsSection>
-      <SettingsSection title={words.lists}>
-        <SettingRow
-          label={words.fiveAtATime}
-          control={
-            <Switch
-              checked={looks.fiveAtATime !== false}
-              onChange={(fiveAtATime) => change({ fiveAtATime })}
-              label={words.fiveAtATime}
-              hideLabel
-            />
-          }
-          inline
-        />
-        <SettingRow
-          label={words.suggestions}
-          control={
-            <Switch
-              checked={looks.suggestions !== false}
-              onChange={(suggestions) => change({ suggestions })}
-              label={words.suggestions}
-              hideLabel
-            />
-          }
-          inline
-        />
-      </SettingsSection>
       {touch && (
         <SettingsSection title={words.thisDevice}>
           <SettingRow
@@ -217,7 +177,7 @@ function Chosen({
   )
 }
 
-/** Themes made elsewhere: the library, a paste, a file, or a link that opened Read. */
+/** Themes made elsewhere: the library, a paste, a file, or a link that opened People. */
 function MoreThemes({
   words,
   looks,

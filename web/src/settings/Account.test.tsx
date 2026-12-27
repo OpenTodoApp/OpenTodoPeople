@@ -1,10 +1,10 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { Person } from '../api'
+import type { Me } from '../api'
 import { en } from '../i18n/words'
 import { Account } from './Account'
 
-const me: Person = { email: 'ada@example.com', name: 'Ada Lovelace' }
+const me: Me = { email: 'ada@example.com', name: 'Ada Lovelace' }
 afterEach(() => {
   cleanup()
   vi.unstubAllGlobals()

@@ -12,7 +12,7 @@ export function themeFileName(name: string): string {
   return `${slug || 'theme'}.opentodo-theme.json`
 }
 
-/** Gives the person a theme as a file that OpenTodo and Read import. */
+/** Gives the person a theme as a file that the apps of the family import. */
 export function saveTheme(doc: ThemeDocument): void {
   const url = URL.createObjectURL(new Blob([JSON.stringify(doc, null, 2) + '\n'], { type: 'application/json' }))
   const a = document.createElement('a')

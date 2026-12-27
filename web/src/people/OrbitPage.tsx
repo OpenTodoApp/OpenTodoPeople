@@ -156,7 +156,7 @@ export function OrbitPage({ query, onMenu }: { query: URLSearchParams; onMenu: (
 
 /** A face on the orbit: a link in the picture, with its name under it. */
 function Face({
-  star: { person: p, x, y, away },
+  star: { person: p, x, y, away, size },
   on,
   onNear,
 }: {
@@ -181,7 +181,10 @@ function Face({
       onBlur={() => onNear(undefined)}
       data-hue={p.hue}
       className="orbit-face outline-none [&:focus-visible>circle:first-child]:stroke-(--ot-focus)"
-      style={{ transform: `translate(${x}px, ${y}px)`, opacity: 1 - Math.max(0, away - 1) * 0.25 }}
+      style={{
+        transform: `translate(${x}px, ${y}px) scale(${on ? 1 : size})`,
+        opacity: 1 - Math.max(0, away - 1) * 0.25,
+      }}
     >
       <circle
         r={on ? 38 : 34}
@@ -219,7 +222,7 @@ function Face({
         paintOrder="stroke"
         strokeLinejoin="round"
         aria-hidden="true"
-        className="max-sm:hidden"
+        className={size < 0.8 && !on ? 'hidden' : 'max-sm:hidden'}
       >
         {first.length > 12 ? `${first.slice(0, 11)}…` : first}
       </text>

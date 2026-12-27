@@ -42,7 +42,7 @@ export function Dialog({
     >
       <div aria-hidden className="mx-auto mt-2 h-1 w-9 rounded-full bg-(--ot-line-strong) lg:hidden" />
       <div className="flex flex-col gap-4 p-6 max-lg:px-5 max-lg:pt-3">
-        {/* A sheet's title is an article's, which may take two lines. */}
+        {/* A sheet's title may take two lines. */}
         <div className={`flex justify-between ${sheet ? 'items-start gap-3' : 'items-center'}`}>
           <span className="flex min-w-0 items-center gap-1">
             <h2 className="text-h3 font-semibold text-strong">{title}</h2>

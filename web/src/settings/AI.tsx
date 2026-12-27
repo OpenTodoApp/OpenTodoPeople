@@ -1,36 +1,12 @@
 import { useEffect, useId, useMemo, useState } from 'react'
-import {
-  api,
-  Refusal,
-  type AIConfig,
-  type AIInput,
-  type AIWait,
-  type Provider,
-  type SummaryPrompt,
-  type Tried,
-} from '../api'
-import {
-  Button,
-  Chip,
-  hueOf,
-  Icon,
-  Notice,
-  SaveBar,
-  Select,
-  SettingRow,
-  SettingsSection,
-  Switch,
-  useDraft,
-  type IconName,
-} from '../ui'
-import { setSummaryDefault, summaryDefault } from '../reader/summaryLanguage'
-import { SummaryLanguageSelect } from '../reader/SummaryLanguageSelect'
-import { EmbeddingRow } from './EmbeddingRow'
+import { api, Refusal, type AIConfig, type AIInput, type AIWait, type Provider, type Tried, type Used } from '../api'
+import { Button, Notice, SaveBar, Select, SettingRow, SettingsSection, useDraft } from '../ui'
+import { lang } from '../app/day'
 import type { PageProps } from './page'
-import { Failure, KeyRow, PromptField, TryRow } from './rows'
+import { Failure, KeyRow, TryRow } from './rows'
 
 const providers: { id: Provider; name: string; model: string }[] = [
-  { id: 'anthropic', name: 'Anthropic', model: 'claude-opus-5-5' },
+  { id: 'anthropic', name: 'Anthropic', model: 'claude-opus-5-6' },
   { id: 'openai', name: 'OpenAI', model: '' },
   { id: 'gemini', name: 'Google Gemini', model: '' },
   { id: 'ollama', name: 'Ollama', model: 'llama3.2' },
@@ -42,9 +18,6 @@ const off: AIConfig = {
   model: '',
   hasKey: false,
   ready: false,
-  tag: false,
-  collect: false,
-  embed: 'builtin',
 }
 
 /** What the page edits, as OpenTodo's assistant settings: a key left undefined keeps the saved one, '' removes it. */
@@ -60,30 +33,17 @@ function draftOf(c: AIConfig | null): Draft {
   return { provider: c.provider, model: c.model, baseUrl: c.baseUrl }
 }
 
-/** The analyses of new articles are switches: they are kept at once, apart from the form. */
-type Analyses = Pick<AIConfig, 'tag' | 'collect'>
-
-const input = (d: Draft, { tag, collect }: Analyses): AIInput => ({
-  ...d,
-  model: d.model.trim(),
-  baseUrl: d.baseUrl.trim(),
-  tag,
-  collect,
-})
+const input = (d: Draft): AIInput => ({ ...d, model: d.model.trim(), baseUrl: d.baseUrl.trim() })
 
 export function AI({ words, demo, onNote, onFail }: PageProps) {
   const [config, setConfig] = useState<AIConfig | null>(null)
   const saved = useMemo(() => draftOf(config), [config])
   const { draft: d, set, dirty, reset } = useDraft<Draft>(saved)
-  // The instructions for summaries are saved with the rest, but on their own: they are there without an AI too.
-  const [summaries, setSummaries] = useState<SummaryPrompt | null>(null)
-  const savedPrompt = useMemo(() => ({ prompt: summaries?.prompt ?? '' }), [summaries])
-  const { draft: p, set: setPrompt, dirty: promptDirty, reset: resetPrompt } = useDraft(savedPrompt)
-  const [language, setLanguage] = useState(summaryDefault)
   // How long to wait for the model has a setting of its own: it stays when the AI changes.
   const [wait, setWait] = useState<AIWait | null>(null)
   const savedWait = useMemo(() => ({ minutes: wait?.minutes ?? 0 }), [wait])
   const { draft: t, set: setMinutes, dirty: waitDirty, reset: resetWait } = useDraft(savedWait)
+  const [used, setUsed] = useState<Used[]>([])
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   // The last try, and the values it tried: a result is shown only while the values on screen are the same.
@@ -94,14 +54,12 @@ export function AI({ words, demo, onNote, onFail }: PageProps) {
     model: useId(),
     url: useId(),
     key: useId(),
-    prompt: useId(),
-    language: useId(),
     wait: useId(),
   }
 
   useEffect(() => {
     api.ai().then(setConfig, () => setConfig(off))
-    api.summaryPrompt().then(setSummaries, onFail)
+    api.aiUsed().then((r) => setUsed(r.used), onFail)
     api.aiWait().then(setWait, onFail)
     // Once, when the page opens: onFail is a new function on every render of the settings.
     // oxlint-disable-next-line react-hooks/exhaustive-deps
@@ -111,12 +69,11 @@ export function AI({ words, demo, onNote, onFail }: PageProps) {
     return (
       <SettingsSection title={words.modelSection}>
         <SettingRow label={words.ai} description={words.aiDemo} />
-        <EmbeddingRow words={words} />
       </SettingsSection>
     )
 
   const now = config ?? off
-  const signed = (values: Draft) => JSON.stringify([input(values, off), t.minutes])
+  const signed = (values: Draft) => JSON.stringify([input(values), t.minutes])
   const signature = signed(d)
   const result = tried?.with === signature ? tried : null
 
@@ -124,7 +81,7 @@ export function AI({ words, demo, onNote, onFail }: PageProps) {
     setTrying(true)
     const sig = signed(values)
     try {
-      setTried({ with: sig, ...(await api.tryAI(input(values, now), t.minutes || undefined)) })
+      setTried({ with: sig, chat: await api.tryAI(input(values), t.minutes || undefined) })
     } catch (err) {
       setTried({ with: sig, problem: err instanceof Refusal && err.message ? err.message : words.offline })
     } finally {
@@ -136,14 +93,9 @@ export function AI({ words, demo, onNote, onFail }: PageProps) {
     setBusy(true)
     setError('')
     try {
-      if (promptDirty) {
-        const kept = await api.setSummaryPrompt(p.prompt)
-        setSummaries(kept)
-        setPrompt({ prompt: kept.prompt }) // trimmed, or Read's own when it was empty
-      }
       if (waitDirty) setWait(await api.setAIWait(t.minutes))
       if (dirty) {
-        const c = await api.setAI(input(d, now))
+        const c = await api.setAI(input(d))
         setConfig(c)
         // What was saved is tried at once, where it is shown: no need to reload to know it works.
         void tryIt(draftOf(c))
@@ -153,16 +105,6 @@ export function AI({ words, demo, onNote, onFail }: PageProps) {
       setError(err instanceof Refusal && err.message ? err.message : words.offline)
     } finally {
       setBusy(false)
-    }
-  }
-
-  async function analyse(change: Partial<Analyses>) {
-    setConfig({ ...now, ...change }) // at once under the finger; back if the server refuses
-    try {
-      setConfig(await api.setAI(input(saved, { ...now, ...change })))
-    } catch (err) {
-      setConfig(now)
-      onFail(err)
     }
   }
 
@@ -290,120 +232,44 @@ export function AI({ words, demo, onNote, onFail }: PageProps) {
         />
       </SettingsSection>
 
-      <SettingsSection
-        title={words.readingSection}
-        description={config && !now.ready ? words.readingNeeds : words.readingHint}
-      >
-        <Analysis
-          icon="users"
-          label={words.tagNew}
-          line={words.tagLine}
-          samples={words.tagSamples}
-          checked={now.tag}
-          disabled={!now.ready}
-          onChange={(tag) => void analyse({ tag })}
-        />
-        <Analysis
-          icon="tag"
-          label={words.collectNew}
-          line={words.collectLine}
-          samples={words.collectSamples}
-          checked={now.collect}
-          disabled={!now.ready}
-          onChange={(collect) => void analyse({ collect })}
-        />
+      <SettingsSection title={words.set.ai.does}>
+        <ul className="list-disc space-y-1.5 py-4 ps-5 text-meta text-muted">
+          {words.set.ai.lines.map((l) => (
+            <li key={l}>{l}</li>
+          ))}
+        </ul>
       </SettingsSection>
 
-      {summaries && (
-        <SettingsSection title={words.summariesSection} description={words.summaryPromptHint}>
-          <div className="py-4">
-            <PromptField
-              id={id.prompt}
-              label={words.summaryPrompt}
-              value={p.prompt}
-              onChange={(prompt) => setPrompt({ prompt })}
+      {used.length > 0 && (
+        <SettingsSection title={words.set.ai.used}>
+          {used.map((u) => (
+            <SettingRow
+              key={u.month + u.model}
+              label={u.model}
+              description={words.set.ai.usedLine(u.requests, u.in, u.out)}
+              control={
+                <span className="text-meta text-muted">
+                  {new Date(`${u.month}-02`).toLocaleDateString(lang(), { month: 'long', year: 'numeric' })}
+                </span>
+              }
+              inline
             />
-            {p.prompt.trim() !== summaries.default && (
-              <Button size="sm" className="mt-3" onClick={() => setPrompt({ prompt: summaries.default })}>
-                {words.summaryPromptBack}
-              </Button>
-            )}
-          </div>
-          <SettingRow
-            label={words.summaryDefaultLanguage}
-            description={words.summaryDefaultHint}
-            htmlFor={id.language}
-            control={
-              <SummaryLanguageSelect
-                words={words}
-                id={id.language}
-                value={language}
-                onChoose={(choice) => {
-                  setSummaryDefault(choice)
-                  setLanguage(choice)
-                }}
-              />
-            }
-          />
+          ))}
         </SettingsSection>
       )}
 
-      <SettingsSection title={words.searchSection}>
-        <EmbeddingRow words={words} />
-      </SettingsSection>
-
       <SaveBar
-        dirty={dirty || promptDirty || waitDirty}
+        dirty={dirty || waitDirty}
         busy={busy}
         error={error}
         words={{ unsaved: words.unsaved, discard: words.discard, save: words.saveAI }}
         onSave={() => void save()}
         onDiscard={() => {
           reset()
-          resetPrompt()
           resetWait()
           setError('')
         }}
       />
-    </div>
-  )
-}
-
-/** Something the AI does on its own when articles arrive: what it finds, shown, and its switch. */
-export function Analysis({
-  icon,
-  label,
-  line,
-  samples,
-  checked,
-  disabled,
-  onChange,
-}: {
-  icon: IconName
-  label: string
-  line: string
-  samples: string[]
-  checked: boolean
-  disabled: boolean
-  onChange: (on: boolean) => void
-}) {
-  return (
-    <div className="flex items-start gap-3 py-4">
-      <span className={`flex h-5 shrink-0 items-center ${checked ? 'text-accent' : 'text-muted'}`}>
-        <Icon name={icon} />
-      </span>
-      <div className="min-w-0 flex-1">
-        <p className="text-body font-medium text-strong">{label}</p>
-        <p className="mt-1 text-meta text-muted">{line}</p>
-        <p aria-hidden="true" className={`mt-2 flex flex-wrap gap-1.5 ${checked ? '' : 'grayscale'}`}>
-          {samples.map((s, i) => (
-            <Chip key={s} hue={hueOf(s)} temporary={icon === 'tag' && i === samples.length - 1}>
-              {s}
-            </Chip>
-          ))}
-        </p>
-      </div>
-      <Switch checked={checked} disabled={disabled} onChange={onChange} label={label} hideLabel />
     </div>
   )
 }

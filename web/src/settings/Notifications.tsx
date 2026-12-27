@@ -1,20 +1,16 @@
-import { useEffect, useId, useState } from 'react'
-import { api, Refusal, type Device, type Watcher } from '../api'
+import { useId, useState } from 'react'
+import { api, Refusal, type Device } from '../api'
 import type { Words } from '../i18n/words'
 import { Blocked, tryHere, useDevices, type Hurdle, type Tried } from '../notify/device'
 import { Button, Notice, SettingRow, SettingsSection, Switch } from '../ui'
+import { useApp } from '../app/useApp'
 import type { PageProps } from './page'
 
-/** Settings › Notifications: this device, the watchers that notify and the other devices (OpenSpec: watchers). */
+/** Settings › Notifications: this device, when the day is told, and the other devices (OpenSpec: notifications). */
 export function Notifications({ words, onNote, onFail }: PageProps) {
   const { devices, here, hurdle, allow, remove, reload } = useDevices()
-  const [watchers, setWatchers] = useState<Watcher[] | null>(null)
   const [tried, setTried] = useState<Tried | 'sending' | null>(null)
-  useEffect(() => {
-    api.watchers().then((r) => setWatchers(r.watchers), onFail)
-    // onFail only says what happened: a new one is no reason to read again.
-    // oxlint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+  const { choices, act } = useApp()
 
   const say = (work: Promise<unknown>) =>
     work.then(
@@ -35,7 +31,6 @@ export function Notifications({ words, onNote, onFail }: PageProps) {
       devices={devices}
       here={here}
       hurdle={hurdle}
-      watchers={watchers}
       tried={tried}
       onTurn={(on) => {
         setTried(null)
@@ -53,17 +48,8 @@ export function Notifications({ words, onNote, onFail }: PageProps) {
         )
       }}
       onRemove={(d) => void say(remove(d))}
-      onWatcher={(w, notify) => {
-        const set = (on: boolean) =>
-          setWatchers((list) => (list ?? []).map((x) => (x.id === w.id ? { ...x, notify: on } : x)))
-        set(notify)
-        // The first to notify, with no device to tell: this one, as in the watcher's dialog.
-        if (notify && !hurdle && devices?.length === 0) void say(allowThis())
-        api.changeWatcher(w.id, { notify }).catch((e) => {
-          set(!notify)
-          onFail(e)
-        })
-      }}
+      digest={choices?.digest ?? ''}
+      onDigest={(digest) => void act(api.choose({ digest }), words.saved)}
     />
   )
 }
@@ -75,23 +61,24 @@ export function NotificationsView({
   devices,
   here,
   hurdle,
-  watchers,
   tried = null,
   onTurn,
   onTry,
   onRemove,
-  onWatcher,
+  digest,
+  onDigest,
 }: {
   words: Words
   devices: Device[] | null
   here?: Device
   hurdle: Hurdle | null
-  watchers: Watcher[] | null
   tried?: Tried | 'sending' | null
   onTurn: (on: boolean) => void
   onTry: () => void
   onRemove: (d: Device) => void
-  onWatcher: (w: Watcher, notify: boolean) => void
+  /** At what time, as 08:30; empty is never. */
+  digest: string
+  onDigest: (at: string) => void
 }) {
   const id = useId()
   const lang = document.documentElement.lang || 'en'
@@ -134,25 +121,38 @@ export function NotificationsView({
           </div>
         )}
       </SettingsSection>
-      <SettingsSection title={words.watchers} description={words.notifyWatchersLine}>
-        {watchers?.length === 0 && <p className="py-4 text-meta text-muted">{words.notifyNoWatchers}</p>}
-        {watchers?.map((w) => (
+      <SettingsSection title={words.set.digest.title} description={words.set.digest.line}>
+        <SettingRow
+          label={words.set.digest.on}
+          htmlFor={`${id}-digest`}
+          control={
+            <Switch
+              id={`${id}-digest`}
+              checked={!!digest}
+              onChange={(on) => onDigest(on ? '08:30' : '')}
+              label={words.set.digest.on}
+              hideLabel
+            />
+          }
+          inline
+        />
+        {digest && (
           <SettingRow
-            key={w.id}
-            label={w.name}
-            htmlFor={`${id}-${w.id}`}
+            label={words.set.digest.at}
+            htmlFor={`${id}-at`}
             control={
-              <Switch
-                id={`${id}-${w.id}`}
-                checked={w.notify}
-                onChange={(on) => onWatcher(w, on)}
-                label={w.name}
-                hideLabel
+              <input
+                id={`${id}-at`}
+                type="time"
+                className="ui-input w-32!"
+                defaultValue={digest}
+                required
+                onBlur={(e) => e.target.value && e.target.value !== digest && onDigest(e.target.value)}
               />
             }
             inline
           />
-        ))}
+        )}
       </SettingsSection>
       {others.length > 0 && (
         <SettingsSection title={words.otherDevices}>

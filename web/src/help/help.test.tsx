@@ -29,7 +29,7 @@ test('the files, the list in the README and the app name the same pages', () => 
   expect(pagesIn(`${dir}/it`)).toEqual(all)
   const listed = [...readFileSync(`${dir}/README.md`, 'utf8').matchAll(/^- \[(.+)\]\((.+)\.md\)$/gm)]
   expect(listed.map((m) => m[2])).toEqual([...PAGES])
-  for (const [, title, page] of listed) expect(guidePage(page as 'memory', 'en').title).toBe(title)
+  for (const [, title, page] of listed) expect(guidePage(page as 'orbit', 'en').title).toBe(title)
 })
 
 test('a page is the same in both languages, uses only what the app draws, and its links lead somewhere', () => {
@@ -47,14 +47,14 @@ test('a page is the same in both languages, uses only what the app draws, and it
 })
 
 test('the question mark opens the page about the screen, and its links stay in the panel', async () => {
-  render(<HelpLink words={en} page="library" topic={en.library.title} />)
-  fireEvent.click(screen.getByRole('button', { name: 'Help: Library' }))
-  await screen.findByRole('heading', { name: 'Library' })
+  render(<HelpLink words={en} page="people" topic={en.nav.people} />)
+  fireEvent.click(screen.getByRole('button', { name: 'Help: People' }))
+  await screen.findByRole('heading', { name: 'People' })
   expect(screen.getByRole('link', { name: en.guideOnWebsite }).getAttribute('href')).toBe(
-    'https://people.open-todo.app/docs/guide/library/',
+    'https://people.open-todo.app/docs/guide/people/',
   )
-  fireEvent.click(screen.getByRole('button', { name: 'memory' }))
-  screen.getByRole('heading', { name: 'Memory' })
+  fireEvent.click(screen.getByRole('button', { name: 'orbit' }))
+  screen.getByRole('heading', { name: 'Orbit' })
   fireEvent.click(screen.getByRole('button', { name: en.guide }))
   expect(screen.getAllByRole('listitem')).toHaveLength(PAGES.length)
   fireEvent.click(screen.getByRole('button', { name: en.close }))
@@ -63,7 +63,7 @@ test('the question mark opens the page about the screen, and its links stay in t
 
 test('in Italian the guide is in Italian', async () => {
   document.documentElement.lang = 'it'
-  render(<HelpLink words={italian} page="memory" topic={italian.memory} />)
-  fireEvent.click(screen.getByRole('button', { name: 'Aiuto: Memoria' }))
-  await screen.findByRole('heading', { name: 'Memoria' })
+  render(<HelpLink words={italian} page="orbit" topic={italian.nav.orbit} />)
+  fireEvent.click(screen.getByRole('button', { name: 'Aiuto: Orbita' }))
+  await screen.findByRole('heading', { name: 'Orbita' })
 })

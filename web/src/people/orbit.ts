@@ -22,7 +22,8 @@ const FACE = 72
 /** Half of the room for a ring's name, as an angle. */
 const GAP = (radius: number) => 110 / radius
 
-export type Star = { person: Person; ring: Ring['id']; x: number; y: number; away: number }
+/** On the picture: `size` is 1, less on a ring with many people, so that no face covers another. */
+export type Star = { person: Person; ring: Ring['id']; x: number; y: number; away: number; size: number }
 
 /** How long it has been, against how often: 0 just now, 1 as long as the rhythm, never more than 2. */
 export function away(p: Person, today: string): number {
@@ -38,16 +39,24 @@ export function orbit(people: Person[], today: string): Star[] {
     const here = on
       .filter((p) => p.every <= ring.most && p.every > (RINGS[r - 1]?.most ?? 0))
       .sort((a, b) => (a.circles[0] ?? Infinity) - (b.circles[0] ?? Infinity) || a.name.localeCompare(b.name))
-    // On a ring that is full they are nearer than a face is wide, but still in order.
     const room = Math.floor((2 * Math.PI * ring.radius) / FACE)
     // The bottom of every ring is left to its name.
     const free = 2 * Math.PI - 2 * GAP(ring.radius)
     const step = here.length > room ? free / here.length : free / Math.max(here.length, Math.min(room, 4))
+    const size = Math.min(1, (step * (ring.radius - DRIFT / 3)) / FACE)
     return here.map((person, i) => {
       const far = away(person, today)
       const radius = ring.radius + (Math.max(0, far - 0.5) / 1.5) * DRIFT - DRIFT / 3
-      const angle = Math.PI / 2 + GAP(ring.radius) + ((i + 0.5 + r * 0.27) % Math.max(here.length, Math.min(room, 4))) * step
-      return { person, ring: ring.id, away: far, x: 500 + radius * Math.cos(angle), y: 500 + radius * Math.sin(angle) }
+      const angle =
+        Math.PI / 2 + GAP(ring.radius) + ((i + 0.5 + r * 0.27) % Math.max(here.length, Math.min(room, 4))) * step
+      return {
+        person,
+        ring: ring.id,
+        away: far,
+        size,
+        x: 500 + radius * Math.cos(angle),
+        y: 500 + radius * Math.sin(angle),
+      }
     })
   })
 }

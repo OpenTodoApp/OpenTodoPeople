@@ -384,8 +384,7 @@ export const peopleEn = {
   },
   orbit: {
     none: 'Nobody in orbit yet',
-    noneLine:
-      'Give a rhythm to someone, or to a circle, and they take their place around you.',
+    noneLine: 'Give a rhythm to someone, or to a circle, and they take their place around you.',
     picture: (n: number) =>
       `${many(n, 'person', 'people')} around you, each on the ring of their rhythm. The list after it says the same.`,
     rings: { close: 'Every week or two', months: 'Every month', season: 'Every few months', year: 'Now and then' },

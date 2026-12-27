@@ -1,15 +1,13 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { Device, Watcher } from '../api'
-import { emptyReader } from '../reader/emptyReader'
+import type { Device } from '../api'
+import { answer } from '../app/testServer'
 import { App } from '../App'
 import { en } from '../i18n/words'
-import { WatcherDialog } from '../reader/WatcherDialog'
 import { hurdle } from './device'
 
 const KEY = 'BAEC' // any bytes: the browser of the test does not look
 let devices: Device[]
-let watchers: Watcher[]
 /** What the browser does when the server sends a test, and what its service answers. */
 let delivered: () => void
 let refused: number
@@ -21,21 +19,19 @@ function server() {
     const body = init.body ? JSON.parse(String(init.body)) : undefined
     if (method !== 'GET') calls.push({ method, url, ...(body ? { body } : {}) })
     const json = (v: unknown) => new Response(JSON.stringify(v), { status: 200 })
-    if (url.includes('show=listening')) return json({ items: [] })
     if (url === '/api/v1/push') return json({ key: KEY, devices })
     if (url === '/api/v1/push/device') {
       const device: Device = { id: 'd1', name: 'Linux', allowedAt: '2026-12-23T09:00:00Z', here: true }
       devices = [...devices, device]
       return json({ device })
     }
-    if (url === '/api/v1/watchers' && method === 'GET') return json({ watchers })
     if (url === '/api/v1/push/test') {
       if (refused-- > 0) return new Response('{"error":{"code":"not_sent","message":"no"}}', { status: 502 })
       delivered()
     }
     if (method === 'DELETE' || method === 'PATCH' || url === '/api/v1/push/test')
       return new Response(null, { status: 204 })
-    return emptyReader(url, method) ?? json({})
+    return answer(url, method) ?? json({})
   })
 }
 
@@ -78,7 +74,6 @@ function browser(answer: NotificationPermission) {
 
 beforeEach(() => {
   devices = [{ id: 'd2', name: 'iPhone', allowedAt: '2026-12-20T09:00:00Z', problem: '429' }]
-  watchers = [{ id: 'w1', name: 'SQLite', words: 'sqlite', notify: false, new: 0 }]
   calls.length = 0
   refused = 0
   server()
@@ -101,19 +96,6 @@ function settings() {
     />,
   )
 }
-
-const dialog = (watcher?: Watcher) =>
-  render(
-    <WatcherDialog
-      words={en}
-      watcher={watcher}
-      typed="sqlite"
-      demo={false}
-      onClose={() => {}}
-      onSaved={() => {}}
-      onRemoved={() => {}}
-    />,
-  )
 
 describe('the settings', () => {
   it('allows this device, tries it and turns it off', async () => {
@@ -190,31 +172,28 @@ describe('the settings', () => {
     const here = await screen.findByRole('switch', { name: new RegExp(en.notifyHere) })
     await waitFor(() => expect(here).toHaveProperty('disabled', false))
     fireEvent.click(here)
-    expect((await screen.findByRole('alert')).textContent).toBe(en.notifyBlocked)
+    expect((await screen.findByRole('alert', { hidden: true })).textContent).toBe(en.notifyBlocked)
     expect(here.getAttribute('aria-checked')).toBe('false')
     expect(calls).toEqual([])
   })
 
-  it('switches a watcher, and removes another device', async () => {
+  it('says the day at the time the person chose, or not at all', async () => {
     browser('granted')
     settings()
-    fireEvent.click(await screen.findByRole('switch', { name: /SQLite/ }))
-    expect(calls).toEqual([{ method: 'PATCH', url: '/api/v1/watchers/w1', body: { notify: true } }])
-    expect(screen.getByText(new RegExp(en.notifyProblem))).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: en.remove }))
-    await waitFor(() => expect(screen.queryByText('iPhone')).toBeNull())
+    const digest = await screen.findByRole('switch', { name: new RegExp(en.set.digest.on) })
+    const at = screen.getByLabelText(en.set.digest.at)
+    fireEvent.change(at, { target: { value: '07:15' } })
+    fireEvent.blur(at)
+    fireEvent.click(digest)
+    await waitFor(() => expect(calls.map((c) => c.body)).toEqual([{ digest: '07:15' }, { digest: '' }]))
   })
 
-  it('asks for this device when a watcher is the first to notify', async () => {
-    devices = []
-    const { ask } = browser('granted')
+  it('removes another device, and says when the last one did not arrive', async () => {
+    browser('granted')
     settings()
-    const here = await screen.findByRole('switch', { name: new RegExp(en.notifyHere) })
-    await waitFor(() => expect(here).toHaveProperty('disabled', false))
-    fireEvent.click(await screen.findByRole('switch', { name: /SQLite/ }))
-    await waitFor(() => expect(here.getAttribute('aria-checked')).toBe('true'))
-    expect(ask).toHaveBeenCalledOnce()
-    expect(calls.map((c) => c.url).sort()).toEqual(['/api/v1/push/device', '/api/v1/watchers/w1'])
+    expect(await screen.findByText(new RegExp(en.notifyProblem))).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: en.remove }))
+    await waitFor(() => expect(screen.queryByText('iPhone')).toBeNull())
   })
 
   it('says why a browser cannot', async () => {
@@ -222,25 +201,5 @@ describe('the settings', () => {
     const here = await screen.findByRole('switch', { name: new RegExp(en.notifyHere) })
     expect(here).toHaveProperty('disabled', true)
     expect(screen.getByText(en.notifyHurdle(hurdle()!))).toBeTruthy()
-  })
-})
-
-describe('the dialog', () => {
-  it('asks the browser when ticked, and keeps it with the watcher', async () => {
-    const { ask } = browser('granted')
-    dialog()
-    fireEvent.click(screen.getByRole('checkbox', { name: en.watcherNotify }))
-    await waitFor(() => expect(calls.map((c) => c.url)).toEqual(['/api/v1/push/device']))
-    expect(ask).toHaveBeenCalledOnce()
-    fireEvent.click(screen.getByRole('button', { name: en.save }))
-    await waitFor(() => expect(calls.at(-1)?.body).toMatchObject({ words: 'sqlite', notify: true }))
-  })
-
-  it('is off until ticked', async () => {
-    const { ask } = browser('granted')
-    dialog(watchers[0])
-    fireEvent.click(screen.getByRole('button', { name: en.save }))
-    await waitFor(() => expect(calls.at(-1)).toMatchObject({ method: 'PATCH', body: { notify: false } }))
-    expect(ask).not.toHaveBeenCalled()
   })
 })

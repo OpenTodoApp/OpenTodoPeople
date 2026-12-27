@@ -1,5 +1,5 @@
 import { useState, type FormEvent, type ReactNode } from 'react'
-import { api, Refusal, type Person } from '../api'
+import { api, Refusal, type Me } from '../api'
 import type { Words } from '../i18n/words'
 import { Button, Dialog, Face, Field, Problem, SettingRow, SettingsSection } from '../ui'
 import { useEnded } from '../signin'
@@ -72,7 +72,7 @@ export function Account({
   onMe,
   onNote,
   onOut,
-}: Omit<PageProps, 'onFail'> & { onMe: (me: Person) => void; onOut: () => void }) {
+}: Omit<PageProps, 'onFail'> & { onMe: (me: Me) => void; onOut: () => void }) {
   const [changing, setChanging] = useState<'face' | 'name' | 'email' | 'password' | 'sso'>()
   const { sso } = me
   const ended = useEnded(words)
@@ -82,7 +82,7 @@ export function Account({
       {words.change}
     </Button>
   )
-  const changed = (now: Person, note: string) => {
+  const changed = (now: Me, note: string) => {
     onMe(now)
     onNote(note)
   }
@@ -125,15 +125,13 @@ export function Account({
                   </>
                 }
                 control={
-                  (
-                    <Button
-                      size="sm"
-                      aria-label={(sso.connected ? words.disconnectSSO : words.connectSSO)(sso.name)}
-                      onClick={() => setChanging('sso')}
-                    >
-                      {sso.connected ? words.ssoDisconnect : words.ssoConnect}
-                    </Button>
-                  )
+                  <Button
+                    size="sm"
+                    aria-label={(sso.connected ? words.disconnectSSO : words.connectSSO)(sso.name)}
+                    onClick={() => setChanging('sso')}
+                  >
+                    {sso.connected ? words.ssoDisconnect : words.ssoConnect}
+                  </Button>
                 }
                 inline
               />

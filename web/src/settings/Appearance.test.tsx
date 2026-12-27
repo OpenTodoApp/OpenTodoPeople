@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { Appearance, Theme } from '../api'
-import { emptyReader } from '../reader/emptyReader'
+import { answer } from '../app/testServer'
 import { App } from '../App'
 import { en } from '../i18n/words'
 import accents from '../theme/accents.json'
@@ -32,7 +32,7 @@ function server(start: Partial<Appearance> = {}) {
   }
   vi.stubGlobal('fetch', async (url: string, init: RequestInit = {}) => {
     const method = init.method ?? 'GET'
-    const read = emptyReader(url, method)
+    const read = url.endsWith('/appearance') ? undefined : answer(url, method)
     if (read) return read
     const body = init.body ? JSON.parse(String(init.body)) : undefined
     if (method !== 'GET') calls.push(`${method} ${url}${body?.theme ? ` ${body.theme.name} ${body.use}` : ''}`)
@@ -111,31 +111,6 @@ describe('Appearance', () => {
     expect(screen.queryByRole('button', { name: en.themeAlso('Solarized Light', false) })).toBeNull()
   })
 
-  it('puts the folders in the sidebar only for who asks', async () => {
-    server()
-    history.replaceState(null, '', '/settings/appearance')
-    app()
-    const folders = await screen.findByRole('switch', { name: en.sidebarFolders })
-    expect(folders.getAttribute('aria-checked')).toBe('false')
-    fireEvent.click(folders)
-    await waitFor(() => expect(kept.sidebarFolders).toBe(true))
-  })
-
-  it('stops the pauses and the suggestions for who asks', async () => {
-    server()
-    history.replaceState(null, '', '/settings/appearance')
-    app()
-    for (const [name, key] of [
-      [en.fiveAtATime, 'fiveAtATime'],
-      [en.suggestions, 'suggestions'],
-    ] as const) {
-      const it = await screen.findByRole('switch', { name })
-      expect(it.getAttribute('aria-checked')).toBe('true')
-      fireEvent.click(it)
-      await waitFor(() => expect(kept[key]).toBe(false))
-    }
-  })
-
   it('goes back to what the server has when it refuses', async () => {
     server()
     refuse = true
@@ -143,7 +118,7 @@ describe('Appearance', () => {
     app()
     const mode = await screen.findByRole('radiogroup', { name: en.mode })
     fireEvent.click(within(mode).getByRole('radio', { name: en.modeDark }))
-    expect((await screen.findByRole('alert')).textContent).toBe('No.')
+    expect((await screen.findByRole('alert', { hidden: true })).textContent).toBe('No.')
     await waitFor(() =>
       expect(within(mode).getByRole('radio', { name: en.modeSystem }).getAttribute('aria-checked')).toBe('true'),
     )

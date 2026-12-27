@@ -49,7 +49,7 @@ export function setZoom(allowed: boolean) {
   }
 }
 
-// Another window of Read on the same device.
+// Another window of People on the same device.
 addEventListener('storage', (e) => {
   if (e.key === key || e.key === null) show(read())
 })

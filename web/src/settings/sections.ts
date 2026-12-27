@@ -5,100 +5,58 @@ import type { IconName } from '../ui'
 export type SectionId =
   | 'account'
   | 'appearance'
-  | 'sources'
-  | 'rules'
   | 'today'
+  | 'page'
   | 'notifications'
   | 'opentodo'
-  | 'search'
-  | 'listening'
+  | 'read'
+  | 'calendars'
+  | 'contacts'
   | 'ai'
   | 'tokens'
+  | 'data'
   | 'about'
 
 /** A section of the settings: its address, icon, words, and the group it is listed under (as OpenTodo's
- * settingsSections). */
-/** line is said in the list; lead, when there is one, opens the section's page instead; help is its page of the guide. */
+ * settingsSections). line is said in the list; lead, when there is one, opens the section's page instead; help is its
+ * page of the guide. */
 export type Section = { id: SectionId; icon: IconName; label: string; line: string; lead?: string; help?: GuidePage }
 export type Group = { id: string; label: string; sections: Section[] }
 
 /** The groups of sections: nothing that the demo refuses. */
 export function groups(words: Words, demo: boolean): Group[] {
+  const { sections: s } = words.set
+  const one = (id: Exclude<SectionId, 'about'>, icon: IconName, help: GuidePage): Section => ({
+    id,
+    icon,
+    help,
+    ...s[id],
+  })
   return [
     {
       id: 'you',
-      label: words.groupYou,
+      label: words.set.you,
+      sections: [one('account', 'user-round', 'account'), one('appearance', 'palette', 'themes')],
+    },
+    {
+      id: 'people',
+      label: words.nav.people,
       sections: [
-        { id: 'account', icon: 'user-round', label: words.account, line: words.accountLine, help: 'account' },
-        { id: 'appearance', icon: 'palette', label: words.appearance, line: words.appearanceLine, help: 'themes' },
+        one('today', 'sun', 'today'),
+        one('page', 'contact', 'customise'),
+        ...(demo ? [] : [one('notifications', 'bell', 'notifications')]),
+        one('data', 'hard-drive', 'data'),
       ],
     },
     {
-      id: 'reading',
-      label: words.groupReading,
+      id: 'links',
+      label: words.set.links,
       sections: [
-        { id: 'sources', icon: 'rss', label: words.sources, line: words.sourcesLine, help: 'sources' },
-        {
-          id: 'rules',
-          icon: 'list-checks',
-          label: words.rules,
-          line: words.rulesLine,
-          help: 'rules',
-        },
-        {
-          id: 'today',
-          icon: 'sparkles',
-          label: words.today,
-          line: words.todayLine,
-          lead: words.todayBody,
-          help: 'five',
-        },
-        ...(demo
-          ? []
-          : [
-              {
-                id: 'notifications' as const,
-                icon: 'bell' as const,
-                label: words.notifications,
-                line: words.notificationsLine,
-                help: 'watchers' as const,
-              },
-              {
-                id: 'opentodo' as const,
-                icon: 'check' as const,
-                label: words.opentodo,
-                line: words.opentodoLine,
-                lead: words.opentodoBody,
-                help: 'opentodo' as const,
-              },
-            ]),
-      ],
-    },
-    {
-      id: 'ai',
-      label: words.groupAI,
-      sections: [
-        { id: 'search', icon: 'search', label: words.searchSettings, line: words.searchLine, help: 'search' },
-        { id: 'ai', icon: 'sparkles', label: words.ai, line: words.aiLine, help: 'ai' },
-        ...(demo
-          ? []
-          : [
-              {
-                id: 'listening' as const,
-                icon: 'headphones' as const,
-                label: words.listening,
-                line: words.listeningLine,
-                help: 'sources' as const,
-              },
-              {
-                id: 'tokens' as const,
-                icon: 'plug' as const,
-                label: words.tokens,
-                line: words.tokensLine,
-                lead: words.tokensBody,
-                help: 'agents' as const,
-              },
-            ]),
+        ...(demo ? [] : [one('opentodo', 'check', 'opentodo'), one('read', 'book-open', 'read')]),
+        one('calendars', 'calendar', 'calendars'),
+        ...(demo ? [] : [one('contacts', 'smartphone', 'contacts')]),
+        one('ai', 'sparkles', 'ai'),
+        ...(demo ? [] : [one('tokens', 'plug', 'agents')]),
       ],
     },
   ]
@@ -106,7 +64,7 @@ export function groups(words: Words, demo: boolean): Group[] {
 
 /** About is set apart, at the end of the list, as in OpenTodo. */
 export function about(words: Words): Section {
-  return { id: 'about', icon: 'heart', label: words.aboutApp, line: words.aboutLine }
+  return { id: 'about', icon: 'heart', ...words.set.sections.about }
 }
 
 export function find(words: Words, demo: boolean, id?: string): Section | undefined {

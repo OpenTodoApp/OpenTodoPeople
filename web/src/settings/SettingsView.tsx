@@ -1,18 +1,25 @@
-import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from 'react'
-import { Refusal, type Person } from '../api'
+import { useLayoutEffect, useRef, type MouseEvent } from 'react'
+import type { Me } from '../api'
+import { go, useWide } from '../app/route'
+import { useApp } from '../app/useApp'
 import { HelpLink } from '../help/HelpLink'
 import type { Words } from '../i18n/words'
-import { Button, Icon, Problem } from '../ui'
+import { Button, Icon } from '../ui'
 import { About } from './About'
 import { Account } from './Account'
+import { AI } from './AI'
 import { Appearance } from './Appearance'
+import { Calendars } from './Calendars'
+import { Contacts } from './Contacts'
+import { Data } from './Data'
 import { Notifications } from './Notifications'
 import { OpenTodo } from './OpenTodo'
-import { go as to, useWide } from '../app/route'
-const go = (r: { view: string; section?: string }) => to(r.view === 'settings' ? `/settings${r.section ? '/' + r.section : ''}` : '/')
-import { about, find, groups, type Section } from './sections'
-import { Tokens } from './Tokens'
 import type { PageProps } from './page'
+import { PersonPageSettings } from './PersonPageSettings'
+import { Read } from './Read'
+import { about, find, groups, type Section } from './sections'
+import { Today } from './Today'
+import { Tokens } from './Tokens'
 
 /**
  * The settings, laid out as OpenTodo's (its web/src/app/SettingsView.tsx): a page beside the app's sidebar, not a dialog.
@@ -26,36 +33,20 @@ export function SettingsView({
   version,
   section,
   onMe,
-  onToday,
   onOut,
 }: {
   words: Words
-  me: Person
+  me: Me
   demo: boolean
   version: string
   section?: string
   /** The person changed their name, address or picture. */
-  onMe: (me: Person) => void
-  /** Leaves the settings for the five of today. */
-  onToday: () => void
+  onMe: (me: Me) => void
   onOut: () => void
 }) {
   const wide = useWide()
   const shown = find(words, demo, section)
-  // What the last action said, and why one failed: of the section on screen only.
-  const [note, setNote] = useState<{ text: string } | null>(null)
-  const [problem, setProblem] = useState('')
-  const [last, setLast] = useState(shown?.id)
-  if (last !== shown?.id) {
-    setLast(shown?.id)
-    setNote(null)
-    setProblem('')
-  }
-  useEffect(() => {
-    if (!note) return
-    const t = setTimeout(() => setNote(null), 6000)
-    return () => clearTimeout(t)
-  }, [note])
+  const { note, fail } = useApp()
 
   const column = useRef<HTMLElement>(null)
   useLayoutEffect(() => {
@@ -63,48 +54,31 @@ export function SettingsView({
     if (!wide) window.scrollTo({ top: 0 })
   }, [shown?.id, wide])
 
-  const props: PageProps = {
-    words,
-    me,
-    demo,
-    onNote: (text) => {
-      setProblem('')
-      setNote({ text })
-    },
-    onFail: (e) => {
-      setNote(null)
-      setProblem(e instanceof Refusal && e.message ? e.message : words.offline)
-    },
-  }
+  const props: PageProps = { words, me, demo, onNote: (text) => text && note(text), onFail: fail }
   const page = shown && (
     <div key={shown.id} className="settings-in space-y-8">
-      {/* The rules draw their own title: it has a button, and gives its place to the builder's. */}
-      {shown.id !== 'rules' && (
-        <div>
-          <div className="flex min-h-8 items-center gap-1">
-            <h1 className="text-h1 text-strong max-lg:text-display">{shown.label}</h1>
-            {shown.help && <HelpLink words={words} page={shown.help} topic={shown.label} />}
-          </div>
-          <p className="mt-2 max-w-[72ch] text-body text-muted max-lg:text-meta">{shown.lead ?? shown.line}</p>
+      <div>
+        <div className="flex min-h-8 items-center gap-1">
+          <h1 className="text-h1 text-strong max-lg:text-display">{shown.label}</h1>
+          {shown.help && <HelpLink words={words} page={shown.help} topic={shown.label} />}
         </div>
-      )}
-      <Problem>{problem}</Problem>
-      <Page id={shown.id} props={props} version={version} onMe={onMe} onToday={onToday} onOut={onOut} />
+        <p className="mt-2 max-w-[72ch] text-body text-muted max-lg:text-meta">{shown.lead ?? shown.line}</p>
+      </div>
+      <Page id={shown.id} props={props} version={version} onMe={onMe} onOut={onOut} />
     </div>
   )
-  const said = <Said note={note?.text} />
 
   if (!wide)
     return (
-      <div className="w-full min-w-0 px-4 pt-[env(safe-area-inset-top)] pb-[calc(4rem+var(--player-room,0px))]">
+      <div className="w-full min-w-0 px-4 pt-[env(safe-area-inset-top)] pb-[calc(4rem)]">
         <div className="flex h-14 items-center">
           <Button
             variant="ghost"
             size="sm"
             className="-ml-2 min-h-11 text-body"
-            onClick={() => go(shown ? { view: 'settings' } : { view: 'reader' })}
+            onClick={() => go(shown ? '/settings' : '/')}
           >
-            <Icon name="arrow-left" /> {shown ? words.settings : words.backToReading}
+            <Icon name="arrow-left" /> {shown ? words.settings : words.nav.today}
           </Button>
         </div>
         {page ? (
@@ -115,7 +89,6 @@ export function SettingsView({
             <SettingsList words={words} demo={demo} version={version} />
           </main>
         )}
-        {said}
       </div>
     )
 
@@ -131,7 +104,7 @@ export function SettingsView({
           className={`shrink-0 rounded-control ${shown ? 'hover:text-default' : 'text-strong'}`}
           onClick={(e) => {
             e.preventDefault()
-            go({ view: 'settings' })
+            go('/settings')
           }}
         >
           {words.settings}
@@ -151,37 +124,11 @@ export function SettingsView({
           <SettingsList words={words} demo={demo} version={version} current={shown?.id} compact />
         </aside>
         <main ref={column} className="min-h-0 min-w-0 overflow-y-auto">
-          <div
-            className={`px-8 pt-6 pb-16 ${shown?.id === 'sources' || shown?.id === 'opentodo' || shown?.id === 'rules' ? 'max-w-[76rem]' : shown ? 'max-w-[49rem]' : 'max-w-[59rem]'}`}
-          >
+          <div className={`px-8 pt-6 pb-16 ${shown ? 'max-w-[49rem]' : 'max-w-[59rem]'}`}>
             {page ?? <Home words={words} demo={demo} />}
           </div>
         </main>
       </div>
-      {said}
-    </div>
-  )
-}
-
-/** What the last action did, for a few seconds at the foot of the window, where the reader says it too: nothing on the
- * page moves. The region is always there, so a screen reader hears what comes into it. */
-function Said({ note }: { note?: string }) {
-  return (
-    <div
-      aria-live="polite"
-      className="pointer-events-none fixed inset-x-4 bottom-[calc(1rem+var(--player-room,0px)+env(safe-area-inset-bottom))] z-overlay flex justify-center"
-    >
-      {note && (
-        <p
-          data-holds-notice
-          className="toast-in flex max-w-md items-start gap-2 rounded-control border border-default bg-pop px-3 py-2 text-body text-default shadow-3"
-        >
-          <span className="mt-0.5 text-success">
-            <Icon name="check" />
-          </span>
-          {note}
-        </p>
-      )}
     </div>
   )
 }
@@ -190,7 +137,7 @@ function Said({ note }: { note?: string }) {
 const follow = (id: Section['id']) => (e: MouseEvent) => {
   if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
   e.preventDefault()
-  go({ view: 'settings', section: id })
+  go(`/settings/${id}`)
 }
 
 /** The home of the settings beside the list, as OpenTodo's SettingsHome: every section with what it is for. */
@@ -199,7 +146,7 @@ export function Home({ words, demo }: { words: Words; demo: boolean }) {
     <div className="settings-in">
       <h1 className="text-h1 text-strong">{words.settings}</h1>
       <div className="mt-8 gap-x-10 xl:columns-2">
-        {[...groups(words, demo), { id: 'read', label: words.name, sections: [about(words)] }].map((g) => (
+        {[...groups(words, demo), { id: 'app', label: words.name, sections: [about(words)] }].map((g) => (
           <section key={g.id} aria-labelledby={`home-${g.id}`} className="mb-10 break-inside-avoid">
             <h2 id={`home-${g.id}`} className="mb-2 text-h3 text-strong">
               {g.label}
@@ -235,15 +182,12 @@ function Page({
   props,
   version,
   onMe,
-  onToday,
   onOut,
 }: {
   id: Section['id']
   props: PageProps
   version: string
-  onMe: (me: Person) => void
-  /** Leaves the settings for the five of today. */
-  onToday: () => void
+  onMe: (me: Me) => void
   onOut: () => void
 }) {
   switch (id) {
@@ -251,14 +195,26 @@ function Page({
       return <Account {...props} onMe={onMe} onOut={onOut} />
     case 'appearance':
       return <Appearance {...props} />
+    case 'today':
+      return <Today />
+    case 'page':
+      return <PersonPageSettings />
     case 'notifications':
       return <Notifications {...props} />
     case 'opentodo':
       return <OpenTodo {...props} />
+    case 'read':
+      return <Read {...props} />
+    case 'calendars':
+      return <Calendars {...props} />
+    case 'contacts':
+      return <Contacts {...props} />
     case 'ai':
-      return null
+      return <AI {...props} />
     case 'tokens':
       return <Tokens {...props} />
+    case 'data':
+      return <Data {...props} />
     case 'about':
       return <About {...props} version={version} />
   }
