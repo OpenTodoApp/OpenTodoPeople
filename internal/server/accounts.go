@@ -360,13 +360,11 @@ func (s *Server) addToken(w http.ResponseWriter, r *http.Request, v *visitor) er
 	if in.Name == "" || len([]rune(in.Name)) > 60 {
 		return errTokenName
 	}
-	add := func(ctx context.Context, name string, now time.Time) (store.Token, string, error) {
-		return s.Store.AddToken(ctx, name, in.ReadOnly, now)
-	}
+	add := s.Store.AddToken
 	if in.App {
 		add = s.Store.AddAppPassword
 	}
-	t, secret, err := add(r.Context(), in.Name, s.Now())
+	t, secret, err := add(r.Context(), in.Name, in.ReadOnly, s.Now())
 	if err != nil {
 		return err
 	}

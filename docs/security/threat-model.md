@@ -137,7 +137,7 @@ for people who run People and the disclosure policy.
 - **Mechanism:** `/dav/` accepts app passwords only, and nothing else accepts those (`contactsApp`, `UseAppPassword`); cards
   hold ways to reach someone, birthdays, work and the photo, never moments, promises or notes; `If-Match` with versions; what
   a phone removes is in the history and can come back. The name typed is ignored and never echoed.
-- **Verified by:** `TestAppPasswordsOpenOnlyContacts`, `TestContactsOnAPhone`, `TestACardComesBackAsItWas`.
+- **Verified by:** `TestAppPasswordsOpenOnlyContacts`, `TestAppPasswordsThatOnlyRead`, `TestContactsOnAPhone`, `TestACardComesBackAsItWas`.
 - **Not defended:** contacts on a phone can be read by the apps the person lets into them, and by the phone's own backup. The
   password is sent with each request: use https.
 

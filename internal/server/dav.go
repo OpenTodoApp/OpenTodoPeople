@@ -63,10 +63,10 @@ func (s *Server) appVisitor(r *http.Request) (*visitor, error) {
 	} else if err != nil {
 		return nil, err
 	}
-	return &visitor{token: true, name: t.Name}, nil
+	return &visitor{token: true, name: t.Name, readOnly: t.ReadOnly}, nil
 }
 
-func (s *Server) dav(w http.ResponseWriter, r *http.Request, _ *visitor) error {
+func (s *Server) dav(w http.ResponseWriter, r *http.Request, v *visitor) error {
 	w.Header().Set("DAV", "1, 3, addressbook")
 	switch r.Method {
 	case http.MethodOptions:
@@ -74,7 +74,7 @@ func (s *Server) dav(w http.ResponseWriter, r *http.Request, _ *visitor) error {
 		w.WriteHeader(http.StatusNoContent)
 		return nil
 	case "PROPFIND":
-		return s.propfind(w, r)
+		return s.propfind(w, r, !v.readOnly)
 	case "REPORT":
 		return s.report(w, r)
 	case "PROPPATCH": // the name of the book is not the phone's to change
@@ -275,7 +275,8 @@ func (a *davAnswer) send(w http.ResponseWriter) error {
 	return err
 }
 
-func (s *Server) propfind(w http.ResponseWriter, r *http.Request) error {
+// propfind says what is there; writes is whether this password may change it, which phones look at before they offer to.
+func (s *Server) propfind(w http.ResponseWriter, r *http.Request, writes bool) error {
 	var in struct {
 		Prop davProps `xml:"DAV: prop"`
 	}
@@ -286,9 +287,13 @@ func (s *Server) propfind(w http.ResponseWriter, r *http.Request) error {
 	var a davAnswer
 	dav := func(l string) xml.Name { return xml.Name{Space: nsDAV, Local: l} }
 	me := "<d:href>" + davMe + "</d:href>"
+	may := "<d:privilege><d:read/></d:privilege>"
+	if writes {
+		may = "<d:privilege><d:all/></d:privilege>" + may + "<d:privilege><d:write/></d:privilege>"
+	}
 	base := func(kind, name string) map[xml.Name]string {
 		return map[xml.Name]string{dav("resourcetype"): kind, dav("displayname"): esc(name), dav("current-user-principal"): me, dav("owner"): me,
-			dav("current-user-privilege-set"): "<d:privilege><d:all/></d:privilege><d:privilege><d:read/></d:privilege><d:privilege><d:write/></d:privilege>"}
+			dav("current-user-privilege-set"): may}
 	}
 	home := func() {
 		v := base("<d:collection/>", "OpenTodo People")

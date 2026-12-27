@@ -370,3 +370,33 @@ func TestReading(t *testing.T) {
 	}
 	b.must(204, "DELETE", "/api/v1/read", nil)
 }
+
+// OpenSpec: address-book, "A password that only reads".
+func TestAppPasswordsThatOnlyRead(t *testing.T) {
+	s, b := owned(t)
+	b.must(201, "POST", "/api/v1/people", map[string]any{"name": "Marta Ferri"})
+	made := b.must(201, "POST", "/api/v1/tokens", map[string]any{"name": "phone", "app": true, "readOnly": true})
+	if made["token"].(map[string]any)["readOnly"] != true {
+		t.Fatalf("the token does not say that it only reads: %v", made["token"])
+	}
+	ask := func(method, path, body string) *httptest.ResponseRecorder {
+		r := httptest.NewRequest(method, path, strings.NewReader(body))
+		r.SetBasicAuth("me", made["secret"].(string))
+		w := httptest.NewRecorder()
+		s.ServeHTTP(w, r)
+		return w
+	}
+	found := ask("PROPFIND", davBook, "")
+	if found.Code != 207 || !strings.Contains(found.Body.String(), "Marta Ferri") || strings.Contains(found.Body.String(), "<d:write/>") {
+		t.Fatalf("reading: %d %s", found.Code, found.Body)
+	}
+	card := "BEGIN:VCARD\r\nVERSION:3.0\r\nFN:Tom\r\nN:;Tom;;;\r\nEND:VCARD\r\n"
+	for _, c := range [][2]string{{"PUT", davBook + "tom.vcf"}, {"DELETE", davBook + "tom.vcf"}} {
+		if w := ask(c[0], c[1], card); w.Code != 403 {
+			t.Errorf("%s: %d", c[0], w.Code)
+		}
+	}
+	if n := len(b.must(200, "GET", "/api/v1/people", nil)["people"].([]any)); n != 1 {
+		t.Errorf("%d people", n)
+	}
+}

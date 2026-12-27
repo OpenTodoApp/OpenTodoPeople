@@ -43,7 +43,7 @@ const (
 
 // AddAppPassword makes a password for a contacts app and returns it, in groups of four: 20 letters, 100 random bits,
 // so its plain hash cannot be guessed back.
-func (s *Store) AddAppPassword(ctx context.Context, name string, now time.Time) (Token, string, error) {
+func (s *Store) AddAppPassword(ctx context.Context, name string, readOnly bool, now time.Time) (Token, string, error) {
 	raw := make([]byte, appLength)
 	_, _ = rand.Read(raw) // never fails (crypto/rand)
 	var b strings.Builder
@@ -53,9 +53,9 @@ func (s *Store) AddAppPassword(ctx context.Context, name string, now time.Time) 
 		}
 		b.WriteByte(appLetters[int(r)%len(appLetters)]) // 32 divides 256: every letter is as likely
 	}
-	t := Token{ID: Secret()[:16], Name: name, Created: now, App: true}
-	_, err := s.db.ExecContext(ctx, "INSERT INTO tokens (id, hash, name, created_at, app) VALUES (?, ?, ?, ?, 1)",
-		t.ID, hash(b.String()), name, now.Unix())
+	t := Token{ID: Secret()[:16], Name: name, Created: now, App: true, ReadOnly: readOnly}
+	_, err := s.db.ExecContext(ctx, "INSERT INTO tokens (id, hash, name, created_at, app, read_only) VALUES (?, ?, ?, ?, 1, ?)",
+		t.ID, hash(b.String()), name, now.Unix(), readOnly)
 	return t, b.String(), err
 }
 

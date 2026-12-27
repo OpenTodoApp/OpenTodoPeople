@@ -56,7 +56,7 @@ var ways = map[string]way{
 	"PATCH /api/v1/people/{id}":             {mcp: "change_person", cli: "set"},
 	"DELETE /api/v1/people/{id}":            {mcp: "remove_person", cli: "rm"},
 	"DELETE /api/v1/people/{id}/forever":    {only: "deleting someone for good cannot be undone: a person does it in the app"},
-	"PUT /api/v1/people/{id}/photo":         {only: "a picture is chosen in the app, or comes with a vCard through import_people and otpe import"},
+	"PUT /api/v1/people/{id}/photo":         {only: "a picture is chosen in the app, or comes with a vCard through otpe import"},
 	"DELETE /api/v1/people/{id}/photo":      {only: "a picture is chosen in the app"},
 	"GET /api/v1/photos/{hash}":             {only: "the photos the app shows"},
 	"POST /api/v1/people/{id}/ties":         {mcp: "add_tie", cli: "tie"},
