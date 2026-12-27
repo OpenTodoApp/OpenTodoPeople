@@ -43,7 +43,7 @@ export function reach(w: Way): string | undefined {
   if (/^https?:\/\//i.test(v)) return v
   switch (w.kind) {
     case 'email':
-      return `mailto:${encodeURIComponent(v).replace('%40', '@')}`
+      return `mailto:${encodeURIComponent(v).replaceAll('%40', '@')}`
     case 'phone':
       return `tel:${v.replace(/[^\d+]/g, '')}`
     case 'address':

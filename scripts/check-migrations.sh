@@ -4,6 +4,10 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 base=${1:-$(git merge-base HEAD origin/main)}
+if [ -z "$(git ls-tree "$base" internal/store/)" ]; then
+  echo "migrations: main has none yet"
+  exit 0
+fi
 work=$(mktemp -d)
 git worktree add -q --detach "$work/main" "$base"
 trap 'git worktree remove --force "$work/main"; rm -rf "$work"' EXIT
