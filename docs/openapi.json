@@ -2758,7 +2758,7 @@
                 }
               }
             },
-            "description": "Bad Request: `captured`, `invalid`, `unclear`"
+            "description": "Bad Request: `captured`, `invalid`"
           },
           "401": {
             "content": {
