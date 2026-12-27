@@ -53,8 +53,8 @@ test('the question mark opens the page about the screen, and its links stay in t
   expect(screen.getByRole('link', { name: en.guideOnWebsite }).getAttribute('href')).toBe(
     'https://people.open-todo.app/docs/guide/people/',
   )
-  fireEvent.click(screen.getByRole('button', { name: 'orbit' }))
-  screen.getByRole('heading', { name: 'Orbit' })
+  fireEvent.click(screen.getByRole('button', { name: 'promises' }))
+  screen.getByRole('heading', { name: 'Promises', level: 2 })
   fireEvent.click(screen.getByRole('button', { name: en.guide }))
   expect(screen.getAllByRole('listitem')).toHaveLength(PAGES.length)
   fireEvent.click(screen.getByRole('button', { name: en.close }))

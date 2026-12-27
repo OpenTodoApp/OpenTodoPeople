@@ -60,7 +60,7 @@ type Info struct {
 	CreatedAt time.Time `json:"createdAt"`
 }
 
-var nameRE = regexp.MustCompile(`^read-(\d{8}-\d{6})\.tar\.gz$`)
+var nameRE = regexp.MustCompile(`^people-(\d{8}-\d{6})\.tar\.gz$`)
 
 const nameTime = "20060102-150405"
 
@@ -116,7 +116,7 @@ func (b *Backups) Make(ctx context.Context, now time.Time) (Info, error) {
 		}
 		m.Files = append(m.Files, f)
 	}
-	name := "read-" + now.UTC().Format(nameTime) + ".tar.gz"
+	name := "people-" + now.UTC().Format(nameTime) + ".tar.gz"
 	final := filepath.Join(dir, name)
 	if _, err := os.Stat(final); err == nil {
 		return Info{}, fmt.Errorf("%w: %s", ErrExists, name)

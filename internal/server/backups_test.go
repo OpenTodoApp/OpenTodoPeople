@@ -21,7 +21,7 @@ func TestBackups(t *testing.T) {
 	}
 	made := b.must(201, "POST", "/api/v1/backups", nil)["backup"].(map[string]any)
 	name := made["name"].(string)
-	if !strings.HasPrefix(name, "read-") || made["size"].(float64) <= 0 {
+	if !strings.HasPrefix(name, "people-") || made["size"].(float64) <= 0 {
 		t.Fatalf("made %v", made)
 	}
 	view := b.must(200, "GET", "/api/v1/backups", nil)
@@ -33,7 +33,7 @@ func TestBackups(t *testing.T) {
 		t.Fatalf("download: %d %s", w.Code, w.Header())
 	}
 	b.must(404, "GET", "/api/v1/backups/read-19990101-000000.tar.gz", nil)
-	b.must(404, "GET", "/api/v1/backups/..%2Fread.db", nil)
+	b.must(404, "GET", "/api/v1/backups/..%2Fpeople.db", nil)
 
 	// A token of the owner lists and makes them, but never downloads one: it holds the secrets.
 	secret := b.must(201, "POST", "/api/v1/tokens", map[string]string{"name": "cli"})["secret"].(string)

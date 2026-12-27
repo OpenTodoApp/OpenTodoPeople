@@ -33,7 +33,7 @@ self.addEventListener('fetch', (e) => {
   // Asked past every copy: what the server has now (web/src/update/useNewer.ts).
   if (req.cache === 'no-store') return
   // A feed opened in a tab, or a download, is not the app's page.
-  if (req.mode === 'navigate' && /^\/(feed|api|dav)\//.test(url.pathname)) return
+  if (req.mode === 'navigate' && /^\/(feeds|api|dav)\//.test(url.pathname)) return
   if (req.mode === 'navigate') e.respondWith(networkFirst(req, SHELL, '/'))
   else if (url.pathname.startsWith('/assets/')) e.respondWith(cacheFirst(req, SHELL))
   // A photo's address changes with it.

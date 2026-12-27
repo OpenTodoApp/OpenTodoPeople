@@ -124,7 +124,7 @@ func TestBackupAndRestoreCommands(t *testing.T) {
 	if err := run(t.Context(), []string{"backup"}, e); err != nil {
 		t.Fatal(err)
 	}
-	archives, _ := filepath.Glob(filepath.Join(data, "backups", "read-*.tar.gz"))
+	archives, _ := filepath.Glob(filepath.Join(data, "backups", "people-*.tar.gz"))
 	if len(archives) != 1 {
 		t.Fatalf("archives %v", archives)
 	}

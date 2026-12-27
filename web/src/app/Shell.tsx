@@ -49,6 +49,8 @@ export function Shell({
   const { data: ordered } = useLoad('circles', api.circles)
   const { data: own } = useLoad('fields', api.fields)
   const { data: choices } = useLoad('choices', api.choices)
+  /** Until the server says which day it is. */
+  const [here] = useState(() => dayOf(new Date()))
   const [over, setOver] = useState<Over | null>(() => shared())
   const [drawer, setDrawer] = useState(false)
   const [said, setSaid] = useState<Said | null>(null)
@@ -68,7 +70,7 @@ export function Shell({
       words,
       me,
       status,
-      today: choices?.today ?? dayOf(new Date()),
+      today: choices?.today ?? here,
       people,
       ready: !!known,
       circles: ordered?.circles ?? [],
@@ -90,7 +92,7 @@ export function Shell({
       fail,
       open: setOver,
     }),
-    [words, me, status, choices, people, known, ordered, own, byId, fail],
+    [words, me, status, here, choices, people, known, ordered, own, byId, fail],
   )
 
   useEffect(() => {

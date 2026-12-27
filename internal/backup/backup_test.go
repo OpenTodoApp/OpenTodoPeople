@@ -52,7 +52,7 @@ func TestMakeListPruneAndRestore(t *testing.T) {
 		}
 	}
 	list, err := b.List()
-	if err != nil || len(list) != 2 || list[0].Name != "read-20270101-060000.tar.gz" {
+	if err != nil || len(list) != 2 || list[0].Name != "people-20270101-060000.tar.gz" {
 		t.Fatalf("after pruning to 2: %v %v", list, err)
 	}
 	st.Close()
@@ -63,7 +63,7 @@ func TestMakeListPruneAndRestore(t *testing.T) {
 	if _, err := b.Path(first.Name); !errors.Is(err, ErrNoBackup) {
 		t.Fatalf("a pruned backup: %v", err)
 	}
-	for _, bad := range []string{"../read.db", "read-20270101-060000.tar.gz/../../x", ".making-1"} {
+	for _, bad := range []string{"../people.db", "people-20270101-060000.tar.gz/../../x", ".making-1"} {
 		if _, err := b.Path(bad); !errors.Is(err, ErrNoBackup) {
 			t.Fatalf("%q: %v", bad, err)
 		}
@@ -102,7 +102,7 @@ func TestMakeListPruneAndRestore(t *testing.T) {
 	if k, _ := secrets.Open(data, "ai").Get("key"); k != "sk-secret" {
 		t.Fatalf("restored secret %q", k)
 	}
-	if _, err := os.Stat(filepath.Join(data, "read.db.before-restore-20270103-030000")); err != nil {
+	if _, err := os.Stat(filepath.Join(data, "people.db.before-restore-20270103-030000")); err != nil {
 		t.Fatalf("the replaced database is not kept: %v", err)
 	}
 }
